@@ -137,20 +137,24 @@ pub fn csv_escape_field(field: str, delim: str) -> str {
 }
 
 pub fn csv_stringify_delim(rows: List<List<str>>, delim: str) -> str {
-  let mut lines: List<str> = []
+  let sb = StrBuf.new()
   let mut r = 0
   while r < rows.len() {
+    if r > 0 {
+      sb.push_byte(10)
+    }
     let row = rows[r]
-    let mut fields: List<str> = []
     let mut c = 0
     while c < row.len() {
-      fields = fields.push(csv_escape_field(row[c], delim))
+      if c > 0 {
+        sb.push(delim)
+      }
+      sb.push(csv_escape_field(row[c], delim))
       c += 1
     }
-    lines = lines.push(fields.join(delim))
     r += 1
   }
-  lines.join("\n")
+  sb.to_str()
 }
 
 pub fn csv_stringify(rows: List<List<str>>) -> str {

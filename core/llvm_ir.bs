@@ -1426,6 +1426,11 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytebuf_new()")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "ByteBuf" }
           }
+          if ns == "StrBuf" && field == "new" {
+            let rn = c.reg_n + 1
+            c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_strbuf_new()")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "StrBuf" }
+          }
           if ns == "Par" && field == "num_cpus" {
             let rn = c.reg_n + 1
             c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_par_num_cpus()")
@@ -1691,6 +1696,39 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rn = c.reg_n + 1
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytebuf_to_list(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<int>" }
+      }
+      if field == "push" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        c = push_line(p0.ctx, "  call void @bs_strbuf_push(ptr {tp.reg}, ptr {p0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_line" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        c = push_line(p0.ctx, "  call void @bs_strbuf_push_line(ptr {tp.reg}, ptr {p0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_int" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_strbuf_push_int(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_byte" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_strbuf_push_byte(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "to_str" && te.bsty == "StrBuf" {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_strbuf_to_str(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+      }
+      if field == "clear" && te.bsty == "StrBuf" {
+        c = push_line(c, "  call void @bs_strbuf_clear(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
       }
       if field == "get" && te.bsty == "Bytes" {
         let a0 = emit_expr(c, args[0])

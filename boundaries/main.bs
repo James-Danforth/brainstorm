@@ -496,6 +496,24 @@ fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
   Crypto.sha256(parts.join("|")).slice(0, 12)
 }
 
+fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_lib: bool) -> str {
+  let files = sort_strs(discover_bs_files_in(root, ""))
+  let mut parts: List<str> = [out_bin, if release { "O3" } else { "O0" }, if is_lib { "lib" } else { "bin" }, Crypto.sha256(raw_toml).slice(0, 16)]
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  if lock_raw != "" {
+    parts = parts.push(Crypto.sha256(lock_raw).slice(0, 16))
+  }
+  let rt_c_path = find_rt_c(root)
+  let rt_src = Fs.read_text(rt_c_path) ?? ""
+  parts = parts.push(Crypto.sha256(rt_src).slice(0, 16))
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    let fh = Crypto.sha256(src).slice(0, 16)
+    parts = parts.push("{f}:{fh}")
+  }
+  Crypto.sha256(parts.join("|")).slice(0, 24)
+}
+
 fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {
   let toml_path = join_path(root, "brainstorm.toml")
   let raw_toml = Fs.read_text(toml_path) ?? ""
@@ -503,9 +521,30 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
     Cli.print("error: brainstorm.toml not found in {root}")
     return 1
   }
+  let fp_path = join_path(root, ".brainstorm/{ir_subdir}/build.fp")
+  let mut cur_fp = ""
+  if extra_entry_path == "" && !raw_toml.contains("[dependencies]") && Fs.exists(out_bin) {
+    cur_fp = compute_build_fp(root, raw_toml, out_bin, release, is_lib)
+    if (Fs.read_text(fp_path) ?? "") == cur_fp {
+      let opt_flag = if release { "-O3" } else { "-O0" }
+      if as_json {
+        Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":0,\"cached\":true}")
+      } else {
+        Cli.print("Built native {out_bin} (0 compiled, cached, {opt_flag})")
+      }
+      return 0
+    }
+  }
   let manifest = parse_manifest(raw_toml)
   let mods = load_asts(root)
-  build_project_with_mods(root, manifest, mods, out_bin, ir_subdir, release, is_lib, as_json, extra_entry_path, extra_entry_src)
+  let rc = build_project_with_mods(root, manifest, mods, out_bin, ir_subdir, release, is_lib, as_json, extra_entry_path, extra_entry_src)
+  if rc == 0 && extra_entry_path == "" && !raw_toml.contains("[dependencies]") {
+    if cur_fp == "" {
+      cur_fp = compute_build_fp(root, raw_toml, out_bin, release, is_lib)
+    }
+    let _ = Fs.write_text(fp_path, cur_fp)
+  }
+  rc
 }
 
 fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<ModuleAst>, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {

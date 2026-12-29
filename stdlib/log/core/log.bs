@@ -105,24 +105,34 @@ fn json_str(s: str) -> str {
 }
 
 pub fn format_json_record(service: str, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> str {
-  let mut parts: List<str> = []
-  parts = parts.push("\"ts\":{ts}")
-  parts = parts.push("\"level\":" + json_str(level_name(lvl)))
-  parts = parts.push("\"service\":" + json_str(service))
-  parts = parts.push("\"msg\":" + json_str(msg))
+  let sb = StrBuf.new()
+  sb.push("{\"ts\":")
+  sb.push_int(ts)
+  sb.push(",\"level\":\"")
+  sb.push(level_name(lvl))
+  sb.push("\",\"service\":\"")
+  sb.push(Json.escape(service))
+  sb.push("\",\"msg\":\"")
+  sb.push(Json.escape(msg))
+  sb.push("\"")
   let sorted = sort_keys(fields.keys())
   let mut i = 0
   while i < sorted.len() {
     let k = sorted[i]
     match fields.get(k) {
       Option.Some(v) => {
-        parts = parts.push(json_str(k) + ":" + json_str(v))
+        sb.push(",\"")
+        sb.push(Json.escape(k))
+        sb.push("\":\"")
+        sb.push(Json.escape(v))
+        sb.push("\"")
       },
       Option.None => {},
     }
     i += 1
   }
-  "{" + parts.join(",") + "}"
+  sb.push_byte(125)
+  sb.to_str()
 }
 
 fn needs_kv_quotes(v: str) -> bool {
@@ -144,24 +154,32 @@ fn format_kv_val(v: str) -> str {
 }
 
 pub fn format_kv_record(service: str, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> str {
-  let mut parts: List<str> = []
-  parts = parts.push("ts={ts}")
-  parts = parts.push("level=" + level_name(lvl))
-  parts = parts.push("service=" + format_kv_val(service))
-  parts = parts.push("msg=" + json_str(msg))
+  let sb = StrBuf.new()
+  sb.push("ts=")
+  sb.push_int(ts)
+  sb.push(" level=")
+  sb.push(level_name(lvl))
+  sb.push(" service=")
+  sb.push(format_kv_val(service))
+  sb.push(" msg=\"")
+  sb.push(Json.escape(msg))
+  sb.push_byte(34)
   let sorted = sort_keys(fields.keys())
   let mut i = 0
   while i < sorted.len() {
     let k = sorted[i]
     match fields.get(k) {
       Option.Some(v) => {
-        parts = parts.push(k + "=" + format_kv_val(v))
+        sb.push_byte(32)
+        sb.push(k)
+        sb.push_byte(61)
+        sb.push(format_kv_val(v))
       },
       Option.None => {},
     }
     i += 1
   }
-  parts.join(" ")
+  sb.to_str()
 }
 
 pub fn format_log(cfg: LogConfig, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> Option<str> {

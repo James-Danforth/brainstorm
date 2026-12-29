@@ -408,6 +408,7 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "IntBuf" { return ExprCheck { ctx: c, ty: "IntBuf" } }
           if ns == "FloatBuf" { return ExprCheck { ctx: c, ty: "FloatBuf" } }
           if ns == "ByteBuf" { return ExprCheck { ctx: c, ty: "ByteBuf" } }
+          if ns == "StrBuf" { return ExprCheck { ctx: c, ty: "StrBuf" } }
           if ns == "Par" && method == "num_cpus" { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }

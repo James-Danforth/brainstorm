@@ -16,6 +16,7 @@ IntMap:   IntMap.new() .set(int, int)/.remove(int)->IntMap .get(int)->Option<int
 Bytes:    Bytes.alloc(n)/.from_str(s) .get(i)->int .set(i, v) .len()->int
           .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str
 ByteBuf:  ByteBuf.new() .push(b) .push_bytes(bs) .len()->int .to_bytes()->Bytes .to_list()->List<int>
+StrBuf:   StrBuf.new() .push(s) .push_line(s) .push_int(n) .push_byte(b) .len()->int .to_str()->str .clear()
 IntBuf:   IntBuf.alloc(n)/.from(xs) .get(i)->int .set(i, v) .len()->int
 FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
 ```
