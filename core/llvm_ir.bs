@@ -1337,6 +1337,17 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_crypto_hmac_sha256(ptr {p0.reg}, ptr {p1.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
           }
+          if ns == "Crypto" && field == "kdf_sha256" {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let a1 = emit_expr(p0.ctx, args[1])
+            let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+            let a2 = emit_expr(p1.ctx, args[2])
+            let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+            let rn = i2.ctx.reg_n + 1
+            c = push_line(i2.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_crypto_kdf_sha256(ptr {p0.reg}, ptr {p1.reg}, i64 {i2.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
+          }
           if ns == "Crypto" && field == "random_hex" {
             let a0 = emit_expr(c, args[0])
             let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
@@ -1430,6 +1441,13 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             let rn = c.reg_n + 1
             c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_strbuf_new()")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "StrBuf" }
+          }
+          if ns == "BitSet" && field == "alloc" {
+            let a0 = emit_expr(c, args[0])
+            let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+            let rn = i0.ctx.reg_n + 1
+            c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_bitset_alloc(i64 {i0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "BitSet" }
           }
           if ns == "Par" && field == "num_cpus" {
             let rn = c.reg_n + 1
@@ -1728,6 +1746,37 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       }
       if field == "clear" && te.bsty == "StrBuf" {
         c = push_line(c, "  call void @bs_strbuf_clear(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "set" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_bitset_set(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "clear" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_bitset_clear(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "test" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let r1 = i0.ctx.reg_n + 1
+        let r2 = i0.ctx.reg_n + 2
+        c = i0.ctx with { reg_n: r2 }
+        c = push_line(c, "  %r{r1} = call i8 @bs_bitset_test(ptr {tp.reg}, i64 {i0.reg})")
+        c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
+        return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
+      }
+      if field == "count" && te.bsty == "BitSet" {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_bitset_count(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "reset" && te.bsty == "BitSet" {
+        c = push_line(c, "  call void @bs_bitset_reset(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
       }
       if field == "get" && te.bsty == "Bytes" {

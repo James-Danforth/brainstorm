@@ -55,6 +55,7 @@
 #define BS_KIND_INTMAP   10
 #define BS_KIND_STRBUF   11
 #define BS_KIND_ENUM2    12
+#define BS_KIND_BITSET   13
 
 #ifdef _WIN32
 #define BS_TLS __declspec(thread)
@@ -149,12 +150,14 @@ void bs_dec_rc(void* ptr) {
             void** keys = (void**)(uintptr_t)body[2];
             int64_t* vals = (int64_t*)(uintptr_t)body[3];
             uint64_t* hashes = (uint64_t*)(uintptr_t)body[4];
-            for (int64_t i = 0; i < cap; i++) {
-                if (keys[i] != NULL && keys[i] != (void*)(uintptr_t)1) {
-                    bs_dec_rc(keys[i]);
+            if (keys) {
+                for (int64_t i = 0; i < cap; i++) {
+                    if (keys[i] != NULL && keys[i] != (void*)(uintptr_t)1) {
+                        bs_dec_rc(keys[i]);
+                    }
                 }
+                free(keys);
             }
-            free(keys);
             free(vals);
             free(hashes);
         } else if (hdr->kind == BS_KIND_LIST) {
@@ -170,6 +173,12 @@ void bs_dec_rc(void* ptr) {
             free((void*)(uintptr_t)body[4]);
         }
         free(hdr);
+    }
+}
+
+void bs_assign_dec(void* old_p, void* new_p) {
+    if (old_p && old_p != new_p) {
+        bs_dec_rc(old_p);
     }
 }
 
@@ -200,10 +209,31 @@ typedef struct {
 static BsStaticStr BS_EMPTY_STR = { { -1, BS_KIND_STR, 0 }, "" };
 static BsStaticStr BS_TRUE_STR  = { { -1, BS_KIND_STR, 4 }, "true" };
 static BsStaticStr BS_FALSE_STR = { { -1, BS_KIND_STR, 5 }, "false" };
+static BsStaticStr BS_ASCII_CHARS[128];
+static int g_ascii_init = 0;
+
+static void bs_init_ascii_chars(void) {
+    for (int i = 0; i < 128; i++) {
+        BS_ASCII_CHARS[i].hdr.rc = -1;
+        BS_ASCII_CHARS[i].hdr.kind = BS_KIND_STR;
+        BS_ASCII_CHARS[i].hdr.meta = 1;
+        BS_ASCII_CHARS[i].data[0] = (char)i;
+        BS_ASCII_CHARS[i].data[1] = '\0';
+    }
+    g_ascii_init = 1;
+}
+
+static inline void* bs_str_alloc_len(int64_t len) {
+    return bs_alloc_raw(BS_KIND_STR, (uint32_t)len, len + 1);
+}
 
 void* bs_str_new(const char* data, int64_t len) {
     if (len <= 0) return (void*)&BS_EMPTY_STR;
-    void* p = bs_alloc_raw(BS_KIND_STR, (uint32_t)len, len + 1);
+    if (len == 1 && data && (unsigned char)data[0] < 128) {
+        if (!g_ascii_init) bs_init_ascii_chars();
+        return (void*)&BS_ASCII_CHARS[(unsigned char)data[0]];
+    }
+    void* p = bs_str_alloc_len(len);
     char* dst = (char*)p + sizeof(BsHeader);
     if (data) memcpy(dst, data, (size_t)len);
     dst[len] = '\0';
@@ -236,7 +266,7 @@ void* bs_str_concat(void* a, void* b) {
         fprintf(stderr, "[brainstorm] string length overflow\n");
         exit(1);
     }
-    void* p = bs_alloc_raw(BS_KIND_STR, (uint32_t)(la + lb), la + lb + 1);
+    void* p = bs_str_alloc_len(la + lb);
     char* dst = (char*)p + sizeof(BsHeader);
     memcpy(dst, sa, (size_t)la);
     memcpy(dst + la, sb, (size_t)lb);
@@ -376,7 +406,11 @@ void* bs_int_to_str(int64_t v) {
         u /= 10;
     } while (u > 0);
     if (neg) tmp[n++] = '-';
-    void* p = bs_alloc_raw(BS_KIND_STR, (uint32_t)n, n + 1);
+    if (n == 1) {
+        if (!g_ascii_init) bs_init_ascii_chars();
+        return (void*)&BS_ASCII_CHARS[(unsigned char)tmp[0]];
+    }
+    void* p = bs_str_alloc_len(n);
     char* dst = (char*)p + sizeof(BsHeader);
     for (int i = 0; i < n; i++) dst[i] = tmp[n - 1 - i];
     dst[n] = '\0';
@@ -430,8 +464,15 @@ static inline int64_t* bs_list_data(void* list_ptr) {
 }
 
 void* bs_list_alloc(int64_t len) {
+    if (len <= 0) {
+        void* l = bs_alloc_raw(BS_KIND_LIST, 0, 16);
+        int64_t* body = (int64_t*)((char*)l + sizeof(BsHeader));
+        body[0] = 0;
+        body[1] = 0;
+        return l;
+    }
     int64_t cap = (len > 4) ? len : 4;
-    void* l = bs_alloc(BS_KIND_LIST, (uint32_t)len, 16);
+    void* l = bs_alloc_raw(BS_KIND_LIST, (uint32_t)len, 16);
     int64_t* body = (int64_t*)((char*)l + sizeof(BsHeader));
     int64_t* data = (int64_t*)calloc((size_t)cap, sizeof(int64_t));
     body[0] = cap;
@@ -593,7 +634,10 @@ static void map_rehash_inplace(int64_t* b, int64_t ncap) {
 }
 
 void* bs_map_new(void) {
-    return bs_map_alloc_cap(16);
+    void* p = bs_alloc_raw(BS_KIND_MAP, 0, 48);
+    int64_t* b = (int64_t*)((char*)p + sizeof(BsHeader));
+    b[0] = 0; b[1] = 0; b[2] = 0; b[3] = 0; b[4] = 0; b[5] = 0;
+    return p;
 }
 
 void* bs_map_set(void* m, void* key, int64_t val) {
@@ -603,7 +647,7 @@ void* bs_map_set(void* m, void* key, int64_t val) {
     int64_t* ov = (int64_t*)(uintptr_t)ob[3];
     uint64_t* oh = (uint64_t*)(uintptr_t)ob[4];
 
-    int64_t ncap = ocap < 16 ? 16 : ocap;
+    int64_t ncap = ocap < 8 ? 8 : ocap;
     while ((olen + 1) * 10 >= ncap * 7) ncap *= 2;
     void* fresh = bs_map_alloc_cap(ncap);
     int64_t* nb = (int64_t*)((char*)fresh + sizeof(BsHeader));
@@ -614,16 +658,18 @@ void* bs_map_set(void* m, void* key, int64_t val) {
     uint64_t kh = bs_str_hash(key);
     int replaced = 0;
     int64_t live = 0;
-    for (int64_t i = 0; i < ocap; i++) {
-        if (ok[i] != NULL && ok[i] != BS_MAP_TOMBSTONE) {
-            bs_inc_rc(ok[i]);
-            if (oh[i] == kh && bs_str_eq(ok[i], key)) {
-                map_insert_raw(nk, nv, nh, ncap, ok[i], val, oh[i]);
-                replaced = 1;
-            } else {
-                map_insert_raw(nk, nv, nh, ncap, ok[i], ov[i], oh[i]);
+    if (ok) {
+        for (int64_t i = 0; i < ocap; i++) {
+            if (ok[i] != NULL && ok[i] != BS_MAP_TOMBSTONE) {
+                bs_inc_rc(ok[i]);
+                if (oh[i] == kh && bs_str_eq(ok[i], key)) {
+                    map_insert_raw(nk, nv, nh, ncap, ok[i], val, oh[i]);
+                    replaced = 1;
+                } else {
+                    map_insert_raw(nk, nv, nh, ncap, ok[i], ov[i], oh[i]);
+                }
+                live++;
             }
-            live++;
         }
     }
     if (!replaced) {
@@ -640,9 +686,8 @@ void* bs_map_set_mut(void* m, void* key, int64_t val) {
     if (m && ((BsHeader*)m)->rc == 1) {
         int64_t* b = (int64_t*)((char*)m + sizeof(BsHeader));
         int64_t cap = b[1];
-        if ((b[5] + 1) * 10 >= cap * 7) {
-            int64_t ncap = ((b[0] + 1) * 10 >= cap * 7) ? (cap * 2) : cap;
-            if (ncap < 16) ncap = 16;
+        if (cap == 0 || (b[5] + 1) * 10 >= cap * 7) {
+            int64_t ncap = (cap == 0) ? 8 : (((b[0] + 1) * 10 >= cap * 7) ? (cap * 2) : cap);
             map_rehash_inplace(b, ncap);
             cap = b[1];
         }
@@ -2054,7 +2099,7 @@ void* bs_http_request_hdrs(void* method_s, void* url_s, void* headers_map, void*
 // ---- Pure C99 SHA-256 (`Crypto.sha256`) ----
 static inline uint32_t sha_rotr(uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); }
 
-static void sha256_raw_bytes(const uint8_t* msg, size_t len, uint8_t out32[32]) {
+static void sha256_compress_block(uint32_t H[8], const uint8_t blk[64]) {
     static const uint32_t K[64] = {
         0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -2065,43 +2110,43 @@ static void sha256_raw_bytes(const uint8_t* msg, size_t len, uint8_t out32[32]) 
         0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
         0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
     };
-    uint64_t bit_len = (uint64_t)len * 8;
-    size_t padded_len = ((len + 9 + 63) / 64) * 64;
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) {
+        w[i] = ((uint32_t)blk[i*4] << 24) | ((uint32_t)blk[i*4 + 1] << 16)
+             | ((uint32_t)blk[i*4 + 2] << 8) | (uint32_t)blk[i*4 + 3];
+    }
+    for (int i = 16; i < 64; i++) {
+        uint32_t s0 = sha_rotr(w[i-15], 7) ^ sha_rotr(w[i-15], 18) ^ (w[i-15] >> 3);
+        uint32_t s1 = sha_rotr(w[i-2], 17) ^ sha_rotr(w[i-2], 19) ^ (w[i-2] >> 10);
+        w[i] = w[i-16] + s0 + w[i-7] + s1;
+    }
+    uint32_t a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for (int i = 0; i < 64; i++) {
+        uint32_t S1 = sha_rotr(e, 6) ^ sha_rotr(e, 11) ^ sha_rotr(e, 25);
+        uint32_t ch = (e & f) ^ ((~e) & g);
+        uint32_t t1 = h + S1 + ch + K[i] + w[i];
+        uint32_t S0 = sha_rotr(a, 2) ^ sha_rotr(a, 13) ^ sha_rotr(a, 22);
+        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+        uint32_t t2 = S0 + maj;
+        h = g; g = f; f = e; e = d + t1;
+        d = c; c = b; b = a; a = t1 + t2;
+    }
+    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+}
+
+static void sha256_finish_from(const uint32_t mid[8], uint64_t prefix_bytes, const uint8_t* tail, size_t tlen, uint8_t out32[32]) {
+    uint32_t H[8];
+    memcpy(H, mid, sizeof(H));
+    uint64_t bit_len = (prefix_bytes + (uint64_t)tlen) * 8ULL;
+    size_t padded_len = ((tlen + 9 + 63) / 64) * 64;
     uint8_t stack_buf[512];
     uint8_t* buf = (padded_len <= sizeof(stack_buf)) ? stack_buf : (uint8_t*)malloc(padded_len);
     if (!buf) { fprintf(stderr, "[brainstorm] oom\n"); exit(1); }
-    if (len > 0) memcpy(buf, msg, len);
-    buf[len] = 0x80;
-    if (padded_len > len + 1) memset(buf + len + 1, 0, padded_len - len - 1);
+    if (tlen > 0) memcpy(buf, tail, tlen);
+    buf[tlen] = 0x80;
+    if (padded_len > tlen + 1) memset(buf + tlen + 1, 0, padded_len - tlen - 1);
     for (int i = 0; i < 8; i++) buf[padded_len - 1 - i] = (uint8_t)((bit_len >> (i * 8)) & 0xff);
-    uint32_t H[8] = {
-        0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
-        0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
-    };
-    for (size_t off = 0; off < padded_len; off += 64) {
-        uint32_t w[64];
-        for (int i = 0; i < 16; i++) {
-            w[i] = ((uint32_t)buf[off + i*4] << 24) | ((uint32_t)buf[off + i*4 + 1] << 16)
-                 | ((uint32_t)buf[off + i*4 + 2] << 8) | (uint32_t)buf[off + i*4 + 3];
-        }
-        for (int i = 16; i < 64; i++) {
-            uint32_t s0 = sha_rotr(w[i-15], 7) ^ sha_rotr(w[i-15], 18) ^ (w[i-15] >> 3);
-            uint32_t s1 = sha_rotr(w[i-2], 17) ^ sha_rotr(w[i-2], 19) ^ (w[i-2] >> 10);
-            w[i] = w[i-16] + s0 + w[i-7] + s1;
-        }
-        uint32_t a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
-        for (int i = 0; i < 64; i++) {
-            uint32_t S1 = sha_rotr(e, 6) ^ sha_rotr(e, 11) ^ sha_rotr(e, 25);
-            uint32_t ch = (e & f) ^ ((~e) & g);
-            uint32_t t1 = h + S1 + ch + K[i] + w[i];
-            uint32_t S0 = sha_rotr(a, 2) ^ sha_rotr(a, 13) ^ sha_rotr(a, 22);
-            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
-            uint32_t t2 = S0 + maj;
-            h = g; g = f; f = e; e = d + t1;
-            d = c; c = b; b = a; a = t1 + t2;
-        }
-        H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
-    }
+    for (size_t off = 0; off < padded_len; off += 64) sha256_compress_block(H, buf + off);
     if (buf != stack_buf) free(buf);
     for (int i = 0; i < 8; i++) {
         out32[i*4]   = (uint8_t)((H[i] >> 24) & 0xff);
@@ -2109,6 +2154,14 @@ static void sha256_raw_bytes(const uint8_t* msg, size_t len, uint8_t out32[32]) 
         out32[i*4+2] = (uint8_t)((H[i] >> 8) & 0xff);
         out32[i*4+3] = (uint8_t)(H[i] & 0xff);
     }
+}
+
+static void sha256_raw_bytes(const uint8_t* msg, size_t len, uint8_t out32[32]) {
+    static const uint32_t H0[8] = {
+        0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+        0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+    };
+    sha256_finish_from(H0, 0, msg, len, out32);
 }
 
 static void* bs_bytes32_to_hex_str(const uint8_t raw[32]) {
@@ -2459,6 +2512,60 @@ void bs_strbuf_clear(void* sb) {
     ((BsHeader*)sb)->meta = 0;
 }
 
+// ---- Packed BitSet (1 bit per flag — 64x less memory than List<int>/IntBuf) ----
+void* bs_bitset_alloc(int64_t n_bits) {
+    if (n_bits < 0) n_bits = 0;
+    int64_t words = (n_bits + 63) / 64;
+    if (words < 1) words = 1;
+    return bs_alloc(BS_KIND_BITSET, (uint32_t)n_bits, words * 8);
+}
+
+void bs_bitset_set(void* bs, int64_t idx) {
+    if (!bs || idx < 0) return;
+    int64_t n = (int64_t)((BsHeader*)bs)->meta;
+    if (idx >= n) return;
+    uint64_t* w = (uint64_t*)((char*)bs + sizeof(BsHeader));
+    w[idx >> 6] |= (1ULL << (idx & 63));
+}
+
+void bs_bitset_clear(void* bs, int64_t idx) {
+    if (!bs || idx < 0) return;
+    int64_t n = (int64_t)((BsHeader*)bs)->meta;
+    if (idx >= n) return;
+    uint64_t* w = (uint64_t*)((char*)bs + sizeof(BsHeader));
+    w[idx >> 6] &= ~(1ULL << (idx & 63));
+}
+
+int8_t bs_bitset_test(void* bs, int64_t idx) {
+    if (!bs || idx < 0) return 0;
+    int64_t n = (int64_t)((BsHeader*)bs)->meta;
+    if (idx >= n) return 0;
+    const uint64_t* w = (const uint64_t*)((const char*)bs + sizeof(BsHeader));
+    return (w[idx >> 6] & (1ULL << (idx & 63))) ? 1 : 0;
+}
+
+int64_t bs_bitset_count(void* bs) {
+    if (!bs) return 0;
+    int64_t n = (int64_t)((BsHeader*)bs)->meta;
+    int64_t words = (n + 63) / 64;
+    const uint64_t* w = (const uint64_t*)((const char*)bs + sizeof(BsHeader));
+    int64_t total = 0;
+    for (int64_t i = 0; i < words; i++) {
+        uint64_t v = w[i];
+        v = v - ((v >> 1) & 0x5555555555555555ULL);
+        v = (v & 0x3333333333333333ULL) + ((v >> 2) & 0x3333333333333333ULL);
+        total += (int64_t)((((v + (v >> 4)) & 0x0f0f0f0f0f0f0f0fULL) * 0x0101010101010101ULL) >> 56);
+    }
+    return total;
+}
+
+void bs_bitset_reset(void* bs) {
+    if (!bs) return;
+    int64_t n = (int64_t)((BsHeader*)bs)->meta;
+    int64_t words = (n + 63) / 64;
+    if (words > 0) memset((char*)bs + sizeof(BsHeader), 0, (size_t)words * 8);
+}
+
 // ---- Integer-Keyed IntMap (O(1) Open-Addressing splitmix64 Hash Table) ----
 static inline uint64_t bs_int_hash(int64_t k) {
     uint64_t x = (uint64_t)k + 0x9e3779b97f4a7c15ULL;
@@ -2800,6 +2907,74 @@ void* bs_crypto_hmac_sha256(void* key_s, void* msg_s) {
     uint8_t ohash[32];
     sha256_raw_bytes(outer, 96, ohash);
     return bs_bytes32_to_hex_str(ohash);
+}
+
+// Fast zero-alloc iterative HMAC-SHA256 KDF with precomputed SHA-256 midstates (bit-identical to std.crypto.aead.derive_key_bytes)
+void* bs_crypto_kdf_sha256(void* pass_s, void* salt_s, int64_t rounds) {
+    if (rounds < 1) rounds = 1;
+    int64_t plen = 0, slen = 0;
+    const uint8_t* pass = (const uint8_t*)bs_str_cstr(pass_s, &plen);
+    const uint8_t* salt = (const uint8_t*)bs_str_cstr(salt_s, &slen);
+    uint8_t kblk[64];
+    memset(kblk, 0, 64);
+    if (plen > 64) {
+        sha256_raw_bytes(pass, (size_t)plen, kblk);
+    } else if (plen > 0) {
+        memcpy(kblk, pass, (size_t)plen);
+    }
+    uint8_t ipad[64], opad[64];
+    for (int i = 0; i < 64; i++) {
+        ipad[i] = kblk[i] ^ 0x36;
+        opad[i] = kblk[i] ^ 0x5c;
+    }
+    static const uint32_t H0[8] = {
+        0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+        0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+    };
+    uint32_t mid_in[8], mid_out[8];
+    memcpy(mid_in, H0, sizeof(H0));
+    memcpy(mid_out, H0, sizeof(H0));
+    sha256_compress_block(mid_in, ipad);
+    sha256_compress_block(mid_out, opad);
+
+    uint8_t msg_stack[512];
+    size_t max_msg = 64 + 1 + (size_t)slen + 1 + 24;
+    uint8_t* msg = (max_msg <= sizeof(msg_stack)) ? msg_stack : (uint8_t*)malloc(max_msg);
+    if (!msg) { fprintf(stderr, "[brainstorm] oom\n"); exit(1); }
+
+    static const char HEX[17] = "0123456789abcdef";
+    uint8_t ihash[32], ohash[32];
+
+    // Round 0: "{salt}:0"
+    size_t pos = 0;
+    if (slen > 0) { memcpy(msg, salt, (size_t)slen); pos = (size_t)slen; }
+    msg[pos++] = ':';
+    msg[pos++] = '0';
+    sha256_finish_from(mid_in, 64, msg, pos, ihash);
+    sha256_finish_from(mid_out, 64, ihash, 32, ohash);
+
+    // Rounds 1..rounds-1: "{acc_hex}:{salt}:{i}"
+    for (int64_t r = 1; r < rounds; r++) {
+        pos = 0;
+        for (int j = 0; j < 32; j++) {
+            msg[pos++] = (uint8_t)HEX[ohash[j] >> 4];
+            msg[pos++] = (uint8_t)HEX[ohash[j] & 0x0f];
+        }
+        msg[pos++] = ':';
+        if (slen > 0) { memcpy(msg + pos, salt, (size_t)slen); pos += (size_t)slen; }
+        msg[pos++] = ':';
+        char num[24];
+        int nn = 0;
+        uint64_t u = (uint64_t)r;
+        do { num[nn++] = (char)('0' + (u % 10)); u /= 10; } while (u > 0);
+        for (int k = nn - 1; k >= 0; k--) msg[pos++] = (uint8_t)num[k];
+        sha256_finish_from(mid_in, 64, msg, pos, ihash);
+        sha256_finish_from(mid_out, 64, ihash, 32, ohash);
+    }
+    if (msg != msg_stack) free(msg);
+    void* out = bs_alloc_raw(BS_KIND_BYTES, 32, 32);
+    memcpy((char*)out + sizeof(BsHeader), ohash, 32);
+    return out;
 }
 
 void* bs_crypto_random_hex(int64_t n_bytes) {

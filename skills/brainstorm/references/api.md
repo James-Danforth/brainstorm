@@ -17,6 +17,7 @@ Bytes:    Bytes.alloc(n)/.from_str(s) .get(i)->int .set(i, v) .len()->int
           .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str
 ByteBuf:  ByteBuf.new() .push(b) .push_bytes(bs) .len()->int .to_bytes()->Bytes .to_list()->List<int>
 StrBuf:   StrBuf.new() .push(s) .push_line(s) .push_int(n) .push_byte(b) .len()->int .to_str()->str .clear()
+BitSet:   BitSet.alloc(n_bits) .set(i) .clear(i) .test(i)->bool .count()->int .reset() .len()->int
 IntBuf:   IntBuf.alloc(n)/.from(xs) .get(i)->int .set(i, v) .len()->int
 FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
 ```
@@ -30,7 +31,7 @@ Par:      Par.num_cpus()->int | Par.map_int(xs: List<int>, fn)->List<int>
 Math:     Math.sqrt/.abs/.ln/.log2/.exp(f: float)->float
 Json:     Json.is_valid(s)->bool .escape(s)->str
           .get_str/.get_int/.get_bool/.get_list(s, dot_path)->Option<...>
-Crypto:   Crypto.sha256(s)->str .hmac_sha256(k, m)->str .random_hex(n_bytes)->str
+Crypto:   Crypto.sha256(s)->str .hmac_sha256(k, m)->str .kdf_sha256(pass, salt, rounds)->Bytes .random_hex(n_bytes)->str
 Bitwise:  & | ^ << >>
 ```
 

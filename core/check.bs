@@ -389,6 +389,7 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "Proc" && (method == "exec" || method == "exec_batch") { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Http" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Crypto" && (method == "sha256" || method == "hmac_sha256" || method == "random_hex") { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Crypto" && method == "kdf_sha256" { return ExprCheck { ctx: c, ty: "Bytes" } }
           if ns == "Net" && (method == "listen" || method == "listen_addr" || method == "accept") { return ExprCheck { ctx: c, ty: "Result<int, str>" } }
           if ns == "Net" && method == "read" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Net" && method == "write" { return ExprCheck { ctx: c, ty: "Result<Unit, str>" } }
@@ -409,6 +410,7 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "FloatBuf" { return ExprCheck { ctx: c, ty: "FloatBuf" } }
           if ns == "ByteBuf" { return ExprCheck { ctx: c, ty: "ByteBuf" } }
           if ns == "StrBuf" { return ExprCheck { ctx: c, ty: "StrBuf" } }
+          if ns == "BitSet" { return ExprCheck { ctx: c, ty: "BitSet" } }
           if ns == "Par" && method == "num_cpus" { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }
