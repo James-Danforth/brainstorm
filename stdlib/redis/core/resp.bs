@@ -1,0 +1,249 @@
+pub enum RespVal {
+  Simple(str),
+  Err(str),
+  Int(int),
+  Bulk(str),
+  Null,
+  Arr(List<str>),
+}
+
+pub fn encode_cmd(args: List<str>) -> str {
+  let mut out = "*{args.len()}\r\n"
+  let mut i = 0
+  while i < args.len() {
+    let a = args[i]
+    out = "{out}${a.len()}\r\n{a}\r\n"
+    i += 1
+  }
+  out
+}
+
+example encode_cmd {
+  given ["PING"] -> "*1\r\n$4\r\nPING\r\n"
+  given ["SET", "k", "hello"] -> "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$5\r\nhello\r\n"
+  given [] -> "*0\r\n"
+}
+
+pub fn decode_resp(raw: str) -> Result<RespVal, str> {
+  if raw.len() == 0 {
+    return Result.Err("empty RESP payload")
+  }
+  let prefix = raw.slice(0, 1)
+  let crlf = raw.index_of("\r\n")
+  if crlf < 1 {
+    return Result.Err("missing CRLF")
+  }
+  let head = raw.slice(1, crlf)
+
+  if prefix == "+" {
+    return Result.Ok(RespVal.Simple(head))
+  }
+  if prefix == "-" {
+    return Result.Ok(RespVal.Err(head))
+  }
+  if prefix == ":" {
+    return match head.to_int() {
+      Some(n) => Result.Ok(RespVal.Int(n)),
+      None => Result.Err("invalid integer: {head}"),
+    }
+  }
+  if prefix == "_" {
+    if crlf != 1 {
+      return Result.Err("invalid RESP3 null")
+    }
+    return Result.Ok(RespVal.Null)
+  }
+  if prefix == "$" {
+    let n = match head.to_int() {
+      Some(v) => v,
+      None => return Result.Err("invalid bulk length: {head}"),
+    }
+    if n == -1 {
+      return Result.Ok(RespVal.Null)
+    }
+    if n < -1 {
+      return Result.Err("negative bulk length: {n}")
+    }
+    let start = crlf + 2
+    let end = start + n
+    if end + 2 > raw.len() {
+      return Result.Err("truncated bulk string")
+    }
+    if raw.slice(end, end + 2) != "\r\n" {
+      return Result.Err("missing trailing CRLF in bulk string")
+    }
+    return Result.Ok(RespVal.Bulk(raw.slice(start, end)))
+  }
+  if prefix == "*" {
+    let count = match head.to_int() {
+      Some(v) => v,
+      None => return Result.Err("invalid array length: {head}"),
+    }
+    if count == -1 {
+      return Result.Ok(RespVal.Null)
+    }
+    if count < -1 {
+      return Result.Err("negative array length: {count}")
+    }
+    let mut items: List<str> = []
+    let mut pos = crlf + 2
+    let mut i = 0
+    while i < count {
+      if pos >= raw.len() {
+        return Result.Err("truncated array")
+      }
+      let rem = raw.slice(pos, raw.len())
+      let eprefix = rem.slice(0, 1)
+      let ecrlf = rem.index_of("\r\n")
+      if ecrlf < 1 {
+        return Result.Err("missing CRLF in array element")
+      }
+      let ehead = rem.slice(1, ecrlf)
+      if eprefix == "$" {
+        let elen = match ehead.to_int() {
+          Some(v) => v,
+          None => return Result.Err("invalid bulk length in array: {ehead}"),
+        }
+        if elen == -1 {
+          items = items.push("")
+          pos = pos + ecrlf + 2
+        } else if elen < -1 {
+          return Result.Err("negative bulk length in array: {elen}")
+        } else {
+          let estart = pos + ecrlf + 2
+          let eend = estart + elen
+          if eend + 2 > raw.len() {
+            return Result.Err("truncated bulk element in array")
+          }
+          if raw.slice(eend, eend + 2) != "\r\n" {
+            return Result.Err("missing CRLF after bulk element")
+          }
+          items = items.push(raw.slice(estart, eend))
+          pos = eend + 2
+        }
+      } else if eprefix == "+" || eprefix == ":" || eprefix == "-" {
+        items = items.push(ehead)
+        pos = pos + ecrlf + 2
+      } else if eprefix == "_" {
+        items = items.push("")
+        pos = pos + ecrlf + 2
+      } else {
+        return Result.Err("unsupported array element prefix: {eprefix}")
+      }
+      i += 1
+    }
+    return Result.Ok(RespVal.Arr(items))
+  }
+  Result.Err("unknown RESP prefix: {prefix}")
+}
+
+example decode_resp {
+  given "+OK\r\n" -> Result.Ok(RespVal.Simple("OK"))
+  given "-ERR unknown command\r\n" -> Result.Ok(RespVal.Err("ERR unknown command"))
+  given ":42\r\n" -> Result.Ok(RespVal.Int(42))
+  given ":-7\r\n" -> Result.Ok(RespVal.Int(-7))
+  given "$5\r\nhello\r\n" -> Result.Ok(RespVal.Bulk("hello"))
+  given "$0\r\n\r\n" -> Result.Ok(RespVal.Bulk(""))
+  given "$-1\r\n" -> Result.Ok(RespVal.Null)
+  given "_\r\n" -> Result.Ok(RespVal.Null)
+  given "*2\r\n$3\r\nfoo\r\n$3\r\nbar\r\n" -> Result.Ok(RespVal.Arr(["foo", "bar"]))
+  given "*0\r\n" -> Result.Ok(RespVal.Arr([]))
+  given "*-1\r\n" -> Result.Ok(RespVal.Null)
+  given "" -> Result.Err("empty RESP payload")
+}
+
+pub fn cmd_ping() -> str {
+  encode_cmd(["PING"])
+}
+
+example cmd_ping {
+  given -> "*1\r\n$4\r\nPING\r\n"
+}
+
+pub fn cmd_auth(password: str) -> str {
+  encode_cmd(["AUTH", password])
+}
+
+example cmd_auth {
+  given "s3cr3t" -> "*2\r\n$4\r\nAUTH\r\n$6\r\ns3cr3t\r\n"
+}
+
+pub fn cmd_get(key: str) -> str {
+  encode_cmd(["GET", key])
+}
+
+example cmd_get {
+  given "user:1" -> "*2\r\n$3\r\nGET\r\n$6\r\nuser:1\r\n"
+}
+
+pub fn cmd_set(key: str, val: str) -> str {
+  encode_cmd(["SET", key, val])
+}
+
+example cmd_set {
+  given "k", "v" -> "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$1\r\nv\r\n"
+}
+
+pub fn cmd_setex(key: str, ttl_sec: int, val: str) -> str {
+  encode_cmd(["SETEX", key, "{ttl_sec}", val])
+}
+
+example cmd_setex {
+  given "sess", 60, "abc" -> "*4\r\n$5\r\nSETEX\r\n$4\r\nsess\r\n$2\r\n60\r\n$3\r\nabc\r\n"
+}
+
+pub fn cmd_del(key: str) -> str {
+  encode_cmd(["DEL", key])
+}
+
+example cmd_del {
+  given "old_key" -> "*2\r\n$3\r\nDEL\r\n$7\r\nold_key\r\n"
+}
+
+pub fn cmd_incr(key: str) -> str {
+  encode_cmd(["INCR", key])
+}
+
+example cmd_incr {
+  given "hits" -> "*2\r\n$4\r\nINCR\r\n$4\r\nhits\r\n"
+}
+
+pub fn cmd_hset(key: str, field: str, val: str) -> str {
+  encode_cmd(["HSET", key, field, val])
+}
+
+example cmd_hset {
+  given "u:1", "name", "Ada" -> "*4\r\n$4\r\nHSET\r\n$3\r\nu:1\r\n$4\r\nname\r\n$3\r\nAda\r\n"
+}
+
+pub fn cmd_hget(key: str, field: str) -> str {
+  encode_cmd(["HGET", key, field])
+}
+
+example cmd_hget {
+  given "u:1", "name" -> "*3\r\n$4\r\nHGET\r\n$3\r\nu:1\r\n$4\r\nname\r\n"
+}
+
+pub fn cmd_lpush(key: str, val: str) -> str {
+  encode_cmd(["LPUSH", key, val])
+}
+
+example cmd_lpush {
+  given "jobs", "j1" -> "*3\r\n$5\r\nLPUSH\r\n$4\r\njobs\r\n$2\r\nj1\r\n"
+}
+
+pub fn cmd_rpop(key: str) -> str {
+  encode_cmd(["RPOP", key])
+}
+
+example cmd_rpop {
+  given "jobs" -> "*2\r\n$4\r\nRPOP\r\n$4\r\njobs\r\n"
+}
+
+pub fn cmd_publish(channel: str, msg: str) -> str {
+  encode_cmd(["PUBLISH", channel, msg])
+}
+
+example cmd_publish {
+  given "events", "ready" -> "*3\r\n$7\r\nPUBLISH\r\n$6\r\nevents\r\n$5\r\nready\r\n"
+}

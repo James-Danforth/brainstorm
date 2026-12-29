@@ -1,0 +1,79 @@
+boundary allow { Cli }
+use core.wire.{encode_startup, encode_password, encode_query, encode_terminate, decode_messages, pg_row_get}
+
+pub fn main() -> int {
+  let startup = encode_startup("postgres", "appdb")
+  let pw = encode_password("hunter2")
+  let query = encode_query("SELECT id, name FROM users;")
+  let term = encode_terminate()
+  Cli.print("pg wire encoded: startup={startup.len()}B password={pw.len()}B query={query.len()}B term={term.len()}B")
+
+  // Construct a sample backend response stream: 'T' + 'D' + 'C' + 'Z'
+  let buf = ByteBuf.new()
+  // 'T' RowDescription: ["id", "name"]
+  let t_body = ByteBuf.new()
+  t_body.push(0)
+  t_body.push(2)
+  t_body.push_bytes(Bytes.from_str("id"))
+  t_body.push(0)
+  let mut k = 0
+  while k < 18 { t_body.push(0); k += 1 }
+  t_body.push_bytes(Bytes.from_str("name"))
+  t_body.push(0)
+  k = 0
+  while k < 18 { t_body.push(0); k += 1 }
+  let tb = t_body.to_bytes()
+  buf.push(84)
+  let tlen = 4 + tb.len()
+  buf.push((tlen >> 24) & 255)
+  buf.push((tlen >> 16) & 255)
+  buf.push((tlen >> 8) & 255)
+  buf.push(tlen & 255)
+  buf.push_bytes(tb)
+
+  // 'D' DataRow: ["42", "ada"]
+  let d_body = ByteBuf.new()
+  d_body.push(0)
+  d_body.push(2)
+  d_body.push(0); d_body.push(0); d_body.push(0); d_body.push(2)
+  d_body.push_bytes(Bytes.from_str("42"))
+  d_body.push(0); d_body.push(0); d_body.push(0); d_body.push(3)
+  d_body.push_bytes(Bytes.from_str("ada"))
+  let db = d_body.to_bytes()
+  buf.push(68)
+  let dlen = 4 + db.len()
+  buf.push((dlen >> 24) & 255)
+  buf.push((dlen >> 16) & 255)
+  buf.push((dlen >> 8) & 255)
+  buf.push(dlen & 255)
+  buf.push_bytes(db)
+
+  // 'C' CommandComplete: "SELECT 1"
+  let c_bytes = Bytes.from_str("SELECT 1")
+  buf.push(67)
+  let clen = 4 + c_bytes.len() + 1
+  buf.push((clen >> 24) & 255)
+  buf.push((clen >> 16) & 255)
+  buf.push((clen >> 8) & 255)
+  buf.push(clen & 255)
+  buf.push_bytes(c_bytes)
+  buf.push(0)
+
+  // 'Z' ReadyForQuery: 'I'
+  buf.push(90)
+  buf.push(0); buf.push(0); buf.push(0); buf.push(5)
+  buf.push(73)
+
+  match decode_messages(buf.to_bytes()) {
+    Ok(res) => {
+      let name = pg_row_get(res, 0, "name") ?? "<none>"
+      Cli.print("decoded tag={res.command_tag} ready={res.ready_status} rows={res.rows.len()} row0.name={name}")
+      0
+    },
+    Err(e) => {
+      Cli.print("decode error: {e}")
+      1
+    },
+  }
+}
+

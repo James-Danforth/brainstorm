@@ -1,0 +1,484 @@
+// Pure PostgreSQL Wire Protocol v3 Encoder & Decoder.
+
+pub type PgResult {
+  columns: List<str>,
+  rows: List<List<str>>,
+  command_tag: str,
+  error_msg: str,
+  ready_status: str,
+}
+
+fn push_u16_be(buf: ByteBuf, v: int) -> Unit {
+  buf.push((v >> 8) & 255)
+  buf.push(v & 255)
+}
+
+fn push_i32_be(buf: ByteBuf, v: int) -> Unit {
+  buf.push((v >> 24) & 255)
+  buf.push((v >> 16) & 255)
+  buf.push((v >> 8) & 255)
+  buf.push(v & 255)
+}
+
+fn push_cstr(buf: ByteBuf, s: str) -> Unit {
+  if s.len() > 0 {
+    buf.push_bytes(Bytes.from_str(s))
+  }
+  buf.push(0)
+}
+
+fn read_u16_be(raw: Bytes, off: int) -> int {
+  ((raw.get(off) & 255) << 8) | (raw.get(off + 1) & 255)
+}
+
+fn read_i32_be(raw: Bytes, off: int) -> int {
+  let b0 = raw.get(off) & 255
+  let b1 = raw.get(off + 1) & 255
+  let b2 = raw.get(off + 2) & 255
+  let b3 = raw.get(off + 3) & 255
+  let u = (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+  if u >= 2147483648 { u - 4294967296 } else { u }
+}
+
+fn read_bytes_str(raw: Bytes, start: int, n: int) -> str {
+  if n <= 0 { return "" }
+  raw.slice(start, start + n).to_str()
+}
+
+fn find_zero(raw: Bytes, start: int, limit: int) -> int {
+  let mut p = start
+  while p < limit {
+    if raw.get(p) == 0 {
+      return p
+    }
+    p += 1
+  }
+  limit
+}
+
+fn bytes_eq(a: Bytes, b: Bytes) -> bool {
+  if a.len() != b.len() { return false }
+  let mut i = 0
+  while i < a.len() {
+    if a.get(i) != b.get(i) { return false }
+    i += 1
+  }
+  true
+}
+
+pub fn encode_startup(user: str, database: str) -> Bytes {
+  let body = ByteBuf.new()
+  push_i32_be(body, 196608)
+  push_cstr(body, "user")
+  push_cstr(body, user)
+  push_cstr(body, "database")
+  push_cstr(body, database)
+  body.push(0)
+  let body_bytes = body.to_bytes()
+  let out = ByteBuf.new()
+  push_i32_be(out, 4 + body_bytes.len())
+  out.push_bytes(body_bytes)
+  out.to_bytes()
+}
+
+pub fn check_encode_startup(user: str, database: str) -> bool {
+  let got = encode_startup(user, database)
+  let exp_len = 4 + 4 + 5 + user.len() + 1 + 9 + database.len() + 1 + 1
+  if got.len() != exp_len { return false }
+  if read_i32_be(got, 0) != exp_len { return false }
+  if read_i32_be(got, 4) != 196608 { return false }
+  let b = ByteBuf.new()
+  push_i32_be(b, exp_len)
+  push_i32_be(b, 196608)
+  push_cstr(b, "user")
+  push_cstr(b, user)
+  push_cstr(b, "database")
+  push_cstr(b, database)
+  b.push(0)
+  bytes_eq(got, b.to_bytes())
+}
+
+example check_encode_startup {
+  given "alice", "mydb" -> true
+  given "postgres", "postgres" -> true
+}
+
+pub fn encode_password(password: str) -> Bytes {
+  let out = ByteBuf.new()
+  out.push(112) // 'p'
+  push_i32_be(out, 4 + password.len() + 1)
+  push_cstr(out, password)
+  out.to_bytes()
+}
+
+pub fn check_encode_password(password: str) -> bool {
+  let got = encode_password(password)
+  let exp_len = 1 + 4 + password.len() + 1
+  if got.len() != exp_len { return false }
+  if got.get(0) != 112 { return false }
+  if read_i32_be(got, 1) != 4 + password.len() + 1 { return false }
+  if got.get(exp_len - 1) != 0 { return false }
+  read_bytes_str(got, 5, password.len()) == password
+}
+
+example check_encode_password {
+  given "secret" -> true
+  given "" -> true
+}
+
+pub fn encode_query(sql: str) -> Bytes {
+  let out = ByteBuf.new()
+  out.push(81) // 'Q'
+  push_i32_be(out, 4 + sql.len() + 1)
+  push_cstr(out, sql)
+  out.to_bytes()
+}
+
+pub fn check_encode_query(sql: str) -> bool {
+  let got = encode_query(sql)
+  let exp_len = 1 + 4 + sql.len() + 1
+  if got.len() != exp_len { return false }
+  if got.get(0) != 81 { return false }
+  if read_i32_be(got, 1) != 4 + sql.len() + 1 { return false }
+  if got.get(exp_len - 1) != 0 { return false }
+  read_bytes_str(got, 5, sql.len()) == sql
+}
+
+example check_encode_query {
+  given "SELECT 1" -> true
+  given "SELECT id, name FROM users;" -> true
+}
+
+pub fn encode_terminate() -> Bytes {
+  let out = ByteBuf.new()
+  out.push(88) // 'X'
+  push_i32_be(out, 4)
+  out.to_bytes()
+}
+
+pub fn check_encode_terminate(_x: int) -> bool {
+  let got = encode_terminate()
+  got.len() == 5 && got.get(0) == 88 && read_i32_be(got, 1) == 4
+}
+
+example check_encode_terminate {
+  given 1 -> true
+}
+
+pub fn decode_messages(raw: Bytes) -> Result<PgResult, str> {
+  let n = raw.len()
+  let mut pos = 0
+  let mut columns: List<str> = []
+  let mut rows: List<List<str>> = []
+  let mut command_tag = ""
+  let mut error_msg = ""
+  let mut ready_status = ""
+
+  while pos < n {
+    if pos + 5 > n {
+      return Err("truncated message header")
+    }
+    let tag = raw.get(pos)
+    let frame_len = read_i32_be(raw, pos + 1)
+    if frame_len < 4 {
+      return Err("invalid message length")
+    }
+    let frame_end = pos + 1 + frame_len
+    if frame_end > n {
+      return Err("truncated message body")
+    }
+    let payload_start = pos + 5
+
+    if tag == 82 {
+      // 'R' Authentication
+      if payload_start + 4 > frame_end {
+        return Err("truncated auth message")
+      }
+    } else if tag == 84 {
+      // 'T' RowDescription
+      if payload_start + 2 > frame_end {
+        return Err("truncated row description")
+      }
+      let num_fields = read_u16_be(raw, payload_start)
+      let mut p = payload_start + 2
+      columns = []
+      let mut i = 0
+      while i < num_fields {
+        let z = find_zero(raw, p, frame_end)
+        if z >= frame_end {
+          return Err("unterminated column name")
+        }
+        let col_name = read_bytes_str(raw, p, z - p)
+        columns = columns.push(col_name)
+        p = z + 1 + 18
+        if p > frame_end {
+          return Err("truncated column metadata")
+        }
+        i += 1
+      }
+    } else if tag == 68 {
+      // 'D' DataRow
+      if payload_start + 2 > frame_end {
+        return Err("truncated data row")
+      }
+      let num_cols = read_u16_be(raw, payload_start)
+      let mut p = payload_start + 2
+      let mut row: List<str> = []
+      let mut i = 0
+      while i < num_cols {
+        if p + 4 > frame_end {
+          return Err("truncated column length")
+        }
+        let col_len = read_i32_be(raw, p)
+        p += 4
+        if col_len == -1 {
+          row = row.push("")
+        } else if col_len < 0 {
+          return Err("invalid negative column length")
+        } else {
+          if p + col_len > frame_end {
+            return Err("truncated column value")
+          }
+          row = row.push(read_bytes_str(raw, p, col_len))
+          p += col_len
+        }
+        i += 1
+      }
+      rows = rows.push(row)
+    } else if tag == 67 {
+      // 'C' CommandComplete
+      let z = find_zero(raw, payload_start, frame_end)
+      command_tag = read_bytes_str(raw, payload_start, z - payload_start)
+    } else if tag == 69 {
+      // 'E' ErrorResponse
+      let mut p = payload_start
+      while p < frame_end {
+        let field_type = raw.get(p)
+        p += 1
+        if field_type == 0 {
+          break
+        }
+        let z = find_zero(raw, p, frame_end)
+        let val = read_bytes_str(raw, p, z - p)
+        if field_type == 77 {
+          // 'M' Message
+          error_msg = val
+        }
+        p = if z < frame_end { z + 1 } else { frame_end }
+      }
+    } else if tag == 90 {
+      // 'Z' ReadyForQuery
+      if payload_start + 1 > frame_end {
+        return Err("truncated ready status")
+      }
+      ready_status = read_bytes_str(raw, payload_start, 1)
+    }
+
+    pos = frame_end
+  }
+
+  Ok(PgResult {
+    columns: columns,
+    rows: rows,
+    command_tag: command_tag,
+    error_msg: error_msg,
+    ready_status: ready_status,
+  })
+}
+
+pub fn pg_row_get(res: PgResult, row_idx: int, col_name: str) -> Option<str> {
+  if row_idx < 0 || row_idx >= res.rows.len() {
+    return None
+  }
+  let mut col_idx = -1
+  let mut i = 0
+  while i < res.columns.len() {
+    if res.columns[i] == col_name {
+      col_idx = i
+      break
+    }
+    i += 1
+  }
+  if col_idx < 0 {
+    return None
+  }
+  let row = res.rows[row_idx]
+  if col_idx >= row.len() {
+    return None
+  }
+  Some(row[col_idx])
+}
+
+fn push_frame(out: ByteBuf, tag: int, body: Bytes) -> Unit {
+  out.push(tag)
+  push_i32_be(out, 4 + body.len())
+  out.push_bytes(body)
+}
+
+fn build_row_desc_frame(cols: List<str>) -> Bytes {
+  let body = ByteBuf.new()
+  push_u16_be(body, cols.len())
+  let mut i = 0
+  while i < cols.len() {
+    push_cstr(body, cols[i])
+    let mut k = 0
+    while k < 18 {
+      body.push(0)
+      k += 1
+    }
+    i += 1
+  }
+  let frame = ByteBuf.new()
+  push_frame(frame, 84, body.to_bytes())
+  frame.to_bytes()
+}
+
+fn build_data_row_frame(vals: List<str>, null_idx: int) -> Bytes {
+  let body = ByteBuf.new()
+  push_u16_be(body, vals.len())
+  let mut i = 0
+  while i < vals.len() {
+    if i == null_idx {
+      push_i32_be(body, -1)
+    } else {
+      let vb = Bytes.from_str(vals[i])
+      push_i32_be(body, vb.len())
+      if vb.len() > 0 {
+        body.push_bytes(vb)
+      }
+    }
+    i += 1
+  }
+  let frame = ByteBuf.new()
+  push_frame(frame, 68, body.to_bytes())
+  frame.to_bytes()
+}
+
+fn sample_select_stream() -> Bytes {
+  let stream = ByteBuf.new()
+  // 'R' AuthenticationOk (code 0)
+  let auth_body = ByteBuf.new()
+  push_i32_be(auth_body, 0)
+  push_frame(stream, 82, auth_body.to_bytes())
+  // 'T' RowDescription: id, name, note
+  stream.push_bytes(build_row_desc_frame(["id", "name", "note"]))
+  // 'D' DataRow 0: "1", "alice", NULL (-1)
+  stream.push_bytes(build_data_row_frame(["1", "alice", "ignored"], 2))
+  // 'D' DataRow 1: "2", "bob", "admin"
+  stream.push_bytes(build_data_row_frame(["2", "bob", "admin"], -1))
+  // 'C' CommandComplete: "SELECT 2"
+  let cmd_body = ByteBuf.new()
+  push_cstr(cmd_body, "SELECT 2")
+  push_frame(stream, 67, cmd_body.to_bytes())
+  // 'Z' ReadyForQuery: 'I'
+  push_frame(stream, 90, Bytes.from_str("I"))
+  stream.to_bytes()
+}
+
+fn sample_error_stream() -> Bytes {
+  let stream = ByteBuf.new()
+  let err_body = ByteBuf.new()
+  err_body.push(83) // 'S' Severity
+  push_cstr(err_body, "ERROR")
+  err_body.push(67) // 'C' Code
+  push_cstr(err_body, "42P01")
+  err_body.push(77) // 'M' Message
+  push_cstr(err_body, "relation users does not exist")
+  err_body.push(0)
+  push_frame(stream, 69, err_body.to_bytes())
+  push_frame(stream, 90, Bytes.from_str("E"))
+  stream.to_bytes()
+}
+
+fn sample_tx_ready_stream() -> Bytes {
+  let stream = ByteBuf.new()
+  let cmd_body = ByteBuf.new()
+  push_cstr(cmd_body, "BEGIN")
+  push_frame(stream, 67, cmd_body.to_bytes())
+  push_frame(stream, 90, Bytes.from_str("T"))
+  stream.to_bytes()
+}
+
+pub fn check_decode_messages(case_id: int) -> str {
+  if case_id == 0 {
+    match decode_messages(sample_select_stream()) {
+      Ok(res) => {
+        if res.columns.len() != 3 { return "cols_len={res.columns.len()}" }
+        if res.columns[0] != "id" || res.columns[1] != "name" || res.columns[2] != "note" { return "cols_val" }
+        if res.rows.len() != 2 { return "rows_len={res.rows.len()}" }
+        if res.command_tag != "SELECT 2" { return "tag={res.command_tag}" }
+        if res.error_msg != "" { return "err={res.error_msg}" }
+        if res.ready_status != "I" { return "ready={res.ready_status}" }
+        if (pg_row_get(res, 0, "id") ?? "X") != "1" { return "r0id" }
+        if (pg_row_get(res, 0, "name") ?? "X") != "alice" { return "r0name" }
+        if (pg_row_get(res, 0, "note") ?? "X") != "" { return "r0note" }
+        if (pg_row_get(res, 1, "id") ?? "X") != "2" { return "r1id" }
+        if (pg_row_get(res, 1, "name") ?? "X") != "bob" { return "r1name" }
+        if (pg_row_get(res, 1, "note") ?? "X") != "admin" { return "r1note" }
+        "ok"
+      },
+      Err(e) => "err0:{e}",
+    }
+  } else if case_id == 1 {
+    match decode_messages(sample_error_stream()) {
+      Ok(res) => {
+        if res.columns.len() != 0 || res.rows.len() != 0 { return "err_nonempty" }
+        if res.command_tag != "" { return "err_tag={res.command_tag}" }
+        if res.error_msg != "relation users does not exist" { return "err_msg={res.error_msg}" }
+        if res.ready_status != "E" { return "err_ready={res.ready_status}" }
+        "ok"
+      },
+      Err(e) => "err1:{e}",
+    }
+  } else if case_id == 2 {
+    match decode_messages(sample_tx_ready_stream()) {
+      Ok(res) => {
+        if res.command_tag == "BEGIN" && res.ready_status == "T" && res.error_msg == "" { "ok" } else { "tx_mismatch" }
+      },
+      Err(e) => "err2:{e}",
+    }
+  } else {
+    match decode_messages(Bytes.from_str("R")) {
+      Ok(_res) => "expected_err",
+      Err(e) => if e == "truncated message header" { "ok" } else { "err3:{e}" },
+    }
+  }
+}
+
+example check_decode_messages {
+  given 0 -> "ok"
+  given 1 -> "ok"
+  given 2 -> "ok"
+  given 3 -> "ok"
+}
+
+pub fn check_pg_row_get(case_id: int) -> bool {
+  let res = PgResult {
+    columns: ["id", "name", "note"],
+    rows: [["1", "alice", ""], ["2", "bob", "admin"]],
+    command_tag: "SELECT 2",
+    error_msg: "",
+    ready_status: "I",
+  }
+  if case_id == 0 {
+    match pg_row_get(res, 0, "name") { Some(v) => v == "alice", None => false }
+  } else if case_id == 1 {
+    match pg_row_get(res, 0, "note") { Some(v) => v == "", None => false }
+  } else if case_id == 2 {
+    match pg_row_get(res, 1, "note") { Some(v) => v == "admin", None => false }
+  } else if case_id == 3 {
+    match pg_row_get(res, 1, "missing") { Some(_v) => false, None => true }
+  } else {
+    match pg_row_get(res, 5, "id") { Some(_v) => false, None => true }
+  }
+}
+
+example check_pg_row_get {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}
+
+

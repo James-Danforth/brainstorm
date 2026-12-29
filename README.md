@@ -91,12 +91,16 @@ brainstorm --project my-app run --release
 
 | Package | Description | Tests |
 |---|---|---:|
-| **`std.bsc`** | 9-domain compression (Text, Code, JSON, CSV, Log, Image, Video B-frames/DCT, Audio LPC-8/256-pt DCT, Binary) + 0-decode search | 38/38 |
-| **`std.db`** | Crash-safe LSM-Tree + SHA-256 WAL + prefix-compressed SSTable + Mini-SQL (`CREATE`/`INSERT`/`SELECT ... WHERE ... LIMIT`/`UPDATE`/`DELETE`) | 21/21 |
-| **`std.web`** | HTTP/1.1 parser & serializer + `:param` Router + HMAC-SHA256 bearer auth + live TCP server | 21/21 |
+| **`std.bsc`** | 9-domain compression (Text, Code, JSON, CSV, Log, Image, Video, Audio, Binary) + 0-decode search + RFC 1952 GZIP/CRC32 | 48/48 |
+| **`std.db`** | Crash-safe LSM-Tree + SHA-256 WAL + prefix-compressed SSTable + Mini-SQL (`CREATE`/`INSERT`/`SELECT`/`UPDATE`/`DELETE`) | 21/21 |
+| **`std.web`** | HTTP/1.1 parser & serializer + `:param` Router + HMAC-SHA256 bearer auth + SSE streaming + concurrent TCP server | 29/29 |
 | **`std.vec`** | Flat SIMD `FloatBuf` (`Simd.dot_f64`/`l2_f64`), 8-bit quantized rerank, and NSW graph ANN (99.2% Recall@5 @ 16 µs/query) | 18/18 |
 | **`std.regex`** | Linear-time Thompson NFA regex engine (guaranteed O(N·M), zero ReDoS) | 42/42 |
-| **`std.crypto`** | RFC 8439 ChaCha20 + Encrypt-then-MAC HMAC-SHA256 AEAD (~50 MB/s at `-O3`) | 9/9 |
+| **`std.crypto`** | RFC 8439 ChaCha20 + Encrypt-then-MAC HMAC-SHA256 AEAD + RFC 7519 JWT HS256 & Base64URL | 26/26 |
+| **`std.cli`** | Declarative CLI flag/option parser (`--opt`, `--opt=val`, `-f`, `--`) + auto-generated `--help` / `--version` | 22/22 |
+| **`std.yaml`** | Pure YAML parser (nested mappings, sequences, comments, quotes), dot-path queries, JSON conversion & YAML dump | 19/19 |
+| **`std.redis`** | Pure RESP2/RESP3 protocol encoder/decoder + Redis command builders (`GET`, `SET`, `SETEX`, `HSET`, `LPUSH`, `PUBLISH`) | 27/27 |
+| **`std.pg`** | Pure PostgreSQL Wire Protocol v3 encoder/decoder (`Startup`, `Password`, `Query`, `RowDescription`, `DataRow`, `Error`) | 16/16 |
 
 ---
 

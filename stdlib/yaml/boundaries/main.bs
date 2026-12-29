@@ -1,0 +1,32 @@
+boundary allow { Cli }
+use core.parser.{yaml_parse, yaml_get_str, yaml_get_int, yaml_get_bool, yaml_get_list, yaml_dump}
+
+pub fn main() -> int {
+  let manifest = "apiVersion: apps/v1\nkind: Deployment\n# Production web service\nmetadata:\n  name: \"entropy-api\"\n  namespace: 'prod'\nspec:\n  replicas: 4\n  paused: false\n  tags:\n    - web\n    - critical\n  template:\n    name: api-pod\n    containers:\n      - name: gateway\n        image: ghcr.io/entropy/gateway:1.4\n        port: 8080\n      - name: metrics\n        image: prom/exporter:2.1\n        port: 9090\n"
+
+  match yaml_parse(manifest) {
+    Result.Err(err) => {
+      Cli.print("Parse error: {err}")
+      1
+    },
+    Result.Ok(doc) => {
+      let kind = yaml_get_str(doc, "kind") ?? ""
+      let name = yaml_get_str(doc, "metadata.name") ?? ""
+      let replicas = yaml_get_int(doc, "spec.replicas") ?? 0
+      let paused = yaml_get_bool(doc, "spec.paused") ?? true
+      let tags = yaml_get_list(doc, "spec.tags")
+      let img0 = yaml_get_str(doc, "spec.template.containers.0.image") ?? ""
+      let img1 = yaml_get_str(doc, "spec.template.containers.1.image") ?? ""
+
+      Cli.print("=== std.yaml smoke test ===")
+      Cli.print("kind={kind} name={name} replicas={replicas} paused={paused}")
+      Cli.print("tags={tags.join(\", \")}")
+      Cli.print("containers[0]={img0} containers[1]={img1}")
+      Cli.print("json={yaml_to_json(doc)}")
+      Cli.print("--- dump ---")
+      Cli.print(yaml_dump(doc.entries, doc.keys))
+      0
+    },
+  }
+}
+

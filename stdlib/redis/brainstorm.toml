@@ -1,0 +1,6 @@
+[package]
+name = "redis"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true

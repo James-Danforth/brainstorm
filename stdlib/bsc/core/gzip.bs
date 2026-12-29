@@ -1,0 +1,272 @@
+// Pure Brainstorm RFC 1952 GZIP container & IEEE 802.3 CRC32 (DEFLATE stored blocks).
+
+pub fn crc32_bytes(data: Bytes) -> int {
+  let mut crc = 4294967295
+  let n = data.len()
+  let mut i = 0
+  while i < n {
+    crc = (crc ^ (data.get(i) & 255)) & 4294967295
+    let mut b = 0
+    while b < 8 {
+      if (crc & 1) != 0 {
+        crc = ((crc >> 1) ^ 3988292384) & 4294967295
+      } else {
+        crc = (crc >> 1) & 4294967295
+      }
+      b += 1
+    }
+    i += 1
+  }
+  (crc ^ 4294967295) & 4294967295
+}
+
+example crc32_bytes {
+  given Bytes.from_str("123456789") -> 3421780262
+  given Bytes.from_str("") -> 0
+  given Bytes.from_str("hello") -> 907060870
+}
+
+fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+}
+
+fn push_u32_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+  buf.push((v >> 16) & 255)
+  buf.push((v >> 24) & 255)
+}
+
+fn read_u16_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
+}
+
+fn read_u32_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) |
+    ((b.get(pos + 1) & 255) << 8) |
+    ((b.get(pos + 2) & 255) << 16) |
+    ((b.get(pos + 3) & 255) << 24)
+}
+
+pub fn gzip_compress(data: Bytes) -> Bytes {
+  let out = ByteBuf.new()
+  // RFC 1952 10-byte header: ID1=1f, ID2=8b, CM=08, FLG=00, MTIME=0, XFL=00, OS=ff
+  out.push(31)
+  out.push(139)
+  out.push(8)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(255)
+
+  let total = data.len()
+  if total == 0 {
+    // Single final empty stored block (BFINAL=1, BTYPE=00)
+    out.push(1)
+    push_u16_le(out, 0)
+    push_u16_le(out, 65535)
+  } else {
+    let mut offset = 0
+    while offset < total {
+      let mut chunk = total - offset
+      if chunk > 65535 { chunk = 65535 }
+      let is_final = if offset + chunk >= total { 1 } else { 0 }
+      out.push(is_final)
+      push_u16_le(out, chunk)
+      push_u16_le(out, chunk ^ 65535)
+      out.push_bytes(data.slice(offset, offset + chunk))
+      offset += chunk
+    }
+  }
+
+  let crc = crc32_bytes(data)
+  push_u32_le(out, crc)
+  push_u32_le(out, total & 4294967295)
+  out.to_bytes()
+}
+
+pub fn gzip_decompress(gz: Bytes) -> Result<Bytes, str> {
+  if gz.len() < 18 {
+    return Err("gzip input too short")
+  }
+  if (gz.get(0) & 255) != 31 || (gz.get(1) & 255) != 139 {
+    return Err("invalid gzip magic")
+  }
+  if (gz.get(2) & 255) != 8 {
+    return Err("unsupported gzip method")
+  }
+  let flg = gz.get(3) & 255
+  if (flg & 224) != 0 {
+    return Err("reserved gzip flags set")
+  }
+
+  let trailer_start = gz.len() - 8
+  let mut pos = 10
+
+  // FEXTRA (bit 2)
+  if (flg & 4) != 0 {
+    if pos + 2 > trailer_start { return Err("truncated gzip fextra") }
+    let xlen = read_u16_le(gz, pos)
+    pos += 2 + xlen
+    if pos > trailer_start { return Err("truncated gzip fextra") }
+  }
+
+  // FNAME (bit 3)
+  if (flg & 8) != 0 {
+    while pos < trailer_start && (gz.get(pos) & 255) != 0 {
+      pos += 1
+    }
+    if pos >= trailer_start { return Err("unterminated gzip fname") }
+    pos += 1
+  }
+
+  // FCOMMENT (bit 4)
+  if (flg & 16) != 0 {
+    while pos < trailer_start && (gz.get(pos) & 255) != 0 {
+      pos += 1
+    }
+    if pos >= trailer_start { return Err("unterminated gzip fcomment") }
+    pos += 1
+  }
+
+  // FHCRC (bit 1)
+  if (flg & 2) != 0 {
+    if pos + 2 > trailer_start { return Err("truncated gzip fhcrc") }
+    let expected_hcrc = read_u16_le(gz, pos)
+    let actual_hcrc = crc32_bytes(gz.slice(0, pos)) & 65535
+    if actual_hcrc != expected_hcrc { return Err("gzip header crc mismatch") }
+    pos += 2
+  }
+
+  let out = ByteBuf.new()
+  let mut done = false
+  while !done {
+    if pos >= trailer_start { return Err("truncated deflate stream") }
+    let hdr = gz.get(pos) & 255
+    pos += 1
+    let bfinal = hdr & 1
+    let btype = (hdr >> 1) & 3
+    if btype != 0 { return Err("unsupported deflate block type") }
+    if pos + 4 > trailer_start { return Err("truncated stored block header") }
+    let blen = read_u16_le(gz, pos)
+    let nlen = read_u16_le(gz, pos + 2)
+    pos += 4
+    if (blen ^ nlen) != 65535 { return Err("corrupt stored block length") }
+    if pos + blen > trailer_start { return Err("truncated stored block data") }
+    if blen > 0 {
+      out.push_bytes(gz.slice(pos, pos + blen))
+    }
+    pos += blen
+    if bfinal == 1 { done = true }
+  }
+
+  if pos != trailer_start {
+    return Err("trailing bytes before gzip trailer")
+  }
+
+  let res = out.to_bytes()
+  let expected_crc = read_u32_le(gz, trailer_start)
+  let expected_isize = read_u32_le(gz, trailer_start + 4)
+  if crc32_bytes(res) != expected_crc {
+    return Err("gzip crc32 mismatch")
+  }
+  if (res.len() & 4294967295) != expected_isize {
+    return Err("gzip isize mismatch")
+  }
+  Ok(res)
+}
+
+example gzip_decompress {
+  given Bytes.from_str("not gzip") -> Err("gzip input too short")
+  given Bytes.from_str("012345678901234567") -> Err("invalid gzip magic")
+}
+
+pub fn gzip_check(case_id: int) -> bool {
+  if case_id == 0 {
+    // Empty payload header & roundtrip
+    let gz = gzip_compress(Bytes.from_str(""))
+    let hdr_ok = gz.len() == 23 && gz.get(0) == 31 && gz.get(1) == 139 && gz.get(2) == 8 && gz.get(9) == 255
+    match gzip_decompress(gz) {
+      Ok(raw) => hdr_ok && raw.len() == 0,
+      Err(_e) => false,
+    }
+  } else if case_id == 1 {
+    // Standard string roundtrip
+    let msg = "hello gzip world from brainstorm"
+    let gz = gzip_compress(Bytes.from_str(msg))
+    match gzip_decompress(gz) {
+      Ok(raw) => raw.to_str() == msg,
+      Err(_e) => false,
+    }
+  } else if case_id == 2 {
+    // Multi-block (>65535B) DEFLATE stored framing roundtrip
+    let big = Bytes.alloc(70000)
+    let mut i = 0
+    while i < 70000 {
+      big.set(i, (i * 31 + 7) & 255)
+      i += 1
+    }
+    let gz = gzip_compress(big)
+    match gzip_decompress(gz) {
+      Ok(raw) => raw.len() == 70000 && crc32_bytes(raw) == crc32_bytes(big),
+      Err(_e) => false,
+    }
+  } else if case_id == 3 {
+    // Optional RFC 1952 header flags: FEXTRA + FNAME + FCOMMENT + FHCRC (flg = 4|8|16|2 = 30)
+    let payload = Bytes.from_str("hi")
+    let buf = ByteBuf.new()
+    buf.push(31)
+    buf.push(139)
+    buf.push(8)
+    buf.push(30)
+    push_u32_le(buf, 0)
+    buf.push(0)
+    buf.push(255)
+    // FEXTRA: xlen=2, bytes [65, 66]
+    push_u16_le(buf, 2)
+    buf.push(65)
+    buf.push(66)
+    // FNAME: "a.txt\0"
+    buf.push_bytes(Bytes.from_str("a.txt"))
+    buf.push(0)
+    // FCOMMENT: "ok\0"
+    buf.push_bytes(Bytes.from_str("ok"))
+    buf.push(0)
+    // FHCRC: low 16 bits of CRC32 of header so far
+    let hcrc = crc32_bytes(buf.to_bytes()) & 65535
+    push_u16_le(buf, hcrc)
+    // Stored block for "hi"
+    buf.push(1)
+    push_u16_le(buf, 2)
+    push_u16_le(buf, 2 ^ 65535)
+    buf.push_bytes(payload)
+    // Trailer
+    push_u32_le(buf, crc32_bytes(payload))
+    push_u32_le(buf, 2)
+    match gzip_decompress(buf.to_bytes()) {
+      Ok(raw) => raw.to_str() == "hi",
+      Err(_e) => false,
+    }
+  } else {
+    // Corrupted CRC32 rejected
+    let gz = gzip_compress(Bytes.from_str("check crc"))
+    let bad = gz.slice(0, gz.len())
+    bad.set(bad.len() - 8, (bad.get(bad.len() - 8) ^ 1) & 255)
+    match gzip_decompress(bad) {
+      Ok(_raw) => false,
+      Err(e) => e == "gzip crc32 mismatch",
+    }
+  }
+}
+
+example gzip_check {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}

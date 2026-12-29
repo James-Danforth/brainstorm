@@ -2434,6 +2434,196 @@ void bs_net_close(int64_t fd) {
 #endif
 }
 
+void* bs_net_connect(void* host_s, int64_t port) {
+#ifdef BS_ENABLE_NET
+    if (!BS_POLICY_NET) {
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    if (port < 1 || port > 65535) {
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("invalid port", 12));
+    }
+#ifdef _WIN32
+    static int wsa_init = 0;
+    if (!wsa_init) {
+        WSADATA wsa;
+        WSAStartup(MAKEWORD(2, 2), &wsa);
+        wsa_init = 1;
+    }
+#endif
+    int64_t hlen = 0;
+    const char* host = bs_str_cstr(host_s, &hlen);
+    char hbuf[256];
+    if (hlen <= 0 || hlen >= 255) {
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("invalid host", 12));
+    }
+    memcpy(hbuf, host, (size_t)hlen);
+    hbuf[hlen] = '\0';
+    char pbuf[16];
+    snprintf(pbuf, sizeof(pbuf), "%lld", (long long)port);
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(hbuf, pbuf, &hints, &res) != 0 || !res) {
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("resolve failed", 14));
+    }
+#ifdef _WIN32
+    SOCKET s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (s == INVALID_SOCKET) {
+        freeaddrinfo(res);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("socket failed", 13));
+    }
+    if (connect(s, res->ai_addr, (int)res->ai_addrlen) != 0) {
+        closesocket(s);
+        freeaddrinfo(res);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("connect failed", 14));
+    }
+    freeaddrinfo(res);
+    return bs_enum_new(1, (int64_t)s);
+#else
+    int s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (s < 0) {
+        freeaddrinfo(res);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("socket failed", 13));
+    }
+    if (connect(s, res->ai_addr, res->ai_addrlen) != 0) {
+        close(s);
+        freeaddrinfo(res);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("connect failed", 14));
+    }
+    freeaddrinfo(res);
+    return bs_enum_new(1, (int64_t)s);
+#endif
+#else
+    (void)host_s; (void)port;
+    return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("net not enabled", 15));
+#endif
+}
+
+void* bs_net_read_bytes(int64_t client_fd, int64_t max_bytes) {
+#ifdef BS_ENABLE_NET
+    if (!BS_POLICY_NET) {
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    if (max_bytes <= 0 || max_bytes > 16777216) max_bytes = 65536;
+    char* buf = (char*)malloc((size_t)max_bytes);
+    if (!buf) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("oom", 3));
+#ifdef _WIN32
+    int n = recv((SOCKET)client_fd, buf, (int)max_bytes, 0);
+#else
+    int n = (int)recv((int)client_fd, buf, (size_t)max_bytes, 0);
+#endif
+    if (n < 0) {
+        free(buf);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("recv failed", 11));
+    }
+    void* bs = bs_alloc(BS_KIND_BYTES, (uint32_t)n, (int64_t)n);
+    if (n > 0) {
+        memcpy((uint8_t*)((BsHeader*)bs + 1), buf, (size_t)n);
+    }
+    free(buf);
+    return bs_enum_new(1, (int64_t)(uintptr_t)bs);
+#else
+    (void)client_fd; (void)max_bytes;
+    return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("net not enabled", 15));
+#endif
+}
+
+void* bs_net_write_bytes(int64_t client_fd, void* data_b) {
+#ifdef BS_ENABLE_NET
+    if (!BS_POLICY_NET) {
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    BsHeader* hdr = (BsHeader*)data_b;
+    int64_t len = hdr ? (int64_t)hdr->meta : 0;
+    const char* d = hdr ? (const char*)(hdr + 1) : "";
+    int64_t sent = 0;
+    while (sent < len) {
+#ifdef _WIN32
+        int n = send((SOCKET)client_fd, d + sent, (int)(len - sent), 0);
+#else
+        int n = (int)send((int)client_fd, d + sent, (size_t)(len - sent), 0);
+#endif
+        if (n <= 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("send failed", 11));
+        sent += n;
+    }
+    return bs_enum_new(1, 0);
+#else
+    (void)client_fd; (void)data_b;
+    return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("net not enabled", 15));
+#endif
+}
+
+#ifdef BS_ENABLE_NET
+typedef struct {
+    int64_t (*handler)(int64_t);
+    int64_t client_fd;
+} BsNetTask;
+
+#ifdef _WIN32
+static DWORD WINAPI bs_net_worker(LPVOID arg) {
+    BsNetTask* t = (BsNetTask*)arg;
+    int64_t (*fn)(int64_t) = t->handler;
+    int64_t cfd = t->client_fd;
+    free(t);
+    fn(cfd);
+    return 0;
+}
+#else
+static void* bs_net_worker(void* arg) {
+    BsNetTask* t = (BsNetTask*)arg;
+    int64_t (*fn)(int64_t) = t->handler;
+    int64_t cfd = t->client_fd;
+    free(t);
+    fn(cfd);
+    return NULL;
+}
+#endif
+#endif
+
+int64_t bs_net_serve(int64_t server_fd, void* handler_fn) {
+#ifdef BS_ENABLE_NET
+    if (!BS_POLICY_NET) {
+        g_security_denials++;
+        return 1;
+    }
+    int64_t (*fn)(int64_t) = (int64_t (*)(int64_t))handler_fn;
+    for (;;) {
+#ifdef _WIN32
+        SOCKET c = accept((SOCKET)server_fd, NULL, NULL);
+        if (c == INVALID_SOCKET) break;
+        BsNetTask* task = (BsNetTask*)malloc(sizeof(BsNetTask));
+        if (!task) { closesocket(c); continue; }
+        task->handler = fn;
+        task->client_fd = (int64_t)c;
+        HANDLE th = CreateThread(NULL, 0, bs_net_worker, task, 0, NULL);
+        if (th) { CloseHandle(th); } else { free(task); closesocket(c); }
+#else
+        int c = accept((int)server_fd, NULL, NULL);
+        if (c < 0) break;
+        BsNetTask* task = (BsNetTask*)malloc(sizeof(BsNetTask));
+        if (!task) { close(c); continue; }
+        task->handler = fn;
+        task->client_fd = (int64_t)c;
+        pthread_t th;
+        if (pthread_create(&th, NULL, bs_net_worker, task) == 0) {
+            pthread_detach(th);
+        } else {
+            free(task);
+            close(c);
+        }
+#endif
+    }
+    return 0;
+#else
+    (void)server_fd; (void)handler_fn;
+    return 1;
+#endif
+}
+
 #ifndef BS_BUILD_LIB
 // Entrypoint bridge: calls user's compiled `bs_main()`
 extern int64_t bs_main(void);

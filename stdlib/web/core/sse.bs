@@ -1,0 +1,96 @@
+// Pure Brainstorm Server-Sent Events (SSE) headers, formatter, and stream parser.
+
+pub type SseEvent {
+  event: str,
+  data: str,
+  id: str,
+}
+
+pub fn ok_sse_headers() -> str {
+  "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n"
+}
+
+example ok_sse_headers {
+  given -> "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n"
+}
+
+pub fn format_sse_event(ev: SseEvent) -> str {
+  let mut out = ""
+  if ev.id.len() > 0 {
+    out = out + "id: " + ev.id + "\n"
+  }
+  if ev.event.len() > 0 {
+    out = out + "event: " + ev.event + "\n"
+  }
+  if ev.data.len() == 0 {
+    out = out + "data: \n"
+  } else {
+    let norm = ev.data.replace("\r\n", "\n").replace("\r", "\n")
+    let lines = norm.split("\n")
+    let mut i = 0
+    while i < lines.len() {
+      out = out + "data: " + lines[i] + "\n"
+      i += 1
+    }
+  }
+  out + "\n"
+}
+
+example format_sse_event {
+  given SseEvent { event: "update", data: "line1\nline2", id: "42" } -> "id: 42\nevent: update\ndata: line1\ndata: line2\n\n"
+  given SseEvent { event: "", data: "ping", id: "" } -> "data: ping\n\n"
+}
+
+pub fn parse_sse_stream(raw: str) -> List<SseEvent> {
+  let norm = raw.replace("\r\n", "\n").replace("\r", "\n")
+  let lines = norm.split("\n")
+  let mut out: List<SseEvent> = []
+  let mut cur_event = ""
+  let mut cur_id = ""
+  let mut data_lines: List<str> = []
+  let mut has_field = false
+
+  let mut i = 0
+  while i < lines.len() {
+    let line = lines[i]
+    if line.len() == 0 {
+      if has_field {
+        out = out.push(SseEvent { event: cur_event, data: data_lines.join("\n"), id: cur_id })
+        cur_event = ""
+        cur_id = ""
+        data_lines = []
+        has_field = false
+      }
+    } else if !line.starts_with(":") {
+      let colon = line.index_of(":")
+      if colon >= 0 {
+        let field = line.slice(0, colon)
+        let mut val = line.slice(colon + 1, line.len())
+        if val.starts_with(" ") {
+          val = val.slice(1, val.len())
+        }
+        if field == "event" {
+          cur_event = val
+          has_field = true
+        } else if field == "data" {
+          data_lines = data_lines.push(val)
+          has_field = true
+        } else if field == "id" {
+          cur_id = val
+          has_field = true
+        }
+      }
+    }
+    i += 1
+  }
+
+  if has_field {
+    out = out.push(SseEvent { event: cur_event, data: data_lines.join("\n"), id: cur_id })
+  }
+  out
+}
+
+example parse_sse_stream {
+  given "id: 1\nevent: msg\ndata: hello\ndata: world\n\ndata: solo\n\n" -> [SseEvent { event: "msg", data: "hello\nworld", id: "1" }, SseEvent { event: "", data: "solo", id: "" }]
+  given ": keepalive\n\n" -> []
+}

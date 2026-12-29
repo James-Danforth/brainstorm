@@ -45,8 +45,12 @@ Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Result<.., str>
           Fs.write_text/.append_text/.write_bytes(p, v)->Result<Unit, str>
           Fs.mkdir/.remove(p)->Result<Unit, str> | Fs.exists/.is_dir(p)->bool
 Http:     Http.get(url)->Result<str, str> | Http.post_json(url, body)->Result<str, str>
+          Http.request(method, url, headers: Map<str, str>, body)->Result<str, str>
 Net:      Net.listen(port)/.listen_addr(host, port)/.accept(fd)->Result<int, str>
-          Net.read(fd, n)->Result<str, str> .write(fd, s)->Result<Unit, str> .close(fd)
+          Net.connect(host, port)->Result<int, str> | Net.serve(server_fd, handler_fn)->int
+          Net.read(fd, n)->Result<str, str> .write(fd, s)->Result<Unit, str>
+          Net.read_bytes(fd, n)->Result<Bytes, str> .write_bytes(fd, b: Bytes)->Result<Unit, str>
+          Net.close(fd)
 Proc:     Proc.exec(cmd, args: List<str>)->Result<str, str>
 ```
 
@@ -54,20 +58,31 @@ Proc:     Proc.exec(cmd, args: List<str>)->Result<str, str>
 
 Import directly via `use std.<pkg>.<mod>.{...}`:
 
-- **`std.bsc`** (9-domain compression + 0-decode search):
+- **`std.bsc`** (9-domain compression + 0-decode search + RFC 1952 GZIP/CRC32):
   - `std.bsc.container.{compress_document, decompress_archive, serialize_bsc, deserialize_bsc}`
   - `std.bsc.search.search_compressed`
+  - `std.bsc.gzip.{crc32_bytes, gzip_compress, gzip_decompress}`
 - **`std.db`** (crash-safe LSM + SHA-256 WAL + Mini-SQL):
   - `std.db.types.db_new`
   - `std.db.sql.exec_sql` (`CREATE TABLE`, `INSERT`, `SELECT ... WHERE ... LIMIT`, `UPDATE`, `DELETE`)
-- **`std.web`** (HTTP/1.1 parser/serializer, `:param` router, HMAC auth):
+- **`std.web`** (HTTP/1.1 parser/serializer, `:param` router, HMAC auth, SSE streaming):
   - `std.web.http.{parse_http_request, format_http_response, ok_json, ok_html, ok_text, err_json, static_response, mime_for_path}`
   - `std.web.router.{Route, match_route}`
   - `std.web.auth.{sign_token, verify_token, extract_bearer, generate_session_id}`
+  - `std.web.sse.{SseEvent, ok_sse_headers, format_sse_event, parse_sse_stream}`
 - **`std.vec`** (SIMD vector index + NSW graph ANN):
   - `std.vec.index.{index_new, index_add, search_top_k_cosine}`
   - `std.vec.graph_ann.{build_nsw_graph, search_nsw_top_k}`
 - **`std.regex`** (linear-time Thompson NFA, ReDoS-proof):
   - `std.regex.nfa.{regex_is_match, regex_find, regex_find_all, regex_replace_all}`
-- **`std.crypto`** (RFC 8439 ChaCha20 + HMAC-SHA256 AEAD):
+- **`std.crypto`** (RFC 8439 ChaCha20 + HMAC-SHA256 AEAD + RFC 7519 JWT HS256 / Base64URL):
   - `std.crypto.aead.{seal_text, open_text, aead_encrypt, aead_decrypt, derive_key_bytes}`
+  - `std.crypto.jwt.{b64url_encode, b64url_decode, jwt_sign_hs256, jwt_verify_hs256}`
+- **`std.cli`** (declarative CLI flag/option parser + auto `--help`/`--version`):
+  - `std.cli.parser.{CliSpec, ParsedCli, cli_spec, add_flag, add_opt, parse_cli, cli_get_str, cli_get_int, cli_get_bool, render_help, render_version}`
+- **`std.yaml`** (indentation YAML parser, dot-path queries, JSON conversion, YAML dump):
+  - `std.yaml.parser.{YamlDoc, yaml_parse, yaml_get_str, yaml_get_int, yaml_get_bool, yaml_get_list, yaml_to_json, yaml_dump}`
+- **`std.redis`** (RESP2/RESP3 encoder/decoder + Redis command builders):
+  - `std.redis.resp.{RespVal, encode_cmd, decode_resp, cmd_ping, cmd_auth, cmd_get, cmd_set, cmd_setex, cmd_del, cmd_incr, cmd_hset, cmd_hget, cmd_lpush, cmd_rpop, cmd_publish}`
+- **`std.pg`** (PostgreSQL Wire Protocol v3 encoder/decoder):
+  - `std.pg.wire.{PgResult, encode_startup, encode_password, encode_query, encode_terminate, decode_messages, pg_row_get}`

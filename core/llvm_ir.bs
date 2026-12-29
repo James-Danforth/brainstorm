@@ -980,6 +980,48 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(i0.ctx, "  call void @bs_net_close(i64 {i0.reg})")
     return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
   }
+  if cap == "Net" && method == "connect" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+    let rn = i1.ctx.reg_n + 1
+    c = push_line(i1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_connect(ptr {p0.reg}, i64 {i1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<int, str>" }
+  }
+  if cap == "Net" && method == "read_bytes" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let a1 = emit_expr(i0.ctx, args[1])
+    let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+    let rn = i1.ctx.reg_n + 1
+    c = push_line(i1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_read_bytes(i64 {i0.reg}, i64 {i1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<Bytes, str>" }
+  }
+  if cap == "Net" && method == "write_bytes" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let a1 = emit_expr(i0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let rn = p1.ctx.reg_n + 1
+    c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_write_bytes(i64 {i0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<Unit, str>" }
+  }
+  if cap == "Net" && method == "serve" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let mut fn_ref = "null"
+    match args[1] {
+      Expr.EIdent(fname) => {
+        let sym = i0.ctx.fn_syms.get(fname) ?? fname
+        fn_ref = "@{sym}"
+      }
+      _ => {}
+    }
+    let rn = i0.ctx.reg_n + 1
+    c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_net_serve(i64 {i0.reg}, ptr {fn_ref})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+  }
   if cap == "Proc" && method == "exec" {
     let a0 = emit_expr(c, args[0])
     let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
@@ -1010,6 +1052,19 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
     let rn = p1.ctx.reg_n + 1
     c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_http_post_json(ptr {p0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
+  if cap == "Http" && method == "request" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let a2 = emit_expr(p1.ctx, args[2])
+    let p2 = coerce(a2.ctx, a2.reg, a2.ll, "ptr")
+    let a3 = emit_expr(p2.ctx, args[3])
+    let p3 = coerce(a3.ctx, a3.reg, a3.ll, "ptr")
+    let rn = p3.ctx.reg_n + 1
+    c = push_line(p3.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_http_request_hdrs(ptr {p0.reg}, ptr {p1.reg}, ptr {p2.reg}, ptr {p3.reg})")
     return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
   }
   ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "int" }

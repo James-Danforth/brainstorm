@@ -1,0 +1,6 @@
+[package]
+name = "pg"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
