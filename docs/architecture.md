@@ -1,66 +1,69 @@
-# Brainstorm Compiler & Runtime Architecture
+# Compiler & Runtime Architecture
 
-Brainstorm is a **100% self-hosted native compiler** (`brainstorm/core/*.bs` + `brainstorm/boundaries/main.bs`) paired with a minimal C99 runtime (`brainstorm/runtime/bs_rt.c`).
+Brainstorm is a **100% self-hosted native LLVM compiler** (14 Brainstorm modules) paired with a hardened, zero-warning C99 runtime (`runtime/bs_rt.c`).
 
 ---
 
-## 1. Compilation Pipeline
+## 1. Compiler Modules (`core/` & `boundaries/`)
 
-```text
-.bs source files
-   │
-   ▼ core/lexer.bs        → Token stream (UTF-8, operators, strings)
-   ▼ core/full_parser.bs  → ModuleAst (types, enums, fns, exprs, stmts)
-   ▼ core/check.bs        → Type check, capability sandbox (E0301-E0304),
-   │                        enum match exhaustiveness (E0208)
-   ▼ core/llvm_ir.bs      → LLVM IR (.ll) + entry-block alloca hoisting +
-   │                        Perceus ARC retain/release insertion
-   ▼ core/llvm_policy.bs  → Baked capability globals (bs_policy.ll)
-   ▼ clang (-O0 / -O3)    → Incremental per-module .o cache (SHA-256 keyed)
-   ▼ lld-link             → Native standalone executable (.exe) or C-ABI shared lib (--lib)
+| Module | Role |
+|---|---|
+| `core/tokens.bs`, `core/lexer.bs` | UTF-8 tokenizer (keywords, literals, 2-char operators including `..`, `+=`, `\|>`, `??`) |
+| `core/ast.bs`, `core/full_parser.bs` | Recursive-descent parser producing `ModuleAst` (records, enums, functions, statements, expressions) |
+| `core/parser.bs`, `core/graph.bs` | Lightweight summary parser & project dependency map renderer (`brainstorm map`) |
+| `core/manifest.bs` | `brainstorm.toml` parser & capability whitelist model |
+| `core/check.bs` | Static typechecker, enum match exhaustiveness (`E0208`), and capability enforcer (`E0301`–`E0304`) |
+| `core/llvm_policy.bs` | Emits read-only `bs_policy.ll` capability globals and runtime C declarations |
+| `core/llvm_ir.bs` | LLVM IR emitter: Perceus ARC retain/release, entry-block `alloca` hoisting, expression interpolation, SIMD/Par/Net/Json lowering |
+| `core/editor.bs` | Batch `apply` parser, symbol splicing (`put`/`rm`/`rename`), auto-import wiring, map materializer, formatter |
+| `core/test_gen.bs` | `example` extractor & native test harness generator |
+| `core/bsc_index.bs` | Built-in `.brainstorm/index.bsc` zero-decode search index, `.bspkg` packer, and `embed` generator |
+| `boundaries/main.bs` | CLI router, `std.<pkg>.*` auto-loader, SHA-256 incremental `.o` build cache, cross-platform Clang/LLD linker |
+
+---
+
+## 2. Heap Layout & Perceus ARC (`runtime/bs_rt.c`)
+
+Every heap-allocated object begins with a 16-byte header:
+
+```c
+typedef struct {
+    int64_t  rc;    // >= 1 heap-owned, -1 immortal static literal
+    uint32_t kind;  // STR=1, BYTES=2, INTBUF=3, FLOATBUF=4, LIST=5, RECORD=6, ENUM=7, MAP=8, BYTEBUF=9, INTMAP=10
+    uint32_t meta;  // byte/element length, field count, or variant tag
+} BsHeader;
 ```
 
----
-
-## 2. Memory Management: Perceus ARC
-
-Every heap object (`str`, `List`, `Map`, `IntMap`, `Bytes`, `ByteBuf`, `IntBuf`, `FloatBuf`, records, enums) starts with a 16-byte `BsHeader { int64_t rc; uint32_t kind; uint32_t meta; }`:
-
-- Static string literals are immortal (`rc = -1`).
-- Heap objects start at `rc = 1`, incremented on copy/borrow (`bs_inc_rc`) and decremented at scope exit (`bs_dec_rc`).
-- Record updates (`r with { field: v }`) call `bs_record_reuse`: when `rc == 1`, memory is mutated **in-place** with zero allocation.
-- All local `alloca` instructions are hoisted to each function's `entry:` block so LLVM's `mem2reg` promotes loop variables to registers and nested `while` loops never overflow the stack.
+- **Zero GC pauses:** `llvm_ir.bs` inserts `bs_inc_rc` on borrows/copies and `bs_dec_rc` at block exit, freeing objects deterministically when `rc == 0`.
+- **In-place record reuse:** `r with { field: v }` calls `bs_record_reuse(r, n_fields)` which mutates `r` in place whenever `rc == 1`.
+- **Entry-block `alloca` hoisting:** After emitting a function's IR, `emit_module_ll` hoists every `= alloca` instruction to the top of `entry:`, guaranteeing constant stack usage in arbitrarily deep nested `while`/`for` loops and unlocking LLVM `mem2reg` SSA register promotion.
 
 ---
 
-## 3. Capability Sandbox (`bs_policy.ll` + `bs_rt.c`)
+## 3. Incremental Build Cache & Linking
 
-Capabilities are enforced in **two independent layers**:
-1. **Compile-Time (`core/check.bs`):** Verifies `core/` has no capabilities, pure modules never import `boundaries/`, every `boundary allow { ... }` capability is permitted by `brainstorm.toml`, and every host call (`Fs`, `Net`, `Proc`, etc.) is declared by its enclosing boundary.
-2. **Runtime (`bs_policy.ll` + `bs_rt.c`):** `brainstorm.toml` globs and flags are baked directly into read-only LLVM globals (`BS_POLICY_CLI`, `BS_POLICY_NET`, `BS_POLICY_FS_READ`, `BS_POLICY_FS_WRITE`, `BS_POLICY_ENV`, `BS_POLICY_HTTP`, `BS_POLICY_PROC`). Every host call checks these globals at runtime; any violation increments `g_security_denials` and exits with code `101`.
-
----
-
-## 4. C-ABI Shared Library Output (`--lib`)
-
-Running `brainstorm build --release --lib` compiles a project into a shared library (`.dll`/`.so`) and generates a matching C header (`.h`) exporting all `pub fn` symbols plus `bs_cstr_to_str`, `bs_str_to_cstr`, `bs_alloc_bytes`, `bs_alloc_intbuf`, `bs_alloc_floatbuf`, `bs_buf_data`, `bs_buf_len`, and `bs_release`.
+- Each module's LLVM IR is hashed (`SHA-256(opt_flag + ll)`) and compiled to `.brainstorm/self_obj/<mod>_<hash>.o`.
+- Unchanged modules are **0 ms cached** across rebuilds.
+- **Cross-platform linking:**
+  - Windows (`x86_64`): uses `lld-link` (`-fuse-ld=lld`) when available, plus `-lws2_32` (`net = true`) and `-lwinhttp` (`http = [...]`).
+  - Linux (`x86_64`, `arm64`) & macOS (`arm64`): links `-lm -lpthread`.
 
 ---
 
-## 5. Self-Hosting & Global Install
+## 4. Target-Neutral Bootstrapping (`bootstrap/*.ll`)
 
-To rebuild and install the compiler globally on Windows:
+Brainstorm emits target-triple-free, datalayout-free LLVM IR. The 14 `.ll` files in `bootstrap/` allow any machine with `clang` to build Stage-0 from pure text with **zero prebuilt binaries**, then self-host Stage-1:
 
-```powershell
-brainstorm --project brainstorm check
-brainstorm --project brainstorm build --release
-Copy-Item brainstorm\runtime\bs_rt.c $env:USERPROFILE\.brainstorm\runtime\bs_rt.c -Force
-Copy-Item brainstorm\dist\brainstorm.exe $env:USERPROFILE\.cargo\bin\brainstorm.exe -Force
-Copy-Item -Recurse -Force brainstorm\stdlib\* $env:USERPROFILE\.brainstorm\stdlib\
+```sh
+# Stage-0 from pure text IR
+clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -o stage0
+
+# Stage-1 self-hosted release build
+./stage0 --project . build --release
 ```
 
----
-
-## 6. IDE Extension (`vscode-brainstorm/`)
-
-`brainstorm/vscode-brainstorm/` provides TextMate syntax highlighting for `.bs` files, bracket/comment language configuration, and a custom `.bs` file icon merged with Seti file icons for VS Code, Antigravity IDE, and Cursor.
+GitHub Actions (`.github/workflows/release.yml`) runs this exact bootstrap + self-host + 152-test verification pipeline natively across **4 targets** on every `v*` tag:
+- `windows-x86_64` (`windows-latest`)
+- `linux-x86_64` (`ubuntu-latest`)
+- `linux-arm64` (`ubuntu-24.04-arm`)
+- `macos-arm64` (`macos-latest`)

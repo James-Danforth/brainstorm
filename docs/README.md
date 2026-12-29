@@ -1,13 +1,22 @@
 # Brainstorm Documentation
 
-Welcome to the Brainstorm documentation.
+Complete reference documentation for the **Brainstorm** programming language, graph-first CLI, capability security model, standard library, and self-hosted LLVM compiler.
 
-## Guides
+---
 
-1. **[Language Reference](language.md)** — Types, control flow, enums, records (`with`), pipes (`|>`), `?`/`??`, string interpolation, `example` tests, pure `core/` vs capability-sandboxed `boundaries/`, and `brainstorm.toml`.
-2. **[CLI & Graph Workflow Guide](cli.md)** — All CLI commands (`init`, `map`, `brief`, `show`, `impact`, `search`, `pack`, `unpack`, `embed`, `apply`, `put`, `rename`, `rm`, `fmt`, `check`, `test`, `build`, `run`), diagnostic codes (`E0201`–`E0304`), and AI-native map-first workflows.
-3. **[Standard Library Reference](stdlib.md)** — Built-in types (`str`, `List`, `Map`, `IntMap`, `Bytes`, `ByteBuf`, `IntBuf`, `FloatBuf`), host capabilities (`Fs`, `Cli`, `Clock`, `Env`, `Http`, `Net`, `Proc`), `Simd` / `Par` / `Json` / `Crypto` / `Math`, and the 6 `std.*` packages (`std.bsc`, `std.db`, `std.web`, `std.vec`, `std.regex`, `std.crypto`).
-4. **[Compiler & Runtime Architecture](architecture.md)** — Self-hosted compiler pipeline, LLVM IR generation, entry-block `alloca` hoisting, Perceus ARC memory management, incremental `.o` build cache, `--lib` C-ABI FFI, and the VS Code / Antigravity / Cursor IDE extension.
+## Documentation Map
+
+| Guide | What You Will Learn |
+|---|---|
+| **[1. Getting Started](getting-started.md)** | Prerequisites, installation (AI agent, script, or from-source bootstrap), `brainstorm init`, `brainstorm.toml`, pure `core/` + `example` tests, `boundaries/main.bs`, `--release` builds, and `use std.*`. |
+| **[2. Language Reference](language.md)** | Complete specification: lexical rules, keywords, types, numeric conversions, bindings & compound assignment, 11-level operator precedence, string interpolation, records + Perceus ARC `with`, enums + exhaustive `match`, loops, `Option`/`Result`/`?`/`??`, pipes `\|>`, lambdas, module purity, and `example` tests. |
+| **[3. CLI Reference](cli.md)** | Every global flag and subcommand (`init`, `map`, `brief`, `show`, `impact`, `search`, `apply`, `put`, `rename`, `rm`, `fmt`, `check`, `test`, `build`, `run`, `pack`, `unpack`, `embed`), batch `apply` grammar, JSON schemas, and full diagnostic error catalog (`E0201`–`E0304`). |
+| **[4. Graph-First Workflows](workflows.md)** | Practical playbooks for Greenfield 1-shot `apply`, Map-First architecture sketching (`map --apply`), navigating & refactoring existing repos (`brief` → `search` → `show` → `impact` → `apply`), `.bspkg` packaging, `embed` static assets, `--lib` C-ABI FFI, and AI agent skill integration. |
+| **[5. Standard Library Reference](stdlib.md)** | Full API tables and working examples for all built-in runtime types (`str`, `List`, `Map`, `IntMap`, `Bytes`, `ByteBuf`, `IntBuf`, `FloatBuf`), host capabilities (`Fs`, `Cli`, `Clock`, `Env`, `Http`, `Net`, `Proc`), `Simd`/`Par`/`Math`/`Json`/`Crypto`, and all 6 auto-resolved `std.*` libraries (`std.bsc`, `std.db`, `std.web`, `std.vec`, `std.regex`, `std.crypto`). |
+| **[6. Security & Capabilities](security.md)** | Two-layer capability enforcement (compile-time `E0301`–`E0304` + runtime `bs_policy.ll` / exit code `101`), `brainstorm.toml` allowlists, path traversal & bounded glob protection, `--dry-run` simulation, and C99 runtime hardening posture. |
+| **[7. Compiler & Runtime Architecture](architecture.md)** | 14-module self-hosted compiler pipeline, `BsHeader` heap layout & Perceus ARC, entry-block `alloca` hoisting, incremental SHA-256 `.o` cache, cross-platform linking, target-neutral `bootstrap/*.ll` bootstrapping, and 4-target CI matrix. |
+
+---
 
 ## Quickstart
 
@@ -22,3 +31,7 @@ brainstorm --project hello test --strict
 # 3. Build an optimized native binary (-O3) and run it
 brainstorm --project hello run --release
 ```
+
+## AI Agent Integration
+
+Brainstorm ships a token-optimized skill file at [`skills/brainstorm/SKILL.md`](../skills/brainstorm/SKILL.md). Point your coding agent to the repository or install the skill to enable 1-shot `apply`, map-first planning, and 0-decode `search` automatically.
