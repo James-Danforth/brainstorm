@@ -24,6 +24,7 @@ pub type FieldDecl {
 pub type TypeDef {
   is_pub: bool
   name: str
+  type_params: List<str>
   fields: List<FieldDecl>
 }
 
@@ -35,6 +36,7 @@ pub type VariantDecl {
 pub type EnumDef {
   is_pub: bool
   name: str
+  type_params: List<str>
   variants: List<VariantDecl>
 }
 
@@ -80,6 +82,7 @@ pub enum Stmt {
 pub type FnDef {
   is_pub: bool
   name: str
+  type_params: List<str>
   params: List<ParamDecl>
   ret_ty: str
   body: List<Stmt>

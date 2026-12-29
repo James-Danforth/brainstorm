@@ -7,6 +7,12 @@ pub type ExampleCase {
   exp_src: str
 }
 
+pub type VerifyBlock {
+  rel_path: str
+  name: str
+  body_lines: List<str>
+}
+
 pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
   let lines = src.lines()
   let n = lines.len()
@@ -27,7 +33,7 @@ pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
           i = i + 1
           break
         }
-        if depth == 1 && lt.starts_with("given ") && cur_parts.len() > 0 {
+        if depth == 1 && (lt.starts_with("given ") || lt.starts_with("forall ")) && cur_parts.len() > 0 {
           let clause = cur_parts.join(" ")
           out = push_example_clause(out, rel_path, fn_name, clause)
           cur_parts = []
@@ -61,6 +67,12 @@ pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
 }
 
 fn push_example_clause(out: List<ExampleCase>, rel_path: str, fn_name: str, clause: str) -> List<ExampleCase> {
+  if clause.starts_with("forall ") && clause.contains("=>") {
+    let arrow = clause.index_of("=>")
+    let hdr = clause.slice(7, arrow).trim()
+    let pred = clause.slice(arrow + 2, clause.len()).trim()
+    return out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: "__FORALL__:{hdr}", exp_src: pred })
+  }
   if !clause.contains("->") {
     return out
   }
@@ -87,7 +99,56 @@ fn push_example_clause(out: List<ExampleCase>, rel_path: str, fn_name: str, clau
   out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: args, exp_src: rhs })
 }
 
+pub fn extract_verifies(rel_path: str, src: str) -> List<VerifyBlock> {
+  let lines = src.lines()
+  let n = lines.len()
+  let mut out: List<VerifyBlock> = []
+  let mut i = 0
+  while i < n {
+    let t = lines[i].trim()
+    if t.starts_with("verify ") && t.ends_with("{") {
+      let mut vname = t.slice(7, t.len() - 1).trim()
+      vname = vname.replace("\"", "")
+      i = i + 1
+      let mut depth = 1
+      let mut body: List<str> = []
+      while i < n && depth > 0 {
+        let lt = lines[i].trim()
+        if depth == 1 && lt == "}" {
+          depth = 0
+          i = i + 1
+          break
+        }
+        let mut ci = 0
+        let mut in_str = false
+        while ci < lt.len() {
+          let b = lt.byte_at(ci)
+          if b == 34 && (ci == 0 || lt.byte_at(ci - 1) != 92) {
+            in_str = !in_str
+          } else if !in_str {
+            if b == 123 { depth = depth + 1 }
+            if b == 125 { depth = depth - 1 }
+          }
+          ci = ci + 1
+        }
+        if depth > 0 {
+          body = body.push(lines[i])
+        }
+        i = i + 1
+      }
+      out = out.push(VerifyBlock { rel_path: rel_path, name: vname, body_lines: body })
+      continue
+    }
+    i = i + 1
+  }
+  out
+}
+
 pub fn generate_test_harness(cases: List<ExampleCase>, filter_sym: str, as_json: bool) -> str {
+  generate_test_harness_ex(cases, [], Map.new(), filter_sym, as_json)
+}
+
+pub fn generate_test_harness_ex(cases: List<ExampleCase>, verifies: List<VerifyBlock>, mod_exports: Map<str, List<str>>, filter_sym: str, as_json: bool) -> str {
   let mut lines: List<str> = []
   lines = lines.push("boundary allow { Cli }")
   let mut imported: Map<str, str> = Map.new()
@@ -104,6 +165,22 @@ pub fn generate_test_harness(cases: List<ExampleCase>, filter_sym: str, as_json:
       lines = lines.push("use {key}")
     }
   }
+  let mut active_v: List<VerifyBlock> = []
+  for vb in verifies {
+    if filter_sym != "" && vb.name != filter_sym && "{vb.rel_path}::{vb.name}" != filter_sym {
+      continue
+    }
+    active_v = active_v.push(vb)
+    let mpath = mod_path_from_rel(vb.rel_path)
+    let exps: List<str> = mod_exports.get(vb.rel_path) ?? []
+    for sym in exps {
+      let key = "{mpath}.{sym}"
+      if !imported.has(key) {
+        imported = imported.set(key, "1")
+        lines = lines.push("use {key}")
+      }
+    }
+  }
   lines = lines.push("")
   lines = lines.push("pub fn main() -> int {")
   lines = lines.push("  let mut passed = 0")
@@ -111,20 +188,70 @@ pub fn generate_test_harness(cases: List<ExampleCase>, filter_sym: str, as_json:
   let mut idx = 0
   for c in active {
     let fname = c.fn_name
-    let args = c.args_src
-    let exp = c.exp_src
     let label = "{c.rel_path}::{fname}"
-    lines = lines.push("  let act_{idx} = {fname}({args})")
-    lines = lines.push("  let exp_{idx} = {exp}")
-    lines = lines.push("  if act_{idx} == exp_{idx} {")
-    lines = lines.push("    passed = passed + 1")
-    lines = lines.push("  } else {")
-    lines = lines.push("    failed = failed + 1")
-    if !as_json {
-      lines = lines.push("    Cli.print(\"[FAIL] {label} act={act_{idx}} exp={exp_{idx}}\")")
+    if c.args_src.starts_with("__FORALL__:") {
+      let hdr = c.args_src.slice(11, c.args_src.len()).trim()
+      let pred = c.exp_src
+      let in_idx = hdr.index_of(" in ")
+      if in_idx > 0 {
+        let vname = hdr.slice(0, in_idx).trim()
+        let rng = hdr.slice(in_idx + 4, hdr.len()).trim()
+        let dots = rng.index_of("..")
+        if dots > 0 {
+          let lo = rng.slice(0, dots).trim()
+          let hi = rng.slice(dots + 2, rng.len()).trim()
+          lines = lines.push("  let mut fa_ok_{idx} = true")
+          lines = lines.push("  let mut {vname} = {lo}")
+          lines = lines.push("  while {vname} <= {hi} {")
+          lines = lines.push("    if !({pred}) {")
+          lines = lines.push("      fa_ok_{idx} = false")
+          lines = lines.push("      failed = failed + 1")
+          if !as_json {
+            lines = lines.push("      Cli.print(\"[FAIL] {label} forall counterexample {vname}={{{vname}}}\")")
+          }
+          lines = lines.push("      break")
+          lines = lines.push("    }")
+          lines = lines.push("    {vname} = {vname} + 1")
+          lines = lines.push("  }")
+          lines = lines.push("  if fa_ok_{idx} { passed = passed + 1 }")
+        }
+      }
+    } else {
+      let args = c.args_src
+      let exp = c.exp_src
+      lines = lines.push("  let act_{idx} = {fname}({args})")
+      lines = lines.push("  let exp_{idx} = {exp}")
+      lines = lines.push("  if act_{idx} == exp_{idx} {")
+      lines = lines.push("    passed = passed + 1")
+      lines = lines.push("  } else {")
+      lines = lines.push("    failed = failed + 1")
+      if !as_json {
+        lines = lines.push("    Cli.print(\"[FAIL] {label} act={act_{idx}} exp={exp_{idx}}\")")
+      }
+      lines = lines.push("  }")
     }
-    lines = lines.push("  }")
     idx = idx + 1
+  }
+  let mut vidx = 0
+  for vb in active_v {
+    let vlabel = "{vb.rel_path}::verify({vb.name})"
+    lines = lines.push("  let mut v_ok_{vidx} = true")
+    for bl in vb.body_lines {
+      let bt = bl.trim()
+      if bt.starts_with("assert(") && bt.ends_with(")") {
+        let cond = bt.slice(7, bt.len() - 1).trim()
+        lines = lines.push("  if !({cond}) {")
+        lines = lines.push("    v_ok_{vidx} = false")
+        if !as_json {
+          lines = lines.push("    Cli.print(\"[FAIL] {vlabel}: assertion failed\")")
+        }
+        lines = lines.push("  }")
+      } else if bt != "" {
+        lines = lines.push("  {bt}")
+      }
+    }
+    lines = lines.push("  if v_ok_{vidx} { passed = passed + 1 } else { failed = failed + 1 }")
+    vidx = vidx + 1
   }
   if as_json {
     lines = lines.push("  let ok_s = if failed == 0 { \"true\" } else { \"false\" }")

@@ -1,0 +1,807 @@
+// Pure Brainstorm RFC 2083 PNG RGB/RGBA image encoder & decoder (zlib + RFC 1951 inflate).
+
+pub fn adler32(data: Bytes) -> int {
+  let n = data.len()
+  let mut s1 = 1
+  let mut s2 = 0
+  let mut i = 0
+  while i < n {
+    s1 = (s1 + (data.get(i) & 255)) % 65521
+    s2 = (s2 + s1) % 65521
+    i += 1
+  }
+  ((s2 << 16) | s1) & 4294967295
+}
+
+example adler32 {
+  given Bytes.from_str("") -> 1
+  given Bytes.from_str("Wikipedia") -> 300286872
+}
+
+pub fn png_crc32(data: Bytes, start: int, len: int) -> int {
+  let mut crc = 4294967295
+  let mut i = 0
+  while i < len {
+    crc = (crc ^ (data.get(start + i) & 255)) & 4294967295
+    let mut b = 0
+    while b < 8 {
+      if (crc & 1) != 0 {
+        crc = ((crc >> 1) ^ 3988292384) & 4294967295
+      } else {
+        crc = (crc >> 1) & 4294967295
+      }
+      b += 1
+    }
+    i += 1
+  }
+  (crc ^ 4294967295) & 4294967295
+}
+
+example png_crc32 {
+  given Bytes.from_str("123456789"), 0, 9 -> 3421780262
+  given Bytes.from_str("IEND"), 0, 4 -> 2923585666
+  given Bytes.from_str("xx123456789yy"), 2, 9 -> 3421780262
+}
+
+fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+}
+
+fn push_u32_be(buf: ByteBuf, v: int) -> Unit {
+  buf.push((v >> 24) & 255)
+  buf.push((v >> 16) & 255)
+  buf.push((v >> 8) & 255)
+  buf.push(v & 255)
+}
+
+fn read_u16_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
+}
+
+fn read_u32_be(b: Bytes, pos: int) -> int {
+  (((b.get(pos) & 255) << 24) |
+    ((b.get(pos + 1) & 255) << 16) |
+    ((b.get(pos + 2) & 255) << 8) |
+    (b.get(pos + 3) & 255)) & 4294967295
+}
+
+fn push_png_chunk(out: ByteBuf, c0: int, c1: int, c2: int, c3: int, payload: Bytes) -> Unit {
+  let body = ByteBuf.new()
+  body.push(c0)
+  body.push(c1)
+  body.push(c2)
+  body.push(c3)
+  body.push_bytes(payload)
+  let body_bytes = body.to_bytes()
+  let crc = png_crc32(body_bytes, 0, body_bytes.len())
+  push_u32_be(out, payload.len())
+  out.push_bytes(body_bytes)
+  push_u32_be(out, crc)
+}
+
+fn zlib_compress_stored(data: Bytes) -> Bytes {
+  let out = ByteBuf.new()
+  // Zlib header: CMF=0x78 (DEFLATE, 32K window), FLG=0x01 (FCHECK valid, no dict)
+  out.push(120)
+  out.push(1)
+
+  let total = data.len()
+  if total == 0 {
+    out.push(1)
+    push_u16_le(out, 0)
+    push_u16_le(out, 65535)
+  } else {
+    let mut offset = 0
+    while offset < total {
+      let mut chunk = total - offset
+      if chunk > 65535 { chunk = 65535 }
+      let bfinal = if offset + chunk >= total { 1 } else { 0 }
+      out.push(bfinal)
+      push_u16_le(out, chunk)
+      push_u16_le(out, chunk ^ 65535)
+      out.push_bytes(data.slice(offset, offset + chunk))
+      offset += chunk
+    }
+  }
+
+  push_u32_be(out, adler32(data))
+  out.to_bytes()
+}
+
+pub fn encode_png(img: RgbImage) -> Bytes {
+  let w = if img.width > 0 { img.width } else { 0 }
+  let h = if img.height > 0 { img.height } else { 0 }
+
+  let out = ByteBuf.new()
+  // 8-byte PNG signature: 89 50 4E 47 0D 0A 1A 0A
+  out.push(137)
+  out.push(80)
+  out.push(78)
+  out.push(71)
+  out.push(13)
+  out.push(10)
+  out.push(26)
+  out.push(10)
+
+  // IHDR (13 bytes): width, height, bit_depth=8, color_type=2 (RGB), comp=0, filter=0, interlace=0
+  let ihdr = ByteBuf.new()
+  push_u32_be(ihdr, w)
+  push_u32_be(ihdr, h)
+  ihdr.push(8)
+  ihdr.push(2)
+  ihdr.push(0)
+  ihdr.push(0)
+  ihdr.push(0)
+  push_png_chunk(out, 73, 72, 68, 82, ihdr.to_bytes())
+
+  // Raw scanlines: filter byte 0 (None) followed by w*3 RGB bytes per row
+  let row_bytes = w * 3
+  let scanlines = Bytes.alloc(h * (1 + row_bytes))
+  let src_px: Bytes = img.pixels
+  let plen = src_px.len()
+  let mut y = 0
+  while y < h {
+    let dst_row = y * (1 + row_bytes)
+    scanlines.set(dst_row, 0)
+    let src_row = y * row_bytes
+    let mut i = 0
+    while i < row_bytes {
+      let v = if src_row + i < plen { src_px.get(src_row + i) & 255 } else { 0 }
+      scanlines.set(dst_row + 1 + i, v)
+      i += 1
+    }
+    y += 1
+  }
+
+  let zdata = zlib_compress_stored(scanlines)
+  // IDAT
+  push_png_chunk(out, 73, 68, 65, 84, zdata)
+  // IEND
+  push_png_chunk(out, 73, 69, 78, 68, Bytes.alloc(0))
+  out.to_bytes()
+}
+
+// --- RFC 1951 DEFLATE Inflate (Stored + Fixed Huffman) ---
+
+fn br_read_bits(z: Bytes, limit: int, st: IntBuf, n: int) -> Result<int, str> {
+  let mut pos = st.get(0)
+  let mut buf = st.get(1)
+  let mut cnt = st.get(2)
+  while cnt < n {
+    if pos >= limit {
+      return Err("truncated deflate stream")
+    }
+    buf = buf | ((z.get(pos) & 255) << cnt)
+    pos += 1
+    cnt += 8
+  }
+  let mask = (1 << n) - 1
+  let val = buf & mask
+  st.set(0, pos)
+  st.set(1, buf >> n)
+  st.set(2, cnt - n)
+  Ok(val)
+}
+
+fn br_read_bits_msb(z: Bytes, limit: int, st: IntBuf, n: int) -> Result<int, str> {
+  let mut val = 0
+  let mut i = 0
+  while i < n {
+    let b = br_read_bits(z, limit, st, 1)?
+    val = (val << 1) | b
+    i += 1
+  }
+  Ok(val)
+}
+
+fn decode_fixed_litlen(z: Bytes, limit: int, st: IntBuf) -> Result<int, str> {
+  let mut code = br_read_bits_msb(z, limit, st, 7)?
+  if code <= 23 {
+    return Ok(256 + code)
+  }
+  let b8 = br_read_bits(z, limit, st, 1)?
+  code = (code << 1) | b8
+  if code >= 48 && code <= 191 {
+    return Ok(code - 48)
+  }
+  if code >= 192 && code <= 199 {
+    return Ok(280 + (code - 192))
+  }
+  let b9 = br_read_bits(z, limit, st, 1)?
+  code = (code << 1) | b9
+  if code >= 400 && code <= 511 {
+    return Ok(144 + (code - 400))
+  }
+  Err("invalid fixed huffman code")
+}
+
+fn length_base(idx: int) -> int {
+  if idx == 0 { return 3 }
+  if idx == 1 { return 4 }
+  if idx == 2 { return 5 }
+  if idx == 3 { return 6 }
+  if idx == 4 { return 7 }
+  if idx == 5 { return 8 }
+  if idx == 6 { return 9 }
+  if idx == 7 { return 10 }
+  if idx == 8 { return 11 }
+  if idx == 9 { return 13 }
+  if idx == 10 { return 15 }
+  if idx == 11 { return 17 }
+  if idx == 12 { return 19 }
+  if idx == 13 { return 23 }
+  if idx == 14 { return 27 }
+  if idx == 15 { return 31 }
+  if idx == 16 { return 35 }
+  if idx == 17 { return 43 }
+  if idx == 18 { return 51 }
+  if idx == 19 { return 59 }
+  if idx == 20 { return 67 }
+  if idx == 21 { return 83 }
+  if idx == 22 { return 99 }
+  if idx == 23 { return 115 }
+  if idx == 24 { return 131 }
+  if idx == 25 { return 163 }
+  if idx == 26 { return 195 }
+  if idx == 27 { return 227 }
+  258
+}
+
+fn length_extra(idx: int) -> int {
+  if idx <= 7 || idx == 28 { return 0 }
+  (idx - 4) / 4
+}
+
+fn dist_base(idx: int) -> int {
+  if idx == 0 { return 1 }
+  if idx == 1 { return 2 }
+  if idx == 2 { return 3 }
+  if idx == 3 { return 4 }
+  if idx == 4 { return 5 }
+  if idx == 5 { return 7 }
+  if idx == 6 { return 9 }
+  if idx == 7 { return 13 }
+  if idx == 8 { return 17 }
+  if idx == 9 { return 25 }
+  if idx == 10 { return 33 }
+  if idx == 11 { return 49 }
+  if idx == 12 { return 65 }
+  if idx == 13 { return 97 }
+  if idx == 14 { return 129 }
+  if idx == 15 { return 193 }
+  if idx == 16 { return 257 }
+  if idx == 17 { return 385 }
+  if idx == 18 { return 513 }
+  if idx == 19 { return 769 }
+  if idx == 20 { return 1025 }
+  if idx == 21 { return 1537 }
+  if idx == 22 { return 2049 }
+  if idx == 23 { return 3073 }
+  if idx == 24 { return 4097 }
+  if idx == 25 { return 6145 }
+  if idx == 26 { return 8193 }
+  if idx == 27 { return 12289 }
+  if idx == 28 { return 16385 }
+  24577
+}
+
+fn dist_extra(idx: int) -> int {
+  if idx <= 3 { return 0 }
+  (idx - 2) / 2
+}
+
+fn zlib_inflate(z: Bytes, expected_len: int) -> Result<Bytes, str> {
+  let zn = z.len()
+  if zn < 6 {
+    return Err("zlib stream too short")
+  }
+  let cmf = z.get(0) & 255
+  let flg = z.get(1) & 255
+  if (cmf & 15) != 8 {
+    return Err("unsupported zlib compression method")
+  }
+  if (((cmf << 8) | flg) % 31) != 0 {
+    return Err("invalid zlib header checksum")
+  }
+  if (flg & 32) != 0 {
+    return Err("unsupported zlib preset dictionary")
+  }
+
+  let limit = zn - 4
+  let st = IntBuf.alloc(3)
+  st.set(0, 2)
+  st.set(1, 0)
+  st.set(2, 0)
+
+  let out = Bytes.alloc(expected_len)
+  let mut out_pos = 0
+  let mut done = false
+
+  while !done {
+    let bfinal = br_read_bits(z, limit, st, 1)?
+    let btype = br_read_bits(z, limit, st, 2)?
+
+    if btype == 0 {
+      // Stored block: discard remaining bits in current byte
+      st.set(1, 0)
+      st.set(2, 0)
+      let pos = st.get(0)
+      if pos + 4 > limit {
+        return Err("truncated stored deflate block")
+      }
+      let blen = read_u16_le(z, pos)
+      let nlen = read_u16_le(z, pos + 2)
+      if (blen ^ nlen) != 65535 {
+        return Err("invalid stored deflate block length")
+      }
+      let data_pos = pos + 4
+      if data_pos + blen > limit {
+        return Err("truncated stored deflate payload")
+      }
+      if out_pos + blen > expected_len {
+        return Err("deflate output exceeds expected scanline size")
+      }
+      let mut i = 0
+      while i < blen {
+        out.set(out_pos + i, z.get(data_pos + i) & 255)
+        i += 1
+      }
+      out_pos += blen
+      st.set(0, data_pos + blen)
+    } else if btype == 1 {
+      // Fixed Huffman block
+      let mut block_done = false
+      while !block_done {
+        let sym = decode_fixed_litlen(z, limit, st)?
+        if sym < 256 {
+          if out_pos >= expected_len {
+            return Err("deflate output exceeds expected scanline size")
+          }
+          out.set(out_pos, sym)
+          out_pos += 1
+        } else if sym == 256 {
+          block_done = true
+        } else if sym <= 285 {
+          let lidx = sym - 257
+          let lextra = length_extra(lidx)
+          let ladd = if lextra > 0 { br_read_bits(z, limit, st, lextra)? } else { 0 }
+          let mlen = length_base(lidx) + ladd
+
+          let dsym = br_read_bits_msb(z, limit, st, 5)?
+          if dsym > 29 {
+            return Err("invalid deflate distance code")
+          }
+          let dextra = dist_extra(dsym)
+          let dadd = if dextra > 0 { br_read_bits(z, limit, st, dextra)? } else { 0 }
+          let dist = dist_base(dsym) + dadd
+          if dist <= 0 || dist > out_pos {
+            return Err("invalid deflate back-reference distance")
+          }
+          if out_pos + mlen > expected_len {
+            return Err("deflate output exceeds expected scanline size")
+          }
+          let mut k = 0
+          while k < mlen {
+            out.set(out_pos, out.get(out_pos - dist) & 255)
+            out_pos += 1
+            k += 1
+          }
+        } else {
+          return Err("invalid deflate literal/length symbol")
+        }
+      }
+    } else {
+      return Err("unsupported deflate block type")
+    }
+
+    if bfinal == 1 {
+      done = true
+    }
+  }
+
+  if out_pos != expected_len {
+    return Err("png scanline length mismatch")
+  }
+  let expected_adler = read_u32_be(z, zn - 4)
+  let actual_adler = adler32(out)
+  if actual_adler != expected_adler {
+    return Err("zlib adler32 mismatch")
+  }
+  Ok(out)
+}
+
+fn paeth_predictor(a: int, b: int, c: int) -> int {
+  let p = a + b - c
+  let pa = if p >= a { p - a } else { a - p }
+  let pb = if p >= b { p - b } else { b - p }
+  let pc = if p >= c { p - c } else { c - p }
+  if pa <= pb && pa <= pc { return a }
+  if pb <= pc { return b }
+  c
+}
+
+fn match_fourcc(b: Bytes, pos: int, c0: int, c1: int, c2: int, c3: int) -> bool {
+  (b.get(pos) & 255) == c0 &&
+    (b.get(pos + 1) & 255) == c1 &&
+    (b.get(pos + 2) & 255) == c2 &&
+    (b.get(pos + 3) & 255) == c3
+}
+
+pub fn decode_png(raw: Bytes) -> Result<RgbImage, str> {
+  let n = raw.len()
+  if n < 33 {
+    return Err("png input too short")
+  }
+  // Verify 8-byte PNG signature
+  if (raw.get(0) & 255) != 137 ||
+    (raw.get(1) & 255) != 80 ||
+    (raw.get(2) & 255) != 78 ||
+    (raw.get(3) & 255) != 71 ||
+    (raw.get(4) & 255) != 13 ||
+    (raw.get(5) & 255) != 10 ||
+    (raw.get(6) & 255) != 26 ||
+    (raw.get(7) & 255) != 10 {
+    return Err("invalid PNG signature")
+  }
+
+  let mut has_ihdr = false
+  let mut has_iend = false
+  let mut width = 0
+  let mut height = 0
+  let mut color_type = 0
+  let idat_buf = ByteBuf.new()
+
+  let mut pos = 8
+  while pos + 12 <= n {
+    let chunk_len = read_u32_be(raw, pos)
+    let data_start = pos + 8
+    let crc_pos = data_start + chunk_len
+    if crc_pos + 4 > n {
+      return Err("truncated png chunk")
+    }
+    let expected_crc = read_u32_be(raw, crc_pos)
+    let actual_crc = png_crc32(raw, pos + 4, 4 + chunk_len)
+    if actual_crc != expected_crc {
+      return Err("png chunk crc32 mismatch")
+    }
+
+    if match_fourcc(raw, pos + 4, 73, 72, 68, 82) {
+      // IHDR
+      if chunk_len != 13 {
+        return Err("invalid IHDR chunk length")
+      }
+      width = read_u32_be(raw, data_start)
+      height = read_u32_be(raw, data_start + 4)
+      let bit_depth = raw.get(data_start + 8) & 255
+      color_type = raw.get(data_start + 9) & 255
+      let compression = raw.get(data_start + 10) & 255
+      let filter_method = raw.get(data_start + 11) & 255
+      let interlace = raw.get(data_start + 12) & 255
+      if width <= 0 || height <= 0 {
+        return Err("invalid PNG dimensions")
+      }
+      if bit_depth != 8 {
+        return Err("unsupported PNG bit depth: expected 8-bit")
+      }
+      if color_type != 2 && color_type != 6 {
+        return Err("unsupported PNG color type: expected RGB (2) or RGBA (6)")
+      }
+      if compression != 0 || filter_method != 0 || interlace != 0 {
+        return Err("unsupported PNG compression/filter/interlace mode")
+      }
+      has_ihdr = true
+    } else if match_fourcc(raw, pos + 4, 73, 68, 65, 84) {
+      // IDAT
+      idat_buf.push_bytes(raw.slice(data_start, data_start + chunk_len))
+    } else if match_fourcc(raw, pos + 4, 73, 69, 78, 68) {
+      // IEND
+      has_iend = true
+      break
+    }
+
+    pos = crc_pos + 4
+  }
+
+  if !has_ihdr {
+    return Err("missing IHDR chunk")
+  }
+  if !has_iend {
+    return Err("missing IEND chunk")
+  }
+
+  let bpp = if color_type == 6 { 4 } else { 3 }
+  let stride = width * bpp
+  let expected_len = height * (1 + stride)
+  let inflated = zlib_inflate(idat_buf.to_bytes(), expected_len)?
+
+  // Unfilter scanlines (types 0=None, 1=Sub, 2=Up, 3=Average, 4=Paeth)
+  let recon = Bytes.alloc(height * stride)
+  let mut y = 0
+  while y < height {
+    let ft = inflated.get(y * (1 + stride)) & 255
+    let in_row = y * (1 + stride) + 1
+    let out_row = y * stride
+    let mut x = 0
+    while x < stride {
+      let raw_b = inflated.get(in_row + x) & 255
+      let a = if x >= bpp { recon.get(out_row + x - bpp) & 255 } else { 0 }
+      let b = if y > 0 { recon.get((y - 1) * stride + x) & 255 } else { 0 }
+      let c = if x >= bpp && y > 0 { recon.get((y - 1) * stride + x - bpp) & 255 } else { 0 }
+      let mut val = 0
+      if ft == 0 {
+        val = raw_b
+      } else if ft == 1 {
+        val = (raw_b + a) & 255
+      } else if ft == 2 {
+        val = (raw_b + b) & 255
+      } else if ft == 3 {
+        val = (raw_b + ((a + b) >> 1)) & 255
+      } else if ft == 4 {
+        val = (raw_b + paeth_predictor(a, b, c)) & 255
+      } else {
+        return Err("unsupported PNG scanline filter type")
+      }
+      recon.set(out_row + x, val)
+      x += 1
+    }
+    y += 1
+  }
+
+  if color_type == 2 {
+    return Ok(RgbImage { width: width, height: height, pixels: recon })
+  }
+
+  // RGBA (color type 6) -> strip alpha channel to RgbImage
+  let rgb = Bytes.alloc(width * height * 3)
+  let total_px = width * height
+  let mut p = 0
+  while p < total_px {
+    rgb.set(p * 3, recon.get(p * 4) & 255)
+    rgb.set(p * 3 + 1, recon.get(p * 4 + 1) & 255)
+    rgb.set(p * 3 + 2, recon.get(p * 4 + 2) & 255)
+    p += 1
+  }
+  Ok(RgbImage { width: width, height: height, pixels: rgb })
+}
+
+example decode_png {
+  given Bytes.from_str("short") -> Err("png input too short")
+  given Bytes.alloc(40) -> Err("invalid PNG signature")
+}
+
+pub fn png_roundtrip_check(case_id: int) -> bool {
+  if case_id == 0 {
+    // Multi-row 4x3 RGB image exact roundtrip + PNG magic check
+    let w = 4
+    let h = 3
+    let px = Bytes.alloc(w * h * 3)
+    let mut i = 0
+    while i < w * h * 3 {
+      px.set(i, (i * 37 + 13) & 255)
+      i += 1
+    }
+    let raw = encode_png(RgbImage { width: w, height: h, pixels: px })
+    // Verify 8-byte PNG signature
+    if (raw.get(0) & 255) != 137 || (raw.get(1) & 255) != 80 || (raw.get(2) & 255) != 78 || (raw.get(3) & 255) != 71 {
+      return false
+    }
+    match decode_png(raw) {
+      Ok(img) => {
+        let dp: Bytes = img.pixels
+        if img.width != w || img.height != h || dp.len() != w * h * 3 { return false }
+        let mut j = 0
+        while j < w * h * 3 {
+          if (dp.get(j) & 255) != (px.get(j) & 255) { return false }
+          j += 1
+        }
+        true
+      },
+      Err(_e) => false,
+    }
+  } else if case_id == 1 {
+    // Corrupted chunk CRC32 rejected
+    let px = Bytes.alloc(12)
+    px.set(0, 100)
+    let raw = encode_png(RgbImage { width: 2, height: 2, pixels: px })
+    let bad = raw.slice(0, raw.len())
+    // Flip a byte in IHDR payload
+    bad.set(20, (bad.get(20) ^ 1) & 255)
+    match decode_png(bad) {
+      Ok(_img) => false,
+      Err(e) => e == "png chunk crc32 mismatch",
+    }
+  } else if case_id == 2 {
+    // Test PNG scanline filters 0 (None), 1 (Sub), 2 (Up), 3 (Average), 4 (Paeth) on a 2x5 RGB image
+    let sc = ByteBuf.new()
+    // Row 0: filter 0 (None) -> [10, 20, 30, 40, 50, 60]
+    sc.push(0)
+    sc.push(10)
+    sc.push(20)
+    sc.push(30)
+    sc.push(40)
+    sc.push(50)
+    sc.push(60)
+    // Row 1: filter 1 (Sub) -> [15, 25, 35, 50, 60, 70]
+    sc.push(1)
+    sc.push(15)
+    sc.push(25)
+    sc.push(35)
+    sc.push(35)
+    sc.push(35)
+    sc.push(35)
+    // Row 2: filter 2 (Up) -> [20, 30, 40, 60, 70, 80]
+    sc.push(2)
+    sc.push(5)
+    sc.push(5)
+    sc.push(5)
+    sc.push(10)
+    sc.push(10)
+    sc.push(10)
+    // Row 3: filter 3 (Average) -> [20, 30, 40, 60, 70, 80]
+    sc.push(3)
+    sc.push(10)
+    sc.push(15)
+    sc.push(20)
+    sc.push(20)
+    sc.push(20)
+    sc.push(20)
+    // Row 4: filter 4 (Paeth) -> [25, 35, 45, 65, 75, 85]
+    sc.push(4)
+    sc.push(5)
+    sc.push(5)
+    sc.push(5)
+    sc.push(5)
+    sc.push(5)
+    sc.push(5)
+
+    let out = ByteBuf.new()
+    out.push(137)
+    out.push(80)
+    out.push(78)
+    out.push(71)
+    out.push(13)
+    out.push(10)
+    out.push(26)
+    out.push(10)
+    let ihdr = ByteBuf.new()
+    push_u32_be(ihdr, 2)
+    push_u32_be(ihdr, 5)
+    ihdr.push(8)
+    ihdr.push(2)
+    ihdr.push(0)
+    ihdr.push(0)
+    ihdr.push(0)
+    push_png_chunk(out, 73, 72, 68, 82, ihdr.to_bytes())
+    push_png_chunk(out, 73, 68, 65, 84, zlib_compress_stored(sc.to_bytes()))
+    push_png_chunk(out, 73, 69, 78, 68, Bytes.alloc(0))
+
+    match decode_png(out.to_bytes()) {
+      Ok(img) => {
+        let dp: Bytes = img.pixels
+        img.width == 2 &&
+          img.height == 5 &&
+          (dp.get(0) & 255) == 10 &&
+          (dp.get(9) & 255) == 50 &&
+          (dp.get(15) & 255) == 60 &&
+          (dp.get(21) & 255) == 60 &&
+          (dp.get(24) & 255) == 25 &&
+          (dp.get(29) & 255) == 85
+      },
+      Err(_e) => false,
+    }
+  } else if case_id == 3 {
+    // Test RGBA (color type 6) + Fixed-Huffman DEFLATE stream (1x1 pixel: filter=0, R=10, G=20, B=30, A=255)
+    let bits: List<int> = [
+      1, 1, 0,
+      0, 0, 1, 1, 0, 0, 0, 0,
+      0, 0, 1, 1, 1, 0, 1, 0,
+      0, 1, 0, 0, 0, 1, 0, 0,
+      0, 1, 0, 0, 1, 1, 1, 0,
+      1, 1, 1, 1, 1, 1, 1, 1, 1,
+      0, 0, 0, 0, 0, 0, 0,
+    ]
+    let zbuf = ByteBuf.new()
+    zbuf.push(120)
+    zbuf.push(1)
+    let mut bi = 0
+    let mut cur = 0
+    let mut cnt = 0
+    while bi < bits.len() {
+      cur = cur | (bits[bi] << cnt)
+      cnt += 1
+      if cnt == 8 {
+        zbuf.push(cur)
+        cur = 0
+        cnt = 0
+      }
+      bi += 1
+    }
+    if cnt > 0 {
+      zbuf.push(cur)
+    }
+    let raw_sc = Bytes.alloc(5)
+    raw_sc.set(0, 0)
+    raw_sc.set(1, 10)
+    raw_sc.set(2, 20)
+    raw_sc.set(3, 30)
+    raw_sc.set(4, 255)
+    push_u32_be(zbuf, adler32(raw_sc))
+
+    let out = ByteBuf.new()
+    out.push(137)
+    out.push(80)
+    out.push(78)
+    out.push(71)
+    out.push(13)
+    out.push(10)
+    out.push(26)
+    out.push(10)
+    let ihdr = ByteBuf.new()
+    push_u32_be(ihdr, 1)
+    push_u32_be(ihdr, 1)
+    ihdr.push(8)
+    ihdr.push(6)
+    ihdr.push(0)
+    ihdr.push(0)
+    ihdr.push(0)
+    push_png_chunk(out, 73, 72, 68, 82, ihdr.to_bytes())
+    push_png_chunk(out, 73, 68, 65, 84, zbuf.to_bytes())
+    push_png_chunk(out, 73, 69, 78, 68, Bytes.alloc(0))
+
+    match decode_png(out.to_bytes()) {
+      Ok(img) => {
+        let dp: Bytes = img.pixels
+        img.width == 1 &&
+          img.height == 1 &&
+          dp.len() == 3 &&
+          (dp.get(0) & 255) == 10 &&
+          (dp.get(1) & 255) == 20 &&
+          (dp.get(2) & 255) == 30
+      },
+      Err(_e) => false,
+    }
+  } else {
+    // Corrupted Adler-32 checksum rejected (with valid chunk CRC32)
+    let raw_sc = Bytes.alloc(4)
+    let z = zlib_compress_stored(raw_sc)
+    let bad_z = z.slice(0, z.len())
+    bad_z.set(bad_z.len() - 1, (bad_z.get(bad_z.len() - 1) ^ 1) & 255)
+
+    let out = ByteBuf.new()
+    out.push(137)
+    out.push(80)
+    out.push(78)
+    out.push(71)
+    out.push(13)
+    out.push(10)
+    out.push(26)
+    out.push(10)
+    let ihdr = ByteBuf.new()
+    push_u32_be(ihdr, 1)
+    push_u32_be(ihdr, 1)
+    ihdr.push(8)
+    ihdr.push(2)
+    ihdr.push(0)
+    ihdr.push(0)
+    ihdr.push(0)
+    push_png_chunk(out, 73, 72, 68, 82, ihdr.to_bytes())
+    push_png_chunk(out, 73, 68, 65, 84, bad_z)
+    push_png_chunk(out, 73, 69, 78, 68, Bytes.alloc(0))
+
+    match decode_png(out.to_bytes()) {
+      Ok(_img) => false,
+      Err(e) => e == "zlib adler32 mismatch",
+    }
+  }
+}
+
+example png_roundtrip_check {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}
+
+

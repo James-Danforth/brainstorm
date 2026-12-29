@@ -1,0 +1,229 @@
+pub type DateTime {
+  year: int,
+  month: int,
+  day: int,
+  hour: int,
+  minute: int,
+  second: int,
+}
+
+fn floor_div_86400(ts: int) -> int {
+  let days = ts / 86400
+  let rem = ts % 86400
+  if rem < 0 {
+    days - 1
+  } else {
+    days
+  }
+}
+
+fn pad2(n: int) -> str {
+  if n < 10 {
+    "0{n}"
+  } else {
+    "{n}"
+  }
+}
+
+fn pad4(n: int) -> str {
+  if n < 10 {
+    "000{n}"
+  } else if n < 100 {
+    "00{n}"
+  } else if n < 1000 {
+    "0{n}"
+  } else {
+    "{n}"
+  }
+}
+
+fn parse_uint_digits(s: str) -> Option<int> {
+  if s.len() == 0 {
+    return Option.None
+  }
+  let mut i = 0
+  let mut acc = 0
+  while i < s.len() {
+    let b = s.byte_at(i)
+    if b < 48 || b > 57 {
+      return Option.None
+    }
+    acc = acc * 10 + (b - 48)
+    i += 1
+  }
+  Option.Some(acc)
+}
+
+pub fn is_leap_year(year: int) -> bool {
+  (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+}
+
+example is_leap_year {
+  given 2000 -> true
+  given 1900 -> false
+  given 2024 -> true
+  given 2026 -> false
+}
+
+pub fn days_in_month(year: int, month: int) -> int {
+  if month == 1 || month == 3 || month == 5 || month == 7 || month == 8 || month == 10 || month == 12 {
+    31
+  } else if month == 4 || month == 6 || month == 9 || month == 11 {
+    30
+  } else if month == 2 {
+    if is_leap_year(year) {
+      29
+    } else {
+      28
+    }
+  } else {
+    0
+  }
+}
+
+example days_in_month {
+  given 2024, 2 -> 29
+  given 2026, 2 -> 28
+  given 2026, 4 -> 30
+  given 2026, 12 -> 31
+  given 2026, 13 -> 0
+}
+
+pub fn unix_to_utc(ts: int) -> DateTime {
+  let days = floor_div_86400(ts)
+  let rem = ts - days * 86400
+  let hour = rem / 3600
+  let minute = (rem % 3600) / 60
+  let second = rem % 60
+
+  let z = days + 719468
+  let era = if z >= 0 { z / 146097 } else { (z - 146096) / 146097 }
+  let doe = z - era * 146097
+  let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  let mp = (5 * doy + 2) / 153
+  let day = doy - (153 * mp + 2) / 5 + 1
+  let month = if mp < 10 { mp + 3 } else { mp - 9 }
+  let year = if month <= 2 { y + 1 } else { y }
+
+  DateTime {
+    year: year,
+    month: month,
+    day: day,
+    hour: hour,
+    minute: minute,
+    second: second,
+  }
+}
+
+example unix_to_utc {
+  given 0 -> DateTime { year: 1970, month: 1, day: 1, hour: 0, minute: 0, second: 0 }
+  given 1709164800 -> DateTime { year: 2024, month: 2, day: 29, hour: 0, minute: 0, second: 0 }
+  given 1798562873 -> DateTime { year: 2026, month: 12, day: 29, hour: 16, minute: 47, second: 53 }
+  given 4102444800 -> DateTime { year: 2100, month: 1, day: 1, hour: 0, minute: 0, second: 0 }
+}
+
+pub fn utc_to_unix(dt: DateTime) -> int {
+  let y = if dt.month <= 2 { dt.year - 1 } else { dt.year }
+  let era = if y >= 0 { y / 400 } else { (y - 399) / 400 }
+  let yoe = y - era * 400
+  let m_adj = if dt.month > 2 { dt.month - 3 } else { dt.month + 9 }
+  let doy = (153 * m_adj + 2) / 5 + dt.day - 1
+  let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+  let days = era * 146097 + doe - 719468
+  days * 86400 + dt.hour * 3600 + dt.minute * 60 + dt.second
+}
+
+example utc_to_unix {
+  given DateTime { year: 1970, month: 1, day: 1, hour: 0, minute: 0, second: 0 } -> 0
+  given DateTime { year: 2024, month: 2, day: 29, hour: 0, minute: 0, second: 0 } -> 1709164800
+  given unix_to_utc(1798562873) -> 1798562873
+  given unix_to_utc(4102444800) -> 4102444800
+}
+
+pub fn day_of_week(ts: int) -> int {
+  let days = floor_div_86400(ts)
+  let mut dow = (days + 4) % 7
+  if dow < 0 {
+    dow = dow + 7
+  }
+  dow
+}
+
+example day_of_week {
+  given 0 -> 4
+  given 259200 -> 0
+  given 1709164800 -> 4
+  given 1798562873 -> 2
+}
+
+pub fn format_iso8601(ts: int) -> str {
+  let dt = unix_to_utc(ts)
+  "{pad4(dt.year)}-{pad2(dt.month)}-{pad2(dt.day)}T{pad2(dt.hour)}:{pad2(dt.minute)}:{pad2(dt.second)}Z"
+}
+
+example format_iso8601 {
+  given 0 -> "1970-01-01T00:00:00Z"
+  given 1709164800 -> "2024-02-29T00:00:00Z"
+  given 1798562873 -> "2026-12-29T16:47:53Z"
+}
+
+pub fn parse_iso8601(s: str) -> Option<int> {
+  let t = s.trim()
+  let n = t.len()
+  if n != 19 && n != 20 {
+    return Option.None
+  }
+  if n == 20 {
+    let last = t.byte_at(19)
+    if last != 90 && last != 122 {
+      return Option.None
+    }
+  }
+  if t.byte_at(4) != 45 || t.byte_at(7) != 45 {
+    return Option.None
+  }
+  let sep = t.byte_at(10)
+  if sep != 84 && sep != 116 && sep != 32 {
+    return Option.None
+  }
+  if t.byte_at(13) != 58 || t.byte_at(16) != 58 {
+    return Option.None
+  }
+
+  let year = parse_uint_digits(t.slice(0, 4))?
+  let month = parse_uint_digits(t.slice(5, 7))?
+  let day = parse_uint_digits(t.slice(8, 10))?
+  let hour = parse_uint_digits(t.slice(11, 13))?
+  let minute = parse_uint_digits(t.slice(14, 16))?
+  let second = parse_uint_digits(t.slice(17, 19))?
+
+  if month < 1 || month > 12 {
+    return Option.None
+  }
+  let max_day = days_in_month(year, month)
+  if day < 1 || day > max_day {
+    return Option.None
+  }
+  if hour > 23 || minute > 59 || second > 59 {
+    return Option.None
+  }
+
+  Option.Some(utc_to_unix(DateTime {
+    year: year,
+    month: month,
+    day: day,
+    hour: hour,
+    minute: minute,
+    second: second,
+  }))
+}
+
+example parse_iso8601 {
+  given "1970-01-01T00:00:00Z" -> Option.Some(0)
+  given "2024-02-29T00:00:00Z" -> Option.Some(1709164800)
+  given "2026-12-29 16:47:53" -> Option.Some(1798562873)
+  given "2025-02-29T00:00:00Z" -> Option.None
+  given "not-a-date" -> Option.None
+}

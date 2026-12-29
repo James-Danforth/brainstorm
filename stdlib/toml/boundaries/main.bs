@@ -1,0 +1,20 @@
+boundary allow { Cli }
+use core.toml.{toml_parse, toml_get_str, toml_get_int, toml_get_bool, toml_get_list, toml_dump}
+
+pub fn main() -> int {
+  let src = "# Sample config\ntitle = \"Entropy\"\n[server]\nhost = '127.0.0.1'\nport = 8_080\n[server.tls]\nenabled = true\nciphers = [\"TLS_AES_256_GCM\", \"TLS_CHACHA20\"]\n"
+  let doc = toml_parse(src)
+  let title = toml_get_str(doc, "title") ?? ""
+  let host = toml_get_str(doc, "server.host") ?? ""
+  let port = toml_get_int(doc, "server.port") ?? 0
+  let tls = toml_get_bool(doc, "server.tls.enabled") ?? false
+  let ciphers = toml_get_list(doc, "server.tls.ciphers") ?? []
+
+  Cli.print("=== std.toml smoke test ===")
+  Cli.print("title={title} host={host} port={port} tls={tls}")
+  Cli.print("ciphers={ciphers.join(\", \")}")
+  Cli.print("--- dump ---")
+  Cli.print(toml_dump(doc.sections, doc.entries))
+  0
+}
+

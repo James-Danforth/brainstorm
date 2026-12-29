@@ -1,0 +1,129 @@
+// Pure ANSI SGR terminal styling and escape-sequence stripping helpers.
+
+pub fn ansi_esc() -> str {
+  let buf = ByteBuf.new()
+  buf.push(27)
+  buf.to_bytes().to_str()
+}
+
+fn wrap_sgr(code: str, s: str) -> str {
+  let esc = ansi_esc()
+  "{esc}[{code}m{s}{esc}[0m"
+}
+
+pub fn style_bold(s: str) -> str {
+  wrap_sgr("1", s)
+}
+
+pub fn style_dim(s: str) -> str {
+  wrap_sgr("2", s)
+}
+
+pub fn style_red(s: str) -> str {
+  wrap_sgr("31", s)
+}
+
+pub fn style_green(s: str) -> str {
+  wrap_sgr("32", s)
+}
+
+pub fn style_yellow(s: str) -> str {
+  wrap_sgr("33", s)
+}
+
+pub fn style_cyan(s: str) -> str {
+  wrap_sgr("36", s)
+}
+
+pub fn style_gray(s: str) -> str {
+  wrap_sgr("90", s)
+}
+
+pub fn strip_ansi(s: str) -> str {
+  let n = s.len()
+  let out = ByteBuf.new()
+  let mut i = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b == 27 && i + 1 < n && s.byte_at(i + 1) == 91 {
+      let mut j = i + 2
+      let mut found_m = false
+      while j < n {
+        let c = s.byte_at(j)
+        if c == 109 {
+          found_m = true
+          j += 1
+          break
+        }
+        if (c >= 48 && c <= 57) || c == 59 {
+          j += 1
+        } else {
+          break
+        }
+      }
+      if found_m {
+        i = j
+      } else {
+        out.push(b)
+        i += 1
+      }
+    } else {
+      out.push(b)
+      i += 1
+    }
+  }
+  out.to_bytes().to_str()
+}
+
+pub fn visible_len(s: str) -> int {
+  strip_ansi(s).len()
+}
+
+pub fn check_ansi_styles(case_id: int) -> bool {
+  let esc = ansi_esc()
+  if case_id == 0 {
+    esc.len() == 1 && esc.byte_at(0) == 27
+  } else if case_id == 1 {
+    style_bold("hi") == "{esc}[1mhi{esc}[0m"
+  } else if case_id == 2 {
+    style_dim("hi") == "{esc}[2mhi{esc}[0m"
+  } else if case_id == 3 {
+    style_red("err") == "{esc}[31merr{esc}[0m"
+  } else if case_id == 4 {
+    style_green("ok") == "{esc}[32mok{esc}[0m"
+  } else if case_id == 5 {
+    style_yellow("warn") == "{esc}[33mwarn{esc}[0m"
+  } else if case_id == 6 {
+    style_cyan("info") == "{esc}[36minfo{esc}[0m"
+  } else if case_id == 7 {
+    style_gray("note") == "{esc}[90mnote{esc}[0m"
+  } else if case_id == 8 {
+    strip_ansi(style_bold(style_green("pass"))) == "pass"
+  } else {
+    visible_len(style_cyan("hello")) == 5
+  }
+}
+
+example check_ansi_styles {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+  given 5 -> true
+  given 6 -> true
+  given 7 -> true
+  given 8 -> true
+  given 9 -> true
+}
+
+example strip_ansi {
+  given "plain text" -> "plain text"
+  given "" -> ""
+}
+
+example visible_len {
+  given "hello" -> 5
+  given "" -> 0
+}
+

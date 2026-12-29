@@ -142,11 +142,14 @@ pub fn unescape_field(s: str) -> str {
 }
 
 pub fn encode_row_values(vals: List<str>) -> str {
-  let mut parts: List<str> = []
+  let sb = StrBuf.new()
+  let mut i = 0
   for v in vals {
-    parts = parts.push(escape_field(v))
+    if i > 0 { sb.push_byte(9) }
+    sb.push(escape_field(v))
+    i += 1
   }
-  parts.join("\t")
+  sb.to_str()
 }
 
 pub fn decode_row_values(raw: str) -> List<str> {

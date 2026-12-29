@@ -9,6 +9,24 @@ pub type ManifestInfo {
   env_vars: List<str>
   http_hosts: List<str>
   proc_cmds: List<str>
+  deps: Map<str, str>
+}
+
+fn extract_kv_str(raw: str, key: str) -> str {
+  let needle = "{key} ="
+  let idx = raw.index_of(needle)
+  if idx < 0 {
+    return ""
+  }
+  let rest = raw.slice(idx + needle.len(), raw.len()).trim()
+  if !rest.starts_with("\"") {
+    return ""
+  }
+  let q2 = rest.slice(1, rest.len()).index_of("\"")
+  if q2 < 0 {
+    return ""
+  }
+  rest.slice(1, 1 + q2)
 }
 
 fn parse_str_array(raw: str) -> List<str> {
@@ -49,11 +67,49 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
   let mut env_vars: List<str> = []
   let mut http_hosts: List<str> = []
   let mut proc_cmds: List<str> = []
+  let mut deps: Map<str, str> = Map.new()
   let mut section = ""
   for raw in toml_text.lines() {
     let line = raw.trim()
+    if line == "" || line.starts_with("#") {
+      continue
+    }
     if line.starts_with("[") && line.ends_with("]") {
       section = line
+      continue
+    }
+    if section == "[dependencies]" {
+      let eq = line.index_of("=")
+      if eq > 0 {
+        let dname = line.slice(0, eq).trim()
+        let dval = line.slice(eq + 1, line.len()).trim()
+        if dval.starts_with("{") {
+          let git_u = extract_kv_str(dval, "git")
+          let path_v = extract_kv_str(dval, "path")
+          let url_v = extract_kv_str(dval, "url")
+          let sha_v = extract_kv_str(dval, "sha256")
+          if url_v != "" {
+            deps = deps.set(dname, "url:{url_v}#{sha_v}")
+          } else if git_u != "" {
+            let mut ref_v = extract_kv_str(dval, "tag")
+            if ref_v == "" {
+              ref_v = extract_kv_str(dval, "branch")
+            }
+            deps = deps.set(dname, "git:{git_u}#{ref_v}")
+          } else if path_v != "" {
+            deps = deps.set(dname, "path:{path_v}")
+          }
+        } else {
+          let clean = dval.replace("\"", "").trim()
+          if clean.ends_with(".bspkg") && (clean.starts_with("http://") || clean.starts_with("https://")) {
+            deps = deps.set(dname, "url:{clean}#")
+          } else if clean.starts_with("http://") || clean.starts_with("https://") || clean.starts_with("git@") {
+            deps = deps.set(dname, "git:{clean}#")
+          } else if clean != "" {
+            deps = deps.set(dname, "path:{clean}")
+          }
+        }
+      }
       continue
     }
     if line.starts_with("name = ") {
@@ -78,7 +134,7 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
       proc_cmds = parse_str_array(line)
     }
   }
-  ManifestInfo { name: name, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds }
+  ManifestInfo { name: name, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds, deps: deps }
 }
 
 pub fn manifest_allows(m: ManifestInfo, cap: str) -> bool {

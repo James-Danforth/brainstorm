@@ -1,0 +1,25 @@
+boundary allow { Cli }
+use core.hkdf.{hkdf_extract, hkdf_expand_label}
+use core.record.{build_client_hello, parse_client_hello_sni, tls_seal_record, tls_open_record}
+
+pub fn main() -> int {
+  let prk = hkdf_extract("000102030405060708090a0b0c", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b")
+  let key = hkdf_expand_label(prk, "key", Bytes.alloc(0), 32)
+  let iv = hkdf_expand_label(prk, "iv", Bytes.alloc(0), 12)
+
+  let ch = build_client_hello("tls13.brainstorm.dev", Crypto.random_hex(32))
+  let sni = match parse_client_hello_sni(ch) {
+    Some(h) => h,
+    None => "<none>",
+  }
+
+  let sealed = tls_seal_record(key, iv, 0, 23, Bytes.from_str("hello tls 1.3"))
+  let opened = match tls_open_record(key, iv, 0, sealed) {
+    Ok(r) => r.payload.to_str(),
+    Err(e) => "ERR:{e}",
+  }
+
+  Cli.print("std.tls ok | prk={prk.slice(0, 16)}... | sni={sni} | opened={opened}")
+  0
+}
+

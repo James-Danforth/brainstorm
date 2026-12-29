@@ -1,0 +1,405 @@
+pub type OptDef {
+  name: str,
+  short: str,
+  desc: str,
+  default_val: str,
+  is_flag: bool,
+}
+
+pub type CliSpec {
+  name: str,
+  version: str,
+  about: str,
+  opts: List<OptDef>,
+}
+
+pub type ParsedCli {
+  values: Map<str, str>,
+  flags: Map<str, bool>,
+  positionals: List<str>,
+}
+
+fn find_by_long(opts: List<OptDef>, name: str) -> Option<OptDef> {
+  let mut i = 0
+  while i < opts.len() {
+    if opts[i].name == name {
+      return Option.Some(opts[i])
+    }
+    i += 1
+  }
+  Option.None
+}
+
+fn find_by_short(opts: List<OptDef>, short: str) -> Option<OptDef> {
+  if short.len() == 0 {
+    return Option.None
+  }
+  let mut i = 0
+  while i < opts.len() {
+    if opts[i].short == short {
+      return Option.Some(opts[i])
+    }
+    i += 1
+  }
+  Option.None
+}
+
+pub fn cli_spec(name: str, version: str, about: str) -> CliSpec {
+  CliSpec {
+    name: name,
+    version: version,
+    about: about,
+    opts: [],
+  }
+}
+
+example cli_spec {
+  given "mytool", "1.0.0", "A sample tool" -> CliSpec {
+    name: "mytool",
+    version: "1.0.0",
+    about: "A sample tool",
+    opts: [],
+  }
+}
+
+pub fn add_flag(spec: CliSpec, name: str, short: str, desc: str) -> CliSpec {
+  let opt = OptDef {
+    name: name,
+    short: short,
+    desc: desc,
+    default_val: "",
+    is_flag: true,
+  }
+  spec with { opts: spec.opts.push(opt) }
+}
+
+example add_flag {
+  given cli_spec("app", "0.1.0", "demo"), "verbose", "v", "Verbose logs" -> CliSpec {
+    name: "app",
+    version: "0.1.0",
+    about: "demo",
+    opts: [
+      OptDef {
+        name: "verbose",
+        short: "v",
+        desc: "Verbose logs",
+        default_val: "",
+        is_flag: true,
+      },
+    ],
+  }
+}
+
+pub fn add_opt(spec: CliSpec, name: str, short: str, desc: str, default_val: str) -> CliSpec {
+  let opt = OptDef {
+    name: name,
+    short: short,
+    desc: desc,
+    default_val: default_val,
+    is_flag: false,
+  }
+  spec with { opts: spec.opts.push(opt) }
+}
+
+example add_opt {
+  given cli_spec("app", "0.1.0", "demo"), "port", "p", "Listen port", "8080" -> CliSpec {
+    name: "app",
+    version: "0.1.0",
+    about: "demo",
+    opts: [
+      OptDef {
+        name: "port",
+        short: "p",
+        desc: "Listen port",
+        default_val: "8080",
+        is_flag: false,
+      },
+    ],
+  }
+}
+
+pub fn parse_cli(spec: CliSpec, args: List<str>) -> Result<ParsedCli, str> {
+  let mut values: Map<str, str> = Map.new()
+  let mut flags: Map<str, bool> = Map.new()
+  let mut positionals: List<str> = []
+
+  let mut oi = 0
+  while oi < spec.opts.len() {
+    let o = spec.opts[oi]
+    if o.is_flag {
+      flags = flags.set(o.name, false)
+    } else {
+      values = values.set(o.name, o.default_val)
+    }
+    oi += 1
+  }
+
+  let mut i = 0
+  let mut passthrough = false
+  while i < args.len() {
+    let arg = args[i]
+    if passthrough {
+      positionals = positionals.push(arg)
+      i += 1
+      continue
+    }
+    if arg == "--" {
+      passthrough = true
+      i += 1
+      continue
+    }
+    if arg.starts_with("--") {
+      let rest = arg.slice(2, arg.len())
+      let eq_idx = rest.index_of("=")
+      if eq_idx >= 0 {
+        let key = rest.slice(0, eq_idx)
+        let val = rest.slice(eq_idx + 1, rest.len())
+        match find_by_long(spec.opts, key) {
+          Option.None => return Result.Err("unknown option: --{key}"),
+          Option.Some(opt) => {
+            if opt.is_flag {
+              if val == "true" || val == "1" {
+                flags = flags.set(opt.name, true)
+              } else if val == "false" || val == "0" {
+                flags = flags.set(opt.name, false)
+              } else {
+                return Result.Err("flag --{key} does not accept value: {val}")
+              }
+            } else {
+              values = values.set(opt.name, val)
+            }
+          },
+        }
+        i += 1
+      } else {
+        match find_by_long(spec.opts, rest) {
+          Option.None => return Result.Err("unknown option: --{rest}"),
+          Option.Some(opt) => {
+            if opt.is_flag {
+              flags = flags.set(opt.name, true)
+              i += 1
+            } else {
+              if i + 1 >= args.len() {
+                return Result.Err("missing value for option: --{rest}")
+              }
+              values = values.set(opt.name, args[i + 1])
+              i += 2
+            }
+          },
+        }
+      }
+    } else if arg.starts_with("-") && arg.len() > 1 {
+      let rest = arg.slice(1, arg.len())
+      let eq_idx = rest.index_of("=")
+      if eq_idx >= 0 {
+        let key = rest.slice(0, eq_idx)
+        let val = rest.slice(eq_idx + 1, rest.len())
+        match find_by_short(spec.opts, key) {
+          Option.None => return Result.Err("unknown flag: -{key}"),
+          Option.Some(opt) => {
+            if opt.is_flag {
+              if val == "true" || val == "1" {
+                flags = flags.set(opt.name, true)
+              } else if val == "false" || val == "0" {
+                flags = flags.set(opt.name, false)
+              } else {
+                return Result.Err("flag -{key} does not accept value: {val}")
+              }
+            } else {
+              values = values.set(opt.name, val)
+            }
+          },
+        }
+        i += 1
+      } else {
+        match find_by_short(spec.opts, rest) {
+          Option.Some(opt) => {
+            if opt.is_flag {
+              flags = flags.set(opt.name, true)
+              i += 1
+            } else {
+              if i + 1 >= args.len() {
+                return Result.Err("missing value for option: -{rest}")
+              }
+              values = values.set(opt.name, args[i + 1])
+              i += 2
+            }
+          },
+          Option.None => {
+            if rest.len() > 1 {
+              let mut ci = 0
+              while ci < rest.len() {
+                let ch = rest.slice(ci, ci + 1)
+                match find_by_short(spec.opts, ch) {
+                  Option.None => return Result.Err("unknown flag: -{ch}"),
+                  Option.Some(opt) => {
+                    if !opt.is_flag {
+                      return Result.Err("missing value for option: -{ch}")
+                    }
+                    flags = flags.set(opt.name, true)
+                  },
+                }
+                ci += 1
+              }
+              i += 1
+            } else {
+              return Result.Err("unknown flag: -{rest}")
+            }
+          },
+        }
+      }
+    } else {
+      positionals = positionals.push(arg)
+      i += 1
+    }
+  }
+
+  Result.Ok(ParsedCli {
+    values: values,
+    flags: flags,
+    positionals: positionals,
+  })
+}
+
+example parse_cli {
+  given add_opt(add_flag(cli_spec("app", "1.0", "demo"), "verbose", "v", "Verbose"), "port", "p", "Port", "8080"), ["--unknown"] -> Result.Err("unknown option: --unknown")
+  given add_opt(add_flag(cli_spec("app", "1.0", "demo"), "verbose", "v", "Verbose"), "port", "p", "Port", "8080"), ["-z"] -> Result.Err("unknown flag: -z")
+  given add_opt(add_flag(cli_spec("app", "1.0", "demo"), "verbose", "v", "Verbose"), "port", "p", "Port", "8080"), ["--port"] -> Result.Err("missing value for option: --port")
+  given add_opt(add_flag(cli_spec("app", "1.0", "demo"), "verbose", "v", "Verbose"), "port", "p", "Port", "8080"), ["-p"] -> Result.Err("missing value for option: -p")
+}
+
+pub fn cli_get_str(p: ParsedCli, name: str) -> str {
+  p.values.get(name) ?? ""
+}
+
+example cli_get_str {
+  given ParsedCli { values: Map.new().set("host", "localhost"), flags: Map.new(), positionals: [] }, "host" -> "localhost"
+  given ParsedCli { values: Map.new(), flags: Map.new(), positionals: [] }, "missing" -> ""
+}
+
+pub fn cli_get_int(p: ParsedCli, name: str, fallback: int) -> int {
+  match p.values.get(name) {
+    Option.Some(raw) => raw.trim().to_int() ?? fallback,
+    Option.None => fallback,
+  }
+}
+
+example cli_get_int {
+  given ParsedCli { values: Map.new().set("port", "8080"), flags: Map.new(), positionals: [] }, "port", 3000 -> 8080
+  given ParsedCli { values: Map.new().set("port", "abc"), flags: Map.new(), positionals: [] }, "port", 3000 -> 3000
+  given ParsedCli { values: Map.new(), flags: Map.new(), positionals: [] }, "port", 3000 -> 3000
+}
+
+pub fn cli_get_bool(p: ParsedCli, name: str) -> bool {
+  p.flags.get(name) ?? false
+}
+
+example cli_get_bool {
+  given ParsedCli { values: Map.new(), flags: Map.new().set("verbose", true), positionals: [] }, "verbose" -> true
+  given ParsedCli { values: Map.new(), flags: Map.new().set("verbose", false), positionals: [] }, "verbose" -> false
+  given ParsedCli { values: Map.new(), flags: Map.new(), positionals: [] }, "debug" -> false
+}
+
+pub fn render_help(spec: CliSpec) -> str {
+  let sb = StrBuf.new()
+  sb.push(spec.name)
+  sb.push(" ")
+  sb.push(spec.version)
+  if spec.about.len() > 0 {
+    sb.push_byte(10)
+    sb.push(spec.about)
+  }
+  sb.push("\n\nUSAGE:\n  ")
+  sb.push(spec.name)
+  sb.push(" [OPTIONS] [ARGS...]")
+  if spec.opts.len() > 0 {
+    sb.push("\n\nOPTIONS:")
+    let mut i = 0
+    while i < spec.opts.len() {
+      let o = spec.opts[i]
+      sb.push("\n  ")
+      if o.short.len() > 0 {
+        sb.push("-")
+        sb.push(o.short)
+        sb.push(", ")
+      }
+      sb.push("--")
+      sb.push(o.name)
+      if !o.is_flag {
+        sb.push(" <VAL>")
+      }
+      if o.desc.len() > 0 {
+        sb.push("  ")
+        sb.push(o.desc)
+      }
+      if !o.is_flag && o.default_val.len() > 0 {
+        sb.push(" (default: ")
+        sb.push(o.default_val)
+        sb.push(")")
+      }
+      i += 1
+    }
+  }
+  sb.to_str()
+}
+
+example render_help {
+  given add_opt(add_flag(cli_spec("mycli", "1.2.3", "Demo CLI"), "verbose", "v", "Enable verbose mode"), "port", "p", "Listen port", "8080") -> "mycli 1.2.3\nDemo CLI\n\nUSAGE:\n  mycli [OPTIONS] [ARGS...]\n\nOPTIONS:\n  -v, --verbose  Enable verbose mode\n  -p, --port <VAL>  Listen port (default: 8080)"
+}
+
+pub fn render_version(spec: CliSpec) -> str {
+  "{spec.name} {spec.version}"
+}
+
+example render_version {
+  given cli_spec("mycli", "1.2.3", "Demo CLI") -> "mycli 1.2.3"
+}
+
+
+pub fn check_parse_cli(case_id: int) -> bool {
+  let mut spec = cli_spec("app", "1.0", "demo")
+  spec = add_flag(spec, "verbose", "v", "Verbose")
+  spec = add_flag(spec, "force", "f", "Force")
+  spec = add_opt(spec, "port", "p", "Port", "8080")
+  spec = add_opt(spec, "host", "h", "Host", "127.0.0.1")
+
+  if case_id == 0 {
+    // --opt val, -f, positional
+    match parse_cli(spec, ["--port", "9090", "-v", "input.txt"]) {
+      Result.Ok(p) => cli_get_str(p, "port") == "9090" && cli_get_int(p, "port", 0) == 9090 && cli_get_str(p, "host") == "127.0.0.1" && cli_get_bool(p, "verbose") && !cli_get_bool(p, "force") && p.positionals.len() == 1 && p.positionals[0] == "input.txt",
+      Result.Err(_) => false,
+    }
+  } else if case_id == 1 {
+    // --opt=val, --flag, -- passthrough
+    match parse_cli(spec, ["--port=3000", "--verbose", "--", "--not-a-flag", "-x"]) {
+      Result.Ok(p) => cli_get_str(p, "port") == "3000" && cli_get_bool(p, "verbose") && p.positionals.len() == 2 && p.positionals[0] == "--not-a-flag" && p.positionals[1] == "-x",
+      Result.Err(_) => false,
+    }
+  } else if case_id == 2 {
+    // -o val, combined short flags -vf
+    match parse_cli(spec, ["-p", "4000", "-vf", "a", "b"]) {
+      Result.Ok(p) => cli_get_int(p, "port", 0) == 4000 && cli_get_bool(p, "verbose") && cli_get_bool(p, "force") && p.positionals.len() == 2 && p.positionals[0] == "a" && p.positionals[1] == "b",
+      Result.Err(_) => false,
+    }
+  } else if case_id == 3 {
+    // defaults applied on empty args
+    match parse_cli(spec, []) {
+      Result.Ok(p) => cli_get_str(p, "port") == "8080" && cli_get_str(p, "host") == "127.0.0.1" && !cli_get_bool(p, "verbose") && !cli_get_bool(p, "force") && p.positionals.len() == 0,
+      Result.Err(_) => false,
+    }
+  } else {
+    // single dash "-" treated as positional
+    match parse_cli(spec, ["-"]) {
+      Result.Ok(p) => p.positionals.len() == 1 && p.positionals[0] == "-",
+      Result.Err(_) => false,
+    }
+  }
+}
+
+example check_parse_cli {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}

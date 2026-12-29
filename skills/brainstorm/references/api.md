@@ -13,9 +13,12 @@ Map:      Map.new() .set(str, T)/.remove(str)->Map .get(str)->Option<T>
           .has(str)->bool .len()->int .keys()->List<str>
 IntMap:   IntMap.new() .set(int, int)/.remove(int)->IntMap .get(int)->Option<int>
           .has(int)->bool .len()->int .keys()->List<int>
-Bytes:    Bytes.alloc(n)/.from_str(s) .get(i)->int .set(i, v) .len()->int
-          .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str
+Bytes:    Bytes.alloc(n)/.from_str(s)/.from_hex(h) .get(i)->int .set(i, v) .len()->int
+          .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str .to_hex()->str
 ByteBuf:  ByteBuf.new() .push(b) .push_bytes(bs) .len()->int .to_bytes()->Bytes .to_list()->List<int>
+StrBuf:   StrBuf.new() .push(s) .push_line(s) .push_int(n) .push_byte(b) .len()->int .to_str()->str .clear()
+BitSet:   BitSet.alloc(n_bits) .set(i) .clear(i) .test(i)->bool .count()->int .reset() .len()->int
+Arena:    Arena.begin() Arena.end() Arena.used()->int Arena.persist_str(s)->str Arena.persist_bytes(b)->Bytes
 IntBuf:   IntBuf.alloc(n)/.from(xs) .get(i)->int .set(i, v) .len()->int
 FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
 ```
@@ -29,7 +32,7 @@ Par:      Par.num_cpus()->int | Par.map_int(xs: List<int>, fn)->List<int>
 Math:     Math.sqrt/.abs/.ln/.log2/.exp(f: float)->float
 Json:     Json.is_valid(s)->bool .escape(s)->str
           .get_str/.get_int/.get_bool/.get_list(s, dot_path)->Option<...>
-Crypto:   Crypto.sha256(s)->str .hmac_sha256(k, m)->str .random_hex(n_bytes)->str
+Crypto:   Crypto.sha256(s)->str .hmac_sha256(k, m)->str .kdf_sha256(pass, salt, rounds)->Bytes .random_hex(n_bytes)->str
 Bitwise:  & | ^ << >>
 ```
 
@@ -45,29 +48,64 @@ Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Result<.., str>
           Fs.write_text/.append_text/.write_bytes(p, v)->Result<Unit, str>
           Fs.mkdir/.remove(p)->Result<Unit, str> | Fs.exists/.is_dir(p)->bool
 Http:     Http.get(url)->Result<str, str> | Http.post_json(url, body)->Result<str, str>
+          Http.request(method, url, headers: Map<str, str>, body)->Result<str, str>
 Net:      Net.listen(port)/.listen_addr(host, port)/.accept(fd)->Result<int, str>
-          Net.read(fd, n)->Result<str, str> .write(fd, s)->Result<Unit, str> .close(fd)
+          Net.connect(host, port)->Result<int, str> | Net.serve(server_fd, handler_fn)->int
+          Net.read(fd, n)->Result<str, str> .write(fd, s)->Result<Unit, str>
+          Net.read_bytes(fd, n)->Result<Bytes, str> .write_bytes(fd, b: Bytes)->Result<Unit, str>
+          Net.close(fd)
 Proc:     Proc.exec(cmd, args: List<str>)->Result<str, str>
+          Proc.exec_batch(cmd, arg_lists: List<List<str>>)->Result<str, str>
 ```
 
 ## Auto-Resolved `std.*` Packages (`~/.brainstorm/stdlib/`)
 
 Import directly via `use std.<pkg>.<mod>.{...}`:
 
-- **`std.bsc`** (9-domain compression + 0-decode search):
+- **`std.bsc`** (9-domain compression + 0-decode search + RFC 1952 GZIP/CRC32):
   - `std.bsc.container.{compress_document, decompress_archive, serialize_bsc, deserialize_bsc}`
   - `std.bsc.search.search_compressed`
+  - `std.bsc.gzip.{crc32_bytes, gzip_compress, gzip_decompress}`
 - **`std.db`** (crash-safe LSM + SHA-256 WAL + Mini-SQL):
   - `std.db.types.db_new`
   - `std.db.sql.exec_sql` (`CREATE TABLE`, `INSERT`, `SELECT ... WHERE ... LIMIT`, `UPDATE`, `DELETE`)
-- **`std.web`** (HTTP/1.1 parser/serializer, `:param` router, HMAC auth):
+- **`std.web`** (HTTP/1.1 parser/serializer, `:param` router, HMAC auth, SSE streaming):
   - `std.web.http.{parse_http_request, format_http_response, ok_json, ok_html, ok_text, err_json, static_response, mime_for_path}`
   - `std.web.router.{Route, match_route}`
   - `std.web.auth.{sign_token, verify_token, extract_bearer, generate_session_id}`
+  - `std.web.sse.{SseEvent, ok_sse_headers, format_sse_event, parse_sse_stream}`
 - **`std.vec`** (SIMD vector index + NSW graph ANN):
   - `std.vec.index.{index_new, index_add, search_top_k_cosine}`
   - `std.vec.graph_ann.{build_nsw_graph, search_nsw_top_k}`
 - **`std.regex`** (linear-time Thompson NFA, ReDoS-proof):
-  - `std.regex.nfa.{regex_is_match, regex_find, regex_find_all, regex_replace_all}`
-- **`std.crypto`** (RFC 8439 ChaCha20 + HMAC-SHA256 AEAD):
+  - `std.regex.nfa.{Nfa, RegexMatch, regex_compile, regex_exec_is_match, regex_exec_find, regex_exec_find_all, regex_exec_replace_all, regex_is_match, regex_find, regex_find_all, regex_replace_all}`
+- **`std.crypto`** (RFC 8439 ChaCha20 + HMAC-SHA256 AEAD + RFC 7519 JWT HS256 / Base64URL):
   - `std.crypto.aead.{seal_text, open_text, aead_encrypt, aead_decrypt, derive_key_bytes}`
+  - `std.crypto.jwt.{b64url_encode, b64url_decode, jwt_sign_hs256, jwt_verify_hs256}`
+- **`std.cli`** (declarative CLI flag/option parser + auto `--help`/`--version`):
+  - `std.cli.parser.{CliSpec, ParsedCli, cli_spec, add_flag, add_opt, parse_cli, cli_get_str, cli_get_int, cli_get_bool, render_help, render_version}`
+- **`std.yaml`** (indentation YAML parser, dot-path queries, JSON conversion, YAML dump):
+  - `std.yaml.parser.{YamlDoc, yaml_parse, yaml_get_str, yaml_get_int, yaml_get_bool, yaml_get_list, yaml_to_json, yaml_dump}`
+- **`std.redis`** (RESP2/RESP3 encoder/decoder + Redis command builders):
+  - `std.redis.resp.{RespVal, encode_cmd, decode_resp, cmd_ping, cmd_auth, cmd_get, cmd_set, cmd_setex, cmd_del, cmd_incr, cmd_hset, cmd_hget, cmd_lpush, cmd_rpop, cmd_publish}`
+- **`std.pg`** (PostgreSQL Wire Protocol v3 encoder/decoder):
+  - `std.pg.wire.{PgResult, encode_startup, encode_password, encode_query, encode_terminate, decode_messages, pg_row_get}`
+- **`std.media`** (standard WAV 16-bit PCM, 24-bit RGB BMP, and RFC 2083 PNG codecs):
+  - `std.media.wav.{WavAudio, encode_wav, decode_wav}`
+  - `std.media.bmp.{RgbImage, encode_bmp, decode_bmp}`
+  - `std.media.png.{adler32, png_crc32, encode_png, decode_png}`
+- **`std.tui`** (ANSI terminal styling, tables, boxes, progress bars, diffs):
+  - `std.tui.ansi.{ansi_esc, style_bold, style_dim, style_red, style_green, style_yellow, style_cyan, style_gray, strip_ansi, visible_len}`
+  - `std.tui.layout.{repeat_str, pad_right, pad_left, render_divider, render_box, render_table, render_progress, render_diff}`
+- **`std.csv`** (RFC 4180 CSV/TSV parser & writer + header-keyed row maps):
+  - `std.csv.csv.{csv_parse_delim, csv_parse, tsv_parse, csv_parse_records, csv_record_get, csv_escape_field, csv_stringify_delim, csv_stringify, csv_column}`
+- **`std.toml`** (general-purpose TOML parser, typed getters, `toml_dump`):
+  - `std.toml.toml.{TomlDoc, toml_parse, toml_get_str, toml_get_int, toml_get_bool, toml_get_list, toml_has, toml_dump}`
+- **`std.time`** (UTC civil calendar, ISO-8601/RFC-3339, durations, 5-field cron matching):
+  - `std.time.datetime.{DateTime, is_leap_year, days_in_month, unix_to_utc, utc_to_unix, day_of_week, format_iso8601, parse_iso8601}`
+  - `std.time.duration.{format_duration_ms, parse_duration_ms, cron_field_matches, cron_matches}`
+- **`std.log`** (structured JSON & `key=value` logger with level filtering):
+  - `std.log.log.{LogLevel, LogFormat, LogConfig, level_rank, level_name, parse_level, should_log, format_json_record, format_kv_record, format_log}`
+- **`std.tls`** (pure-Brainstorm RFC 5869/8446 HKDF-SHA256, TLS 1.3 record framing, ClientHello SNI, AEAD seal/open):
+  - `std.tls.hkdf.{hex_to_bytes, bytes_to_hex, hkdf_extract, hkdf_expand, hkdf_expand_label}`
+  - `std.tls.record.{TlsRecord, encode_record, decode_record, build_client_hello, parse_client_hello_sni, tls_seal_record, tls_open_record}`

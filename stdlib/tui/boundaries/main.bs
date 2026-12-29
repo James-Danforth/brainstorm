@@ -1,0 +1,18 @@
+boundary allow { Cli }
+use core.layout.{render_divider, render_table, render_progress}
+
+pub fn main() -> int {
+  Cli.print(render_divider(style_bold("std.tui demo"), 40))
+  let table = render_table(
+    [style_bold("Component"), style_bold("Status")],
+    [
+      ["ansi", style_green("PASS")],
+      ["layout", style_green("PASS")],
+      ["diff", style_cyan("READY")],
+    ],
+  )
+  Cli.print(table)
+  Cli.print(render_progress(8, 10, 20))
+  0
+}
+

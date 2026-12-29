@@ -1,0 +1,201 @@
+use core.aead.constant_time_eq
+use core.chacha20.hex_to_bytes
+// Pure Brainstorm RFC 4648 base64url codec and RFC 7519 HS256 JWT sign/verify.
+
+fn b64url_char(v: int) -> int {
+  let n = v & 63
+  if n < 26 { return 65 + n }
+  if n < 52 { return 97 + (n - 26) }
+  if n < 62 { return 48 + (n - 52) }
+  if n == 62 { return 45 }
+  95
+}
+
+fn b64url_val(c: int) -> int {
+  if c >= 65 && c <= 90 { return c - 65 }
+  if c >= 97 && c <= 122 { return c - 97 + 26 }
+  if c >= 48 && c <= 57 { return c - 48 + 52 }
+  if c == 45 { return 62 }
+  if c == 95 { return 63 }
+  -1
+}
+
+pub fn b64url_encode(data: Bytes) -> str {
+  let n = data.len()
+  let out = ByteBuf.new()
+  let mut i = 0
+  while i + 3 <= n {
+    let b0 = data.get(i) & 255
+    let b1 = data.get(i + 1) & 255
+    let b2 = data.get(i + 2) & 255
+    let triple = (b0 << 16) | (b1 << 8) | b2
+    out.push(b64url_char(triple >> 18))
+    out.push(b64url_char(triple >> 12))
+    out.push(b64url_char(triple >> 6))
+    out.push(b64url_char(triple))
+    i += 3
+  }
+  let rem = n - i
+  if rem == 1 {
+    let b0 = data.get(i) & 255
+    out.push(b64url_char(b0 >> 2))
+    out.push(b64url_char((b0 & 3) << 4))
+  } else if rem == 2 {
+    let b0 = data.get(i) & 255
+    let b1 = data.get(i + 1) & 255
+    let pair = (b0 << 8) | b1
+    out.push(b64url_char(pair >> 10))
+    out.push(b64url_char(pair >> 4))
+    out.push(b64url_char((pair & 15) << 2))
+  }
+  out.to_bytes().to_str()
+}
+
+example b64url_encode {
+  given Bytes.from_str("") -> ""
+  given Bytes.from_str("f") -> "Zg"
+  given Bytes.from_str("fo") -> "Zm8"
+  given Bytes.from_str("foo") -> "Zm9v"
+  given Bytes.from_str("foobar") -> "Zm9vYmFy"
+}
+
+pub fn b64url_decode(s: str) -> Result<Bytes, str> {
+  let n = s.len()
+  let rem = n % 4
+  if rem == 1 {
+    return Err("invalid base64url length")
+  }
+  let out = ByteBuf.new()
+  let mut i = 0
+  let full = n - rem
+  while i < full {
+    let v0 = b64url_val(s.byte_at(i))
+    let v1 = b64url_val(s.byte_at(i + 1))
+    let v2 = b64url_val(s.byte_at(i + 2))
+    let v3 = b64url_val(s.byte_at(i + 3))
+    if v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 {
+      return Err("invalid base64url character")
+    }
+    let triple = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3
+    out.push((triple >> 16) & 255)
+    out.push((triple >> 8) & 255)
+    out.push(triple & 255)
+    i += 4
+  }
+  if rem == 2 {
+    let v0 = b64url_val(s.byte_at(i))
+    let v1 = b64url_val(s.byte_at(i + 1))
+    if v0 < 0 || v1 < 0 {
+      return Err("invalid base64url character")
+    }
+    out.push(((v0 << 2) | (v1 >> 4)) & 255)
+  } else if rem == 3 {
+    let v0 = b64url_val(s.byte_at(i))
+    let v1 = b64url_val(s.byte_at(i + 1))
+    let v2 = b64url_val(s.byte_at(i + 2))
+    if v0 < 0 || v1 < 0 || v2 < 0 {
+      return Err("invalid base64url character")
+    }
+    out.push(((v0 << 2) | (v1 >> 4)) & 255)
+    out.push((((v1 & 15) << 4) | (v2 >> 2)) & 255)
+  }
+  Ok(out.to_bytes())
+}
+
+example b64url_decode {
+  given "a" -> Err("invalid base64url length")
+  given "ab+c" -> Err("invalid base64url character")
+  given "ab==" -> Err("invalid base64url character")
+}
+
+pub fn b64url_roundtrip_check(case_id: int) -> bool {
+  if case_id == 0 {
+    match b64url_decode("") {
+      Ok(b) => b.len() == 0,
+      Err(_e) => false,
+    }
+  } else if case_id == 1 {
+    match b64url_decode("Zg") {
+      Ok(b) => b.to_str() == "f",
+      Err(_e) => false,
+    }
+  } else if case_id == 2 {
+    match b64url_decode("Zm8") {
+      Ok(b) => b.to_str() == "fo",
+      Err(_e) => false,
+    }
+  } else if case_id == 3 {
+    match b64url_decode("Zm9vYmFy") {
+      Ok(b) => b.to_str() == "foobar",
+      Err(_e) => false,
+    }
+  } else {
+    let raw = Bytes.alloc(3)
+    raw.set(0, 251)
+    raw.set(1, 255)
+    raw.set(2, 191)
+    let enc = b64url_encode(raw)
+    match b64url_decode(enc) {
+      Ok(dec) => enc == "-_-_" && constant_time_eq(raw, dec),
+      Err(_e) => false,
+    }
+  }
+}
+
+example b64url_roundtrip_check {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}
+
+pub fn jwt_sign_hs256(payload_json: str, secret: str) -> str {
+  let hdr_b64 = b64url_encode(Bytes.from_str("{\"alg\":\"HS256\",\"typ\":\"JWT\"}"))
+  let pay_b64 = b64url_encode(Bytes.from_str(payload_json))
+  let signing_input = "{hdr_b64}.{pay_b64}"
+  let mac_hex = Crypto.hmac_sha256(secret, signing_input)
+  let sig_b64 = b64url_encode(hex_to_bytes(mac_hex))
+  "{signing_input}.{sig_b64}"
+}
+
+example jwt_sign_hs256 {
+  given "{\"sub\":\"1234567890\",\"name\":\"John Doe\",\"iat\":1516239022}", "your-256-bit-secret" -> "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+}
+
+pub fn jwt_verify_hs256(token: str, secret: str) -> Result<str, str> {
+  let parts = token.split(".")
+  if parts.len() != 3 {
+    return Err("invalid jwt format")
+  }
+  let hdr_b64 = parts[0]
+  let pay_b64 = parts[1]
+  let sig_b64 = parts[2]
+  if hdr_b64.len() == 0 || pay_b64.len() == 0 || sig_b64.len() == 0 {
+    return Err("invalid jwt format")
+  }
+
+  let hdr_bytes = b64url_decode(hdr_b64)?
+  let alg = Json.get_str(hdr_bytes.to_str(), "alg") ?? ""
+  if alg != "HS256" {
+    return Err("unsupported jwt alg")
+  }
+
+  let sig_bytes = b64url_decode(sig_b64)?
+  if sig_bytes.len() != 32 {
+    return Err("invalid jwt signature")
+  }
+  let expected_sig = hex_to_bytes(Crypto.hmac_sha256(secret, "{hdr_b64}.{pay_b64}"))
+  if !constant_time_eq(sig_bytes, expected_sig) {
+    return Err("invalid jwt signature")
+  }
+
+  let pay_bytes = b64url_decode(pay_b64)?
+  Ok(pay_bytes.to_str())
+}
+
+example jwt_verify_hs256 {
+  given "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c", "your-256-bit-secret" -> Ok("{\"sub\":\"1234567890\",\"name\":\"John Doe\",\"iat\":1516239022}")
+  given "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c", "wrong-secret" -> Err("invalid jwt signature")
+  given "only.two", "secret" -> Err("invalid jwt format")
+}

@@ -1,0 +1,670 @@
+pub type YamlDoc {
+  entries: Map<str, str>,
+  lists: Map<str, List<str>>,
+  keys: List<str>,
+}
+
+fn empty_doc() -> YamlDoc {
+  YamlDoc {
+    entries: Map.new(),
+    lists: Map.new(),
+    keys: [],
+  }
+}
+
+fn pop_int(xs: List<int>) -> List<int> {
+  let mut out: List<int> = []
+  let mut i = 0
+  let n = xs.len() - 1
+  while i < n {
+    out = out.push(xs[i])
+    i += 1
+  }
+  out
+}
+
+fn pop_str(xs: List<str>) -> List<str> {
+  let mut out: List<str> = []
+  let mut i = 0
+  let n = xs.len() - 1
+  while i < n {
+    out = out.push(xs[i])
+    i += 1
+  }
+  out
+}
+
+fn pop_bool(xs: List<bool>) -> List<bool> {
+  let mut out: List<bool> = []
+  let mut i = 0
+  let n = xs.len() - 1
+  while i < n {
+    out = out.push(xs[i])
+    i += 1
+  }
+  out
+}
+
+fn contains_str(xs: List<str>, target: str) -> bool {
+  let mut i = 0
+  while i < xs.len() {
+    if xs[i] == target {
+      return true
+    }
+    i += 1
+  }
+  false
+}
+
+fn push_unique(xs: List<str>, item: str) -> List<str> {
+  if contains_str(xs, item) {
+    xs
+  } else {
+    xs.push(item)
+  }
+}
+
+fn join_path(parts: List<str>) -> str {
+  parts.join(".")
+}
+
+fn count_indent(line: str) -> int {
+  let mut i = 0
+  let n = line.len()
+  while i < n {
+    let b = line.byte_at(i)
+    if b == 32 {
+      i += 1
+    } else if b == 9 {
+      return -1
+    } else {
+      break
+    }
+  }
+  i
+}
+
+fn strip_comment(s: str) -> str {
+  let mut in_single = false
+  let mut in_double = false
+  let mut escaped = false
+  let mut i = 0
+  let n = s.len()
+  while i < n {
+    let b = s.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        if i + 1 < n && s.byte_at(i + 1) == 39 {
+          i += 1
+        } else {
+          in_single = false
+        }
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 35 {
+        if i == 0 {
+          return ""
+        }
+        let prev = s.byte_at(i - 1)
+        if prev == 32 || prev == 9 {
+          return s.slice(0, i).trim()
+        }
+      }
+    }
+    i += 1
+  }
+  s.trim()
+}
+
+fn find_colon(s: str) -> int {
+  let mut in_single = false
+  let mut in_double = false
+  let mut escaped = false
+  let mut i = 0
+  let n = s.len()
+  while i < n {
+    let b = s.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        if i + 1 < n && s.byte_at(i + 1) == 39 {
+          i += 1
+        } else {
+          in_single = false
+        }
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 58 {
+        if i + 1 == n {
+          return i
+        }
+        let next = s.byte_at(i + 1)
+        if next == 32 || next == 9 {
+          return i
+        }
+      }
+    }
+    i += 1
+  }
+  -1
+}
+
+fn unquote_scalar(raw: str, line_no: int) -> Result<str, str> {
+  let s = raw.trim()
+  if s.len() == 0 {
+    return Result.Ok("")
+  }
+  if s.starts_with("\"") {
+    if s.len() < 2 || !s.ends_with("\"") {
+      return Result.Err("unterminated double-quoted string at line {line_no}")
+    }
+    let inner = s.slice(1, s.len() - 1)
+    let buf = ByteBuf.new()
+    let mut i = 0
+    let n = inner.len()
+    while i < n {
+      let b = inner.byte_at(i)
+      if b == 92 && i + 1 < n {
+        let nxt = inner.byte_at(i + 1)
+        if nxt == 110 {
+          buf.push(10)
+        } else if nxt == 114 {
+          buf.push(13)
+        } else if nxt == 116 {
+          buf.push(9)
+        } else if nxt == 34 {
+          buf.push(34)
+        } else if nxt == 92 {
+          buf.push(92)
+        } else {
+          buf.push(nxt)
+        }
+        i += 2
+      } else {
+        buf.push(b)
+        i += 1
+      }
+    }
+    return Result.Ok(buf.to_bytes().to_str())
+  }
+  if s.starts_with("'") {
+    if s.len() < 2 || !s.ends_with("'") {
+      return Result.Err("unterminated single-quoted string at line {line_no}")
+    }
+    let inner = s.slice(1, s.len() - 1)
+    return Result.Ok(inner.replace("''", "'"))
+  }
+  Result.Ok(s)
+}
+
+fn split_flow_list(inner: str) -> List<str> {
+  let mut items: List<str> = []
+  let mut in_single = false
+  let mut in_double = false
+  let mut escaped = false
+  let mut start = 0
+  let mut i = 0
+  let n = inner.len()
+  while i < n {
+    let b = inner.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        in_single = false
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 44 {
+        let part = inner.slice(start, i).trim()
+        if part != "" {
+          items = items.push(part)
+        }
+        start = i + 1
+      }
+    }
+    i += 1
+  }
+  let tail = inner.slice(start, n).trim()
+  if tail != "" {
+    items = items.push(tail)
+  }
+  items
+}
+
+pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
+  let normalized = src.replace("\r\n", "\n").replace("\r", "\n")
+  let raw_lines = normalized.split("\n")
+
+  let mut entries: Map<str, str> = Map.new()
+  let mut lists: Map<str, List<str>> = Map.new()
+  let mut keys: List<str> = []
+
+  let mut stack_indents: List<int> = []
+  let mut stack_keys: List<str> = []
+  let mut stack_is_seq: List<bool> = []
+  let mut seq_counts: Map<str, int> = Map.new()
+
+  let mut line_idx = 0
+  while line_idx < raw_lines.len() {
+    let line_no = line_idx + 1
+    let line = raw_lines[line_idx]
+    line_idx += 1
+
+    let indent = count_indent(line)
+    if indent < 0 {
+      return Result.Err("tabs are not allowed for indentation at line {line_no}")
+    }
+
+    let trimmed = strip_comment(line.slice(indent, line.len()))
+    if trimmed == "" || trimmed == "---" || trimmed == "..." {
+      continue
+    }
+
+    let is_seq_item = trimmed == "-" || trimmed.starts_with("- ")
+    if is_seq_item {
+      while stack_indents.len() > 0 {
+        let top_idx = stack_indents.len() - 1
+        let top_indent = stack_indents[top_idx]
+        let top_seq = stack_is_seq[top_idx]
+        if top_indent > indent || (top_indent == indent && top_seq) {
+          stack_indents = pop_int(stack_indents)
+          stack_keys = pop_str(stack_keys)
+          stack_is_seq = pop_bool(stack_is_seq)
+        } else {
+          break
+        }
+      }
+
+      let parent_path = join_path(stack_keys)
+      let idx = seq_counts.get(parent_path) ?? 0
+      seq_counts = seq_counts.set(parent_path, idx + 1)
+      let idx_str = "{idx}"
+      let item_path = if parent_path == "" { idx_str } else { "{parent_path}.{idx_str}" }
+
+      let after_dash = if trimmed == "-" { "" } else { trimmed.slice(2, trimmed.len()).trim() }
+      if after_dash == "" {
+        stack_indents = stack_indents.push(indent)
+        stack_keys = stack_keys.push(idx_str)
+        stack_is_seq = stack_is_seq.push(true)
+      } else {
+        let colon = find_colon(after_dash)
+        if colon >= 0 {
+          let raw_k = after_dash.slice(0, colon).trim()
+          let k = unquote_scalar(raw_k, line_no)?
+          if k == "" {
+            return Result.Err("empty key in sequence item at line {line_no}")
+          }
+          let raw_v = after_dash.slice(colon + 1, after_dash.len()).trim()
+          stack_indents = stack_indents.push(indent)
+          stack_keys = stack_keys.push(idx_str)
+          stack_is_seq = stack_is_seq.push(true)
+
+          let full_key = "{item_path}.{k}"
+          if raw_v == "" {
+            stack_indents = stack_indents.push(indent + 2)
+            stack_keys = stack_keys.push(k)
+            stack_is_seq = stack_is_seq.push(false)
+          } else {
+            let v = unquote_scalar(raw_v, line_no)?
+            entries = entries.set(full_key, v)
+            keys = push_unique(keys, full_key)
+          }
+        } else {
+          let v = unquote_scalar(after_dash, line_no)?
+          entries = entries.set(item_path, v)
+          keys = push_unique(keys, item_path)
+          let cur = lists.get(parent_path) ?? []
+          lists = lists.set(parent_path, cur.push(v))
+        }
+      }
+    } else {
+      while stack_indents.len() > 0 {
+        let top_idx = stack_indents.len() - 1
+        if stack_indents[top_idx] >= indent {
+          stack_indents = pop_int(stack_indents)
+          stack_keys = pop_str(stack_keys)
+          stack_is_seq = pop_bool(stack_is_seq)
+        } else {
+          break
+        }
+      }
+
+      let colon = find_colon(trimmed)
+      if colon < 0 {
+        return Result.Err("expected 'key: value' at line {line_no}")
+      }
+      let raw_k = trimmed.slice(0, colon).trim()
+      let k = unquote_scalar(raw_k, line_no)?
+      if k == "" {
+        return Result.Err("empty key at line {line_no}")
+      }
+      let raw_v = trimmed.slice(colon + 1, trimmed.len()).trim()
+      let parent_path = join_path(stack_keys)
+      let full_path = if parent_path == "" { k } else { "{parent_path}.{k}" }
+
+      if raw_v == "" {
+        stack_indents = stack_indents.push(indent)
+        stack_keys = stack_keys.push(k)
+        stack_is_seq = stack_is_seq.push(false)
+      } else if raw_v == "[]" {
+        lists = lists.set(full_path, [])
+      } else if raw_v.starts_with("[") && raw_v.ends_with("]") {
+        let inner = raw_v.slice(1, raw_v.len() - 1).trim()
+        let parts = split_flow_list(inner)
+        let mut parsed_items: List<str> = []
+        let mut pi = 0
+        while pi < parts.len() {
+          let item_val = unquote_scalar(parts[pi], line_no)?
+          parsed_items = parsed_items.push(item_val)
+          let indexed_key = "{full_path}.{pi}"
+          entries = entries.set(indexed_key, item_val)
+          keys = push_unique(keys, indexed_key)
+          pi += 1
+        }
+        lists = lists.set(full_path, parsed_items)
+      } else {
+        let v = unquote_scalar(raw_v, line_no)?
+        entries = entries.set(full_path, v)
+        keys = push_unique(keys, full_path)
+      }
+    }
+  }
+
+  Result.Ok(YamlDoc {
+    entries: entries,
+    lists: lists,
+    keys: keys,
+  })
+}
+
+pub fn yaml_get_str(doc: YamlDoc, path: str) -> Option<str> {
+  doc.entries.get(path)
+}
+
+pub fn yaml_get_int(doc: YamlDoc, path: str) -> Option<int> {
+  match doc.entries.get(path) {
+    Option.Some(v) => v.trim().to_int(),
+    Option.None => Option.None,
+  }
+}
+
+pub fn yaml_get_bool(doc: YamlDoc, path: str) -> Option<bool> {
+  match doc.entries.get(path) {
+    Option.Some(v) => {
+      let low = v.trim().to_lower()
+      if low == "true" || low == "yes" || low == "on" {
+        Option.Some(true)
+      } else if low == "false" || low == "no" || low == "off" {
+        Option.Some(false)
+      } else {
+        Option.None
+      }
+    },
+    Option.None => Option.None,
+  }
+}
+
+pub fn yaml_get_list(doc: YamlDoc, path: str) -> List<str> {
+  match doc.lists.get(path) {
+    Option.Some(xs) => xs,
+    Option.None => [],
+  }
+}
+
+fn is_json_int(s: str) -> bool {
+  let n = s.len()
+  if n == 0 {
+    return false
+  }
+  let mut i = 0
+  if s.byte_at(0) == 45 {
+    if n == 1 {
+      return false
+    }
+    i = 1
+  }
+  if n - i > 1 && s.byte_at(i) == 48 {
+    return false
+  }
+  while i < n {
+    let b = s.byte_at(i)
+    if b < 48 || b > 57 {
+      return false
+    }
+    i += 1
+  }
+  true
+}
+
+fn json_scalar(v: str) -> str {
+  if v == "true" || v == "false" {
+    return v
+  }
+  if v == "null" || v == "~" {
+    return "null"
+  }
+  if is_json_int(v) {
+    return v
+  }
+  let esc = Json.escape(v)
+  "\"" + esc + "\""
+}
+
+fn is_covered_by_list(lists: Map<str, List<str>>, key: str) -> bool {
+  let dot = key.last_index_of(".")
+  if dot < 0 {
+    return lists.has("") && is_json_int(key)
+  }
+  let prefix = key.slice(0, dot)
+  let suffix = key.slice(dot + 1, key.len())
+  lists.has(prefix) && is_json_int(suffix)
+}
+
+pub fn yaml_to_json(doc: YamlDoc) -> str {
+  let mut fields: List<str> = []
+  let mut i = 0
+  while i < doc.keys.len() {
+    let k = doc.keys[i]
+    if !is_covered_by_list(doc.lists, k) {
+      match doc.entries.get(k) {
+        Option.Some(v) => {
+          let ek = Json.escape(k)
+          fields = fields.push("\"" + ek + "\":" + json_scalar(v))
+        },
+        Option.None => {},
+      }
+    }
+    i += 1
+  }
+
+  let list_keys = doc.lists.keys()
+  let mut j = 0
+  while j < list_keys.len() {
+    let lk = list_keys[j]
+    let xs = doc.lists.get(lk) ?? []
+    let mut elems: List<str> = []
+    let mut m = 0
+    while m < xs.len() {
+      elems = elems.push(json_scalar(xs[m]))
+      m += 1
+    }
+    let elk = Json.escape(lk)
+    fields = fields.push("\"" + elk + "\":[" + elems.join(",") + "]")
+    j += 1
+  }
+
+  "{" + fields.join(",") + "}"
+}
+
+fn needs_yaml_quotes(v: str) -> bool {
+  if v == "" {
+    return true
+  }
+  if v.starts_with(" ") || v.ends_with(" ") {
+    return true
+  }
+  if v.contains(": ") || v.contains("#") || v.contains("\n") || v.contains("\r") || v.contains("\"") {
+    return true
+  }
+  let first = v.byte_at(0)
+  if first == 39 || first == 91 || first == 123 || first == 45 {
+    return true
+  }
+  false
+}
+
+fn format_yaml_value(v: str) -> str {
+  if needs_yaml_quotes(v) {
+    let esc = Json.escape(v)
+    "\"" + esc + "\""
+  } else {
+    v
+  }
+}
+
+pub fn yaml_dump(entries: Map<str, str>, keys: List<str>) -> str {
+  let mut lines: List<str> = []
+  let mut i = 0
+  while i < keys.len() {
+    let k = keys[i]
+    match entries.get(k) {
+      Option.Some(v) => {
+        lines = lines.push("{k}: {format_yaml_value(v)}")
+      },
+      Option.None => {},
+    }
+    i += 1
+  }
+  lines.join("\n")
+}
+
+pub fn yaml_verify(case_id: int) -> bool {
+  if case_id == 0 {
+    let src = "---\napiVersion: apps/v1 # inline comment\nspec:\n  replicas: 3\n  paused: false\n  template:\n    name: \"web-pod\"\n"
+    match yaml_parse(src) {
+      Result.Err(_) => false,
+      Result.Ok(d) => {
+        let av = yaml_get_str(d, "apiVersion") ?? ""
+        let rep = yaml_get_int(d, "spec.replicas") ?? -1
+        let paused = yaml_get_bool(d, "spec.paused") ?? true
+        let tname = yaml_get_str(d, "spec.template.name") ?? ""
+        av == "apps/v1" && rep == 3 && !paused && tname == "web-pod"
+      },
+    }
+  } else if case_id == 1 {
+    let src = "items:\n  - alpha\n  - 'beta''s'\ncontainers:\n  - name: nginx\n    image: nginx:1.25\n  - name: sidecar\n    image: envoy:1.28\n"
+    match yaml_parse(src) {
+      Result.Err(_) => false,
+      Result.Ok(d) => {
+        let items = yaml_get_list(d, "items")
+        let i0 = yaml_get_str(d, "items.0") ?? ""
+        let i1 = yaml_get_str(d, "items.1") ?? ""
+        let c0 = yaml_get_str(d, "containers.0.image") ?? ""
+        let c1 = yaml_get_str(d, "containers.1.image") ?? ""
+        items.len() == 2 && i0 == "alpha" && i1 == "beta's" && c0 == "nginx:1.25" && c1 == "envoy:1.28"
+      },
+    }
+  } else if case_id == 2 {
+    let src = "title: \"hello # not a comment\"\nports: [80, 443]\nenabled: yes\n"
+    match yaml_parse(src) {
+      Result.Err(_) => false,
+      Result.Ok(d) => {
+        let title = yaml_get_str(d, "title") ?? ""
+        let ports = yaml_get_list(d, "ports")
+        let en = yaml_get_bool(d, "enabled") ?? false
+        let j = yaml_to_json(d)
+        title == "hello # not a comment" && ports.len() == 2 && ports[1] == "443" && en && Json.is_valid(j)
+      },
+    }
+  } else {
+    let src = "name: api\nnote: \"a: b\"\ncount: 7\n"
+    match yaml_parse(src) {
+      Result.Err(_) => false,
+      Result.Ok(d) => {
+        let dumped = yaml_dump(d.entries, d.keys)
+        match yaml_parse(dumped) {
+          Result.Err(_) => false,
+          Result.Ok(d2) => {
+            (yaml_get_str(d2, "name") ?? "") == "api" && (yaml_get_str(d2, "note") ?? "") == "a: b" && (yaml_get_int(d2, "count") ?? 0) == 7
+          },
+        }
+      },
+    }
+  }
+}
+
+example yaml_parse {
+  given "\tbad: 1" -> Result.Err("tabs are not allowed for indentation at line 1")
+  given "unterminated: \"abc" -> Result.Err("unterminated double-quoted string at line 1")
+  given "bad line without colon" -> Result.Err("expected 'key: value' at line 1")
+}
+
+example yaml_get_str {
+  given YamlDoc { entries: Map.new().set("spec.name", "web-pod"), lists: Map.new(), keys: ["spec.name"] }, "spec.name" -> Option.Some("web-pod")
+  given YamlDoc { entries: Map.new().set("spec.name", "web-pod"), lists: Map.new(), keys: ["spec.name"] }, "missing" -> Option.None
+}
+
+example yaml_get_int {
+  given YamlDoc { entries: Map.new().set("spec.replicas", "3").set("kind", "Pod"), lists: Map.new(), keys: ["spec.replicas", "kind"] }, "spec.replicas" -> Option.Some(3)
+  given YamlDoc { entries: Map.new().set("spec.replicas", "3").set("kind", "Pod"), lists: Map.new(), keys: ["spec.replicas", "kind"] }, "kind" -> Option.None
+  given YamlDoc { entries: Map.new(), lists: Map.new(), keys: [] }, "missing" -> Option.None
+}
+
+example yaml_get_bool {
+  given YamlDoc { entries: Map.new().set("paused", "false").set("active", "true"), lists: Map.new(), keys: ["paused", "active"] }, "paused" -> Option.Some(false)
+  given YamlDoc { entries: Map.new().set("paused", "false").set("active", "true"), lists: Map.new(), keys: ["paused", "active"] }, "active" -> Option.Some(true)
+  given YamlDoc { entries: Map.new(), lists: Map.new(), keys: [] }, "missing" -> Option.None
+}
+
+example yaml_get_list {
+  given YamlDoc { entries: Map.new(), lists: Map.new().set("tags", ["prod", "edge"]), keys: [] }, "tags" -> ["prod", "edge"]
+  given YamlDoc { entries: Map.new(), lists: Map.new(), keys: [] }, "missing" -> []
+}
+
+example yaml_to_json {
+  given YamlDoc { entries: Map.new().set("a", "1").set("ok", "true"), lists: Map.new().set("tags", ["x", "y"]), keys: ["a", "ok"] } -> "{\"a\":1,\"ok\":true,\"tags\":[\"x\",\"y\"]}"
+}
+
+example yaml_dump {
+  given Map.new().set("name", "web").set("note", "a: b"), ["name", "note"] -> "name: web\nnote: \"a: b\""
+}
+
+example yaml_verify {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+}

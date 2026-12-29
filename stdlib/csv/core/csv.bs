@@ -1,0 +1,250 @@
+// RFC 4180 CSV & TSV parser and writer (pure core module).
+
+pub fn csv_parse_delim(text: str, delim_byte: int) -> List<List<str>> {
+  let n = text.len()
+  let mut rows: List<List<str>> = []
+  let mut i = 0
+
+  while i < n {
+    // Skip trailing blank line at EOF.
+    if text.byte_at(i) == 10 && i + 1 == n {
+      break
+    }
+    if text.byte_at(i) == 13 && i + 1 < n && text.byte_at(i + 1) == 10 && i + 2 == n {
+      break
+    }
+
+    let mut row: List<str> = []
+    let mut row_done = false
+
+    while !row_done {
+      if i < n && text.byte_at(i) == 34 {
+        // Quoted field
+        i += 1
+        let mut parts: List<str> = []
+        let mut seg_start = i
+        while i < n {
+          if text.byte_at(i) == 34 {
+            parts = parts.push(text.slice(seg_start, i))
+            if i + 1 < n && text.byte_at(i + 1) == 34 {
+              parts = parts.push("\"")
+              i += 2
+              seg_start = i
+            } else {
+              i += 1
+              seg_start = i
+              break
+            }
+          } else {
+            i += 1
+          }
+        }
+        if seg_start < i {
+          parts = parts.push(text.slice(seg_start, i))
+        }
+        row = row.push(parts.join(""))
+        // Consume any stray characters after closing quote up to delimiter or newline
+        while i < n {
+          let b = text.byte_at(i)
+          if b == delim_byte || b == 10 || b == 13 {
+            break
+          }
+          i += 1
+        }
+      } else {
+        // Unquoted field
+        let start = i
+        while i < n {
+          let b = text.byte_at(i)
+          if b == delim_byte || b == 10 || b == 13 {
+            break
+          }
+          i += 1
+        }
+        row = row.push(text.slice(start, i))
+      }
+
+      if i >= n {
+        row_done = true
+      } else if text.byte_at(i) == delim_byte {
+        i += 1
+      } else if text.byte_at(i) == 13 {
+        i += 1
+        if i < n && text.byte_at(i) == 10 {
+          i += 1
+        }
+        row_done = true
+      } else if text.byte_at(i) == 10 {
+        i += 1
+        row_done = true
+      } else {
+        row_done = true
+      }
+    }
+
+    rows = rows.push(row)
+  }
+
+  rows
+}
+
+pub fn csv_parse(text: str) -> List<List<str>> {
+  csv_parse_delim(text, 44)
+}
+
+pub fn tsv_parse(text: str) -> List<List<str>> {
+  csv_parse_delim(text, 9)
+}
+
+pub fn csv_parse_records(text: str) -> List<Map<str, str>> {
+  let rows = csv_parse(text)
+  let mut out: List<Map<str, str>> = []
+  if rows.len() <= 1 {
+    return out
+  }
+  let headers = rows[0]
+  let mut r = 1
+  while r < rows.len() {
+    let row = rows[r]
+    let mut rec: Map<str, str> = Map.new()
+    let mut c = 0
+    while c < headers.len() {
+      let val = if c < row.len() { row[c] } else { "" }
+      rec = rec.set(headers[c], val)
+      c += 1
+    }
+    out = out.push(rec)
+    r += 1
+  }
+  out
+}
+
+pub fn csv_record_get(records: List<Map<str, str>>, row_idx: int, col_name: str) -> Option<str> {
+  if row_idx < 0 || row_idx >= records.len() {
+    return Option.None
+  }
+  records[row_idx].get(col_name)
+}
+
+pub fn csv_escape_field(field: str, delim: str) -> str {
+  let has_delim = delim.len() > 0 && field.contains(delim)
+  if has_delim || field.contains("\"") || field.contains("\n") || field.contains("\r") {
+    let escaped = field.replace("\"", "\"\"")
+    "\"{escaped}\""
+  } else {
+    field
+  }
+}
+
+pub fn csv_stringify_delim(rows: List<List<str>>, delim: str) -> str {
+  let sb = StrBuf.new()
+  let mut r = 0
+  while r < rows.len() {
+    if r > 0 {
+      sb.push_byte(10)
+    }
+    let row = rows[r]
+    let mut c = 0
+    while c < row.len() {
+      if c > 0 {
+        sb.push(delim)
+      }
+      sb.push(csv_escape_field(row[c], delim))
+      c += 1
+    }
+    r += 1
+  }
+  sb.to_str()
+}
+
+pub fn csv_stringify(rows: List<List<str>>) -> str {
+  csv_stringify_delim(rows, ",")
+}
+
+pub fn csv_column(rows: List<List<str>>, col_name: str) -> List<str> {
+  let mut out: List<str> = []
+  if rows.len() <= 1 {
+    return out
+  }
+  let headers = rows[0]
+  let mut col_idx = -1
+  let mut c = 0
+  while c < headers.len() {
+    if headers[c] == col_name {
+      col_idx = c
+      break
+    }
+    c += 1
+  }
+  if col_idx < 0 {
+    return out
+  }
+  let mut r = 1
+  while r < rows.len() {
+    let row = rows[r]
+    let val = if col_idx < row.len() { row[col_idx] } else { "" }
+    out = out.push(val)
+    r += 1
+  }
+  out
+}
+
+example csv_parse_delim {
+  given "a;b;c\n1;2;3\n", 59 -> [["a", "b", "c"], ["1", "2", "3"]]
+  given "\"a;b\";\"c\"\"d\";e\r\n", 59 -> [["a;b", "c\"d", "e"]]
+  given "", 44 -> []
+}
+
+example csv_parse {
+  given "name,age\nAlice,30\nBob,25\n" -> [["name", "age"], ["Alice", "30"], ["Bob", "25"]]
+  given "a,b,c\r\n1,2,3\r\n" -> [["a", "b", "c"], ["1", "2", "3"]]
+  given "a,b,\n,c,\n" -> [["a", "b", ""], ["", "c", ""]]
+  given "\"hello, world\",\"say \"\"hi\"\"\",\"line1\nline2\"" -> [["hello, world", "say \"hi\"", "line1\nline2"]]
+  given "\"a\r\nb\",c\r\nd,\"\"\r\n" -> [["a\r\nb", "c"], ["d", ""]]
+  given "x,y\n\n" -> [["x", "y"]]
+  given csv_stringify([["name", "quote", "multi"], ["Smith, Jr.", "She said \"yes\"", "line 1\nline 2"], ["Plain", "", "a\r\nb"]]) -> [["name", "quote", "multi"], ["Smith, Jr.", "She said \"yes\"", "line 1\nline 2"], ["Plain", "", "a\r\nb"]]
+}
+
+example tsv_parse {
+  given "id\tname\tnote\n1\tAlice\t\"tab\there\"\n2\tBob\tplain\n" -> [["id", "name", "note"], ["1", "Alice", "tab\there"], ["2", "Bob", "plain"]]
+  given "k\tv\r\na\t1\r\n" -> [["k", "v"], ["a", "1"]]
+  given csv_stringify_delim([["k", "v"], ["tab\tkey", "val\"1\nline2"]], "\t") -> [["k", "v"], ["tab\tkey", "val\"1\nline2"]]
+}
+
+example csv_parse_records {
+  given "" -> []
+  given "only,header\n" -> []
+}
+
+example csv_record_get {
+  given csv_parse_records("name,role\nAlice,admin\nBob,\"lead, ops\"\n"), 0, "name" -> Option.Some("Alice")
+  given csv_parse_records("name,role\nAlice,admin\nBob,\"lead, ops\"\n"), 1, "role" -> Option.Some("lead, ops")
+  given csv_parse_records("a,b\n1\n"), 0, "b" -> Option.Some("")
+  given csv_parse_records("a,b\n1,2\n"), 5, "a" -> Option.None
+  given csv_parse_records("a,b\n1,2\n"), 0, "missing" -> Option.None
+}
+
+example csv_escape_field {
+  given "plain", "," -> "plain"
+  given "a,b", "," -> "\"a,b\""
+  given "say \"hi\"", "," -> "\"say \"\"hi\"\"\""
+  given "line1\nline2", "," -> "\"line1\nline2\""
+  given "line1\r\nline2", "," -> "\"line1\r\nline2\""
+  given "a\tb", "\t" -> "\"a\tb\""
+}
+
+example csv_stringify_delim {
+  given [["a", "b;c"], ["1", "2\"3"]], ";" -> "a;\"b;c\"\n1;\"2\"\"3\""
+  given [["k", "v"], ["x", "a\tb"]], "\t" -> "k\tv\nx\t\"a\tb\""
+}
+
+example csv_stringify {
+  given [["name", "bio"], ["Alice", "hi, \"world\"\nnext"]] -> "name,bio\nAlice,\"hi, \"\"world\"\"\nnext\""
+  given [] -> ""
+}
+
+example csv_column {
+  given [["id", "name", "city"], ["1", "Alice", "NYC"], ["2", "Bob", "SF"]], "name" -> ["Alice", "Bob"]
+  given [["id", "name"], ["1", "Alice"], ["2"]], "name" -> ["Alice", ""]
+  given [["id", "name"], ["1", "Alice"]], "missing" -> []
+}

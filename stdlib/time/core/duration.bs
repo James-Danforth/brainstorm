@@ -1,0 +1,233 @@
+use core.datetime.{unix_to_utc, day_of_week}
+fn parse_nonneg_int(s: str) -> Option<int> {
+  if s.len() == 0 {
+    return Option.None
+  }
+  let mut i = 0
+  let mut acc = 0
+  while i < s.len() {
+    let b = s.byte_at(i)
+    if b < 48 || b > 57 {
+      return Option.None
+    }
+    acc = acc * 10 + (b - 48)
+    i += 1
+  }
+  Option.Some(acc)
+}
+
+fn cron_part_matches(raw_part: str, val: int) -> bool {
+  let p = raw_part.trim()
+  if p.len() == 0 {
+    return false
+  }
+  let slash_idx = p.index_of("/")
+  if slash_idx >= 0 {
+    let base = p.slice(0, slash_idx)
+    let step_str = p.slice(slash_idx + 1, p.len())
+    if step_str.contains("/") {
+      return false
+    }
+    let step = match parse_nonneg_int(step_str) {
+      Option.Some(v) => v,
+      Option.None => return false,
+    }
+    if step <= 0 {
+      return false
+    }
+    if base == "*" {
+      return val >= 0 && val % step == 0
+    }
+    let dash_idx = base.index_of("-")
+    if dash_idx >= 0 {
+      let lo_str = base.slice(0, dash_idx)
+      let hi_str = base.slice(dash_idx + 1, base.len())
+      let lo = match parse_nonneg_int(lo_str) {
+        Option.Some(v) => v,
+        Option.None => return false,
+      }
+      let hi = match parse_nonneg_int(hi_str) {
+        Option.Some(v) => v,
+        Option.None => return false,
+      }
+      if lo > hi {
+        return false
+      }
+      return val >= lo && val <= hi && (val - lo) % step == 0
+    }
+    let start = match parse_nonneg_int(base) {
+      Option.Some(v) => v,
+      Option.None => return false,
+    }
+    return val >= start && (val - start) % step == 0
+  }
+
+  if p == "*" {
+    return true
+  }
+  let dash_idx = p.index_of("-")
+  if dash_idx >= 0 {
+    let lo_str = p.slice(0, dash_idx)
+    let hi_str = p.slice(dash_idx + 1, p.len())
+    let lo = match parse_nonneg_int(lo_str) {
+      Option.Some(v) => v,
+      Option.None => return false,
+    }
+    let hi = match parse_nonneg_int(hi_str) {
+      Option.Some(v) => v,
+      Option.None => return false,
+    }
+    if lo > hi {
+      return false
+    }
+    return val >= lo && val <= hi
+  }
+  match parse_nonneg_int(p) {
+    Option.Some(v) => val == v,
+    Option.None => false,
+  }
+}
+
+pub fn format_duration_ms(ms: int) -> str {
+  if ms == 0 {
+    return "0ms"
+  }
+  let neg = ms < 0
+  let abs_ms = if neg { 0 - ms } else { ms }
+  let d = abs_ms / 86400000
+  let h = (abs_ms % 86400000) / 3600000
+  let m = (abs_ms % 3600000) / 60000
+  let s = (abs_ms % 60000) / 1000
+  let rem_ms = abs_ms % 1000
+
+  let mut parts: List<str> = []
+  if d > 0 {
+    parts = parts.push("{d}d")
+  }
+  if h > 0 {
+    parts = parts.push("{h}h")
+  }
+  if m > 0 {
+    parts = parts.push("{m}m")
+  }
+  if s > 0 {
+    parts = parts.push("{s}s")
+  }
+  if rem_ms > 0 {
+    parts = parts.push("{rem_ms}ms")
+  }
+  let joined = parts.join(" ")
+  if neg {
+    "-{joined}"
+  } else {
+    joined
+  }
+}
+
+example format_duration_ms {
+  given 0 -> "0ms"
+  given 450 -> "450ms"
+  given 1500 -> "1s 500ms"
+  given 3661000 -> "1h 1m 1s"
+  given 90061000 -> "1d 1h 1m 1s"
+}
+
+pub fn parse_duration_ms(s: str) -> Option<int> {
+  let t = s.trim()
+  let n = t.len()
+  if n < 2 {
+    return Option.None
+  }
+  if t.ends_with("ms") {
+    let v = parse_nonneg_int(t.slice(0, n - 2))?
+    Option.Some(v)
+  } else if t.ends_with("s") {
+    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    Option.Some(v * 1000)
+  } else if t.ends_with("m") {
+    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    Option.Some(v * 60000)
+  } else if t.ends_with("h") {
+    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    Option.Some(v * 3600000)
+  } else if t.ends_with("d") {
+    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    Option.Some(v * 86400000)
+  } else {
+    Option.None
+  }
+}
+
+example parse_duration_ms {
+  given "500ms" -> Option.Some(500)
+  given "30s" -> Option.Some(30000)
+  given "5m" -> Option.Some(300000)
+  given "2h" -> Option.Some(7200000)
+  given "1d" -> Option.Some(86400000)
+  given "bad" -> Option.None
+}
+
+pub fn cron_field_matches(field: str, val: int) -> bool {
+  let t = field.trim()
+  if t.len() == 0 {
+    return false
+  }
+  let parts = t.split(",")
+  let mut i = 0
+  while i < parts.len() {
+    if cron_part_matches(parts[i], val) {
+      return true
+    }
+    i += 1
+  }
+  false
+}
+
+example cron_field_matches {
+  given "*", 17 -> true
+  given "*/15", 30 -> true
+  given "*/15", 31 -> false
+  given "10-20/3", 16 -> true
+  given "1,5,10-12", 11 -> true
+  given "1,5,10-12", 8 -> false
+}
+
+pub fn cron_matches(expr: str, ts: int) -> bool {
+  let raw_fields = expr.trim().split(" ")
+  let mut fields: List<str> = []
+  let mut i = 0
+  while i < raw_fields.len() {
+    let f = raw_fields[i].trim()
+    if f.len() > 0 {
+      fields = fields.push(f)
+    }
+    i += 1
+  }
+  if fields.len() != 5 {
+    return false
+  }
+  let dt = unix_to_utc(ts)
+  let dow = day_of_week(ts)
+  if !cron_field_matches(fields[0], dt.minute) {
+    return false
+  }
+  if !cron_field_matches(fields[1], dt.hour) {
+    return false
+  }
+  if !cron_field_matches(fields[2], dt.day) {
+    return false
+  }
+  if !cron_field_matches(fields[3], dt.month) {
+    return false
+  }
+  cron_field_matches(fields[4], dow) || (dow == 0 && cron_field_matches(fields[4], 7))
+}
+
+example cron_matches {
+  given "* * * * *", 0 -> true
+  given "47 16 29 12 2", 1798562873 -> true
+  given "*/15 0 29 2 4", 1709164800 -> true
+  given "0 9 * * 1-5", 1709164800 -> false
+  given "invalid", 0 -> false
+}
+

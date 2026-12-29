@@ -1,0 +1,18 @@
+boundary allow { Cli }
+use core.csv.{csv_parse, tsv_parse, csv_parse_records, csv_stringify, csv_column}
+
+pub fn main() -> int {
+  let sample = "name,role,notes\r\nAlice,\"eng, lead\",\"prefers \"\"pure\"\" code\"\r\nBob,ops,\"line1\nline2\"\r\n"
+  let rows = csv_parse(sample)
+  let names = csv_column(rows, "name")
+  let records = csv_parse_records(sample)
+  let roundtrip = csv_stringify(rows)
+  let tsv = tsv_parse("id\tlabel\n1\talpha\n2\tbeta\n")
+
+  Cli.print("=== std.csv smoke test ===")
+  Cli.print("rows={rows.len()} records={records.len()} tsv_rows={tsv.len()}")
+  Cli.print("names={names.join(\", \")}")
+  Cli.print("roundtrip_ok={csv_parse(roundtrip) == rows}")
+  0
+}
+

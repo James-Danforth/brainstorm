@@ -1,0 +1,6 @@
+[package]
+name = "cli"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true

@@ -24,6 +24,7 @@ type IrCtx {
   fn_syms: Map<str, str>
   fn_rets: Map<str, str>
   fn_params: Map<str, List<ParamDecl>>
+  fn_tparams: Map<str, List<str>>
 }
 
 type ExprEmit {
@@ -234,9 +235,134 @@ fn opt_res_inner(ty: str) -> str {
   "str"
 }
 
-fn find_type_def(types: List<TypeDef>, name: str) -> List<FieldDecl> {
+fn is_generic_param(ty: str) -> bool {
+  ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90
+}
+
+fn base_type_name(ty: str) -> str {
+  let idx = ty.index_of("<")
+  if idx > 0 {
+    return ty.slice(0, idx)
+  }
+  ty
+}
+
+fn split_type_args(ty: str) -> List<str> {
+  let s = ty.index_of("<")
+  if s < 0 || !ty.ends_with(">") {
+    return []
+  }
+  let inner = ty.slice(s + 1, ty.len() - 1)
+  let mut out: List<str> = []
+  let mut cur: List<str> = []
+  let mut depth = 0
+  let mut i = 0
+  while i < inner.len() {
+    let ch = inner.slice(i, i + 1)
+    if ch == "<" { depth = depth + 1 }
+    if ch == ">" { depth = depth - 1 }
+    if ch == "," && depth == 0 {
+      out = out.push(cur.join("").trim())
+      cur = []
+    } else {
+      cur = cur.push(ch)
+    }
+    i = i + 1
+  }
+  if cur.len() > 0 {
+    out = out.push(cur.join("").trim())
+  }
+  out
+}
+
+fn subst_type(ty: str, tmap: Map<str, str>) -> str {
+  if tmap.has(ty) {
+    return tmap.get(ty) ?? ty
+  }
+  let base = base_type_name(ty)
+  let args = split_type_args(ty)
+  if args.len() == 0 {
+    return ty
+  }
+  let mut mapped: List<str> = []
+  for a in args {
+    mapped = mapped.push(subst_type(a, tmap))
+  }
+  let joined = mapped.join(", ")
+  "{base}<{joined}>"
+}
+
+fn infer_tmap(param_ty: str, arg_ty: str, tmap: Map<str, str>) -> Map<str, str> {
+  if is_generic_param(param_ty) && arg_ty != "" && !tmap.has(param_ty) {
+    return tmap.set(param_ty, arg_ty)
+  }
+  let pbase = base_type_name(param_ty)
+  let abase = base_type_name(arg_ty)
+  if pbase != abase {
+    return tmap
+  }
+  let pargs = split_type_args(param_ty)
+  let aargs = split_type_args(arg_ty)
+  let mut m = tmap
+  let mut i = 0
+  while i < pargs.len() && i < aargs.len() {
+    m = infer_tmap(pargs[i], aargs[i], m)
+    i = i + 1
+  }
+  m
+}
+
+fn box_to_i64(ctx: IrCtx, reg: str, from_ll: str) -> ExprEmit {
+  if from_ll == "i64" {
+    return ExprEmit { ctx: ctx, reg: reg, ll: "i64", bsty: "int" }
+  }
+  if from_ll == "double" {
+    let n = ctx.reg_n + 1
+    let r = "%r{n}"
+    let c = push_line(ctx with { reg_n: n }, "  {r} = bitcast double {reg} to i64")
+    return ExprEmit { ctx: c, reg: r, ll: "i64", bsty: "int" }
+  }
+  coerce(ctx, reg, from_ll, "i64")
+}
+
+fn unbox_from_i64(ctx: IrCtx, reg: str, to_ll: str) -> ExprEmit {
+  if to_ll == "i64" {
+    return ExprEmit { ctx: ctx, reg: reg, ll: "i64", bsty: "int" }
+  }
+  if to_ll == "double" {
+    let n = ctx.reg_n + 1
+    let r = "%r{n}"
+    let c = push_line(ctx with { reg_n: n }, "  {r} = bitcast i64 {reg} to double")
+    return ExprEmit { ctx: c, reg: r, ll: "double", bsty: "float" }
+  }
+  coerce(ctx, reg, "i64", to_ll)
+}
+
+fn find_type_record(types: List<TypeDef>, name: str) -> Option<TypeDef> {
+  let b = base_type_name(name)
   for td in types {
-    if td.name == name {
+    if td.name == b {
+      return Option.Some(td)
+    }
+  }
+  Option.None
+}
+
+fn type_subst_map(td: TypeDef, concrete_ty: str) -> Map<str, str> {
+  let mut m: Map<str, str> = Map.new()
+  let args = split_type_args(concrete_ty)
+  let mut i = 0
+  while i < td.type_params.len() && i < args.len() {
+    m = m.set(td.type_params[i], args[i])
+    i = i + 1
+  }
+  m
+}
+
+fn find_type_def(types: List<TypeDef>, name: str) -> List<FieldDecl> {
+  let b = base_type_name(name)
+  for td in types {
+    if td.name == b {
       return td.fields
     }
   }
@@ -257,7 +383,7 @@ fn find_field_idx(fields: List<FieldDecl>, fname: str) -> int {
 fn find_field_ty(fields: List<FieldDecl>, fname: str) -> str {
   for f in fields {
     if f.name == fname {
-      return f.ty
+      return f.ty.slice(0, f.ty.len())
     }
   }
   "int"
@@ -277,15 +403,16 @@ fn find_variant_payload(enums: List<EnumDef>, ename: str, vname: str) -> List<st
 }
 
 fn find_enum_def(enums: List<EnumDef>, ename: str) -> Option<EnumDef> {
+  let b = base_type_name(ename)
   for ed in enums {
-    if ed.name == ename {
+    if ed.name == b {
       return Option.Some(ed)
     }
   }
   Option.None
 }
 
-fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) -> ExprEmit {
+fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str, depth: int) -> ExprEmit {
   let mut c = ctx
   if bsty == "str" {
     let lp = coerce(c, lreg, lll, "ptr")
@@ -314,6 +441,47 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
   let rp = coerce(lp.ctx, rreg, rll, "ptr")
   c = rp.ctx
   let flds = find_type_def(c.all_types, bsty)
+  let ed_opt = find_enum_def(c.all_enums, bsty)
+  let is_opt = bsty.starts_with("Option<")
+  let is_res = bsty.starts_with("Result<")
+  let is_user_enum = match ed_opt {
+    Option.Some(_) => true
+    Option.None => false
+  }
+  let is_list = bsty.starts_with("List<")
+  if depth > 4 || (flds.len() == 0 && !is_user_enum && !is_opt && !is_res && !is_list) {
+    let rn = c.reg_n + 1
+    c = push_line(c with { reg_n: rn }, "  %r{rn} = icmp eq ptr {lp.reg}, {rp.reg}")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  }
+  let g_slot_n = c.reg_n + 1
+  let g_slot = "%r{g_slot_n}"
+  let g_same = c.reg_n + 2
+  let g_ln = c.reg_n + 3
+  let g_rn = c.reg_n + 4
+  let g_any = c.reg_n + 5
+  let gl1 = c.lbl_n + 1
+  let gl2 = c.lbl_n + 2
+  let gl3 = c.lbl_n + 3
+  let gl4 = c.lbl_n + 4
+  let l_gsame = "eqg_s_{gl1}"
+  let l_gchk = "eqg_c_{gl2}"
+  let l_gdeep = "eqg_d_{gl3}"
+  let l_gdone = "eqg_x_{gl4}"
+  c = c with { reg_n: g_any, lbl_n: gl4 }
+  c = push_line(c, "  {g_slot} = alloca i1")
+  c = push_line(c, "  store i1 false, ptr {g_slot}")
+  c = push_line(c, "  %r{g_same} = icmp eq ptr {lp.reg}, {rp.reg}")
+  c = push_line(c, "  br i1 %r{g_same}, label %{l_gsame}, label %{l_gchk}")
+  c = push_line(c, "{l_gsame}:")
+  c = push_line(c, "  store i1 true, ptr {g_slot}")
+  c = push_line(c, "  br label %{l_gdone}")
+  c = push_line(c, "{l_gchk}:")
+  c = push_line(c, "  %r{g_ln} = icmp eq ptr {lp.reg}, null")
+  c = push_line(c, "  %r{g_rn} = icmp eq ptr {rp.reg}, null")
+  c = push_line(c, "  %r{g_any} = or i1 %r{g_ln}, %r{g_rn}")
+  c = push_line(c, "  br i1 %r{g_any}, label %{l_gdone}, label %{l_gdeep}")
+  c = push_line(c, "{l_gdeep}:")
   if flds.len() > 0 {
     let mut acc = "true"
     let mut i = 0
@@ -330,7 +498,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{r2} = load {fll}, ptr %r{r1}")
       c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {rp.reg}, i64 {off}")
       c = push_line(c, "  %r{r4} = load {fll}, ptr %r{r3}")
-      let feq = emit_val_eq(c, "%r{r2}", fll, "%r{r4}", fll, fty)
+      let feq = emit_val_eq(c, "%r{r2}", fll, "%r{r4}", fll, fty, depth + 1)
       c = feq.ctx
       if acc == "true" {
         acc = feq.reg
@@ -341,14 +509,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       }
       i = i + 1
     }
-    return ExprEmit { ctx: c, reg: acc, ll: "i1", bsty: "bool" }
-  }
-  let ed_opt = find_enum_def(c.all_enums, bsty)
-  let is_opt = bsty.starts_with("Option<")
-  let is_res = bsty.starts_with("Result<")
-  let is_user_enum = match ed_opt {
-    Option.Some(_) => true
-    Option.None => false
+    c = push_line(c, "  store i1 {acc}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
   if is_user_enum || is_opt || is_res {
     let r1 = c.reg_n + 1
@@ -376,7 +542,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       }
     }
     if !has_payload {
-      return ExprEmit { ctx: c, reg: "%r{r5}", ll: "i1", bsty: "bool" }
+      c = push_line(c, "  store i1 %r{r5}, ptr {g_slot}")
+      c = push_line(c, "  br label %{l_gdone}")
+      c = push_line(c, "{l_gdone}:")
+      let gf = c.reg_n + 1
+      c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+      return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
     }
     let rslot_n = c.reg_n + 1
     let rslot = "%r{rslot_n}"
@@ -411,7 +582,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
       let cl = coerce(c, "%r{p2}", "i64", ill)
       let cr = coerce(cl.ctx, "%r{p4}", "i64", ill)
-      let peq = emit_val_eq(cr.ctx, cl.reg, ill, cr.reg, ill, inner)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ill, cr.reg, ill, inner, depth + 1)
       c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
     } else if is_res {
@@ -437,7 +608,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
       let cl = coerce(c, "%r{p2}", "i64", ok_ll)
       let cr = coerce(cl.ctx, "%r{p4}", "i64", ok_ll)
-      let peq = emit_val_eq(cr.ctx, cl.reg, ok_ll, cr.reg, ok_ll, ok_ty)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ok_ll, cr.reg, ok_ll, ok_ty, depth + 1)
       c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
       c = push_line(c, "{l_err}:")
@@ -452,7 +623,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{e4} = load i64, ptr %r{e3}")
       let cel = coerce(c, "%r{e2}", "i64", "ptr")
       let cer = coerce(cel.ctx, "%r{e4}", "i64", "ptr")
-      let eeq = emit_val_eq(cer.ctx, cel.reg, "ptr", cer.reg, "ptr", "str")
+      let eeq = emit_val_eq(cer.ctx, cel.reg, "ptr", cer.reg, "ptr", "str", depth + 1)
       c = push_line(eeq.ctx, "  store i1 {eeq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
     } else {
@@ -487,7 +658,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
                 c = push_line(c, "  %r{q4} = load i64, ptr %r{q3}")
                 let cl = coerce(c, "%r{q2}", "i64", pll)
                 let cr = coerce(cl.ctx, "%r{q4}", "i64", pll)
-                let peq = emit_val_eq(cr.ctx, cl.reg, pll, cr.reg, pll, pty)
+                let peq = emit_val_eq(cr.ctx, cl.reg, pll, cr.reg, pll, pty, depth + 1)
                 c = peq.ctx
                 if acc == "true" {
                   acc = peq.reg
@@ -514,7 +685,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "{l_done}:")
     let rfin = c.reg_n + 1
     c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
-    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+    c = push_line(c, "  store i1 %r{rfin}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
   if bsty.starts_with("List<") {
     let ety = list_elem_ty(bsty)
@@ -581,7 +757,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "  %r{g2} = load i64, ptr %r{gp2}")
     let cl = coerce(c, "%r{g1}", "i64", ell)
     let cr = coerce(cl.ctx, "%r{g2}", "i64", ell)
-    let eeq = emit_val_eq(cr.ctx, cl.reg, ell, cr.reg, ell, ety)
+    let eeq = emit_val_eq(cr.ctx, cl.reg, ell, cr.reg, ell, ety, depth + 1)
     c = push_line(eeq.ctx, "  br i1 {eeq.reg}, label %{l_next}, label %{l_done}")
     c = push_line(c, "{l_next}:")
     let rnxt = c.reg_n + 1
@@ -591,11 +767,18 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "{l_done}:")
     let rfin = c.reg_n + 1
     c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
-    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+    c = push_line(c, "  store i1 %r{rfin}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
-  let rn = c.reg_n + 1
-  c = push_line(c with { reg_n: rn }, "  %r{rn} = icmp eq ptr {lp.reg}, {rp.reg}")
-  ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  c = push_line(c, "  br label %{l_gdone}")
+  c = push_line(c, "{l_gdone}:")
+  let gf = c.reg_n + 1
+  c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+  ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
 }
 
 fn intern_str(ctx: IrCtx, s: str) -> ExprEmit {
@@ -658,10 +841,13 @@ fn concat_str_part(ctx: IrCtx, acc: str, part: str) -> ExprEmit {
 }
 
 fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
+  if !raw.contains("{") {
+    return intern_str(ctx, raw)
+  }
   let n = raw.len()
   let mut c = ctx
   let mut acc = ""
-  let mut lit_parts: List<str> = []
+  let mut lit_start = 0
   let mut i = 0
   while i < n {
     if raw.byte_at(i) == 123 {
@@ -697,12 +883,11 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             k = k + 1
           }
           if ok {
-            if lit_parts.len() > 0 {
-              let ir = intern_str(c, lit_parts.join(""))
+            if i > lit_start {
+              let ir = intern_str(c, raw.slice(lit_start, i))
               let cr = concat_str_part(ir.ctx, acc, ir.reg)
               c = cr.ctx
               acc = cr.reg
-              lit_parts = []
             }
             let slot = c.locals_slot.get(segs[0]) ?? ""
             let mut ll = c.locals_ll.get(segs[0]) ?? "i64"
@@ -748,6 +933,7 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             c = cr2.ctx
             acc = cr2.reg
             i = j + 1
+            lit_start = i
             continue
           }
         }
@@ -768,12 +954,11 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             if tmp_ast.fns.len() > 0 && tmp_ast.fns[0].body.len() > 0 {
               match tmp_ast.fns[0].body[0] {
                 Stmt.SExpr(sub_ex) => {
-                  if lit_parts.len() > 0 {
-                    let ir = intern_str(c, lit_parts.join(""))
+                  if i > lit_start {
+                    let ir = intern_str(c, raw.slice(lit_start, i))
                     let cr = concat_str_part(ir.ctx, acc, ir.reg)
                     c = cr.ctx
                     acc = cr.reg
-                    lit_parts = []
                   }
                   let ev = emit_expr(c, sub_ex)
                   c = ev.ctx
@@ -798,6 +983,7 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
                   c = cr.ctx
                   acc = cr.reg
                   i = j + 1
+                  lit_start = i
                   continue
                 }
                 _ => {}
@@ -807,11 +993,10 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
         }
       }
     }
-    lit_parts = lit_parts.push(raw.slice(i, i + 1))
     i = i + 1
   }
-  if lit_parts.len() > 0 || acc == "" {
-    let ir = intern_str(c, lit_parts.join(""))
+  if n > lit_start || acc == "" {
+    let ir = intern_str(c, raw.slice(lit_start, n))
     let cr = concat_str_part(ir.ctx, acc, ir.reg)
     c = cr.ctx
     acc = cr.reg
@@ -980,6 +1165,48 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(i0.ctx, "  call void @bs_net_close(i64 {i0.reg})")
     return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
   }
+  if cap == "Net" && method == "connect" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+    let rn = i1.ctx.reg_n + 1
+    c = push_line(i1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_connect(ptr {p0.reg}, i64 {i1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<int, str>" }
+  }
+  if cap == "Net" && method == "read_bytes" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let a1 = emit_expr(i0.ctx, args[1])
+    let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+    let rn = i1.ctx.reg_n + 1
+    c = push_line(i1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_read_bytes(i64 {i0.reg}, i64 {i1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<Bytes, str>" }
+  }
+  if cap == "Net" && method == "write_bytes" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let a1 = emit_expr(i0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let rn = p1.ctx.reg_n + 1
+    c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_net_write_bytes(i64 {i0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<Unit, str>" }
+  }
+  if cap == "Net" && method == "serve" {
+    let a0 = emit_expr(c, args[0])
+    let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+    let mut fn_ref = "null"
+    match args[1] {
+      Expr.EIdent(fname) => {
+        let sym = i0.ctx.fn_syms.get(fname) ?? fname
+        fn_ref = "@{sym}"
+      }
+      _ => {}
+    }
+    let rn = i0.ctx.reg_n + 1
+    c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_net_serve(i64 {i0.reg}, ptr {fn_ref})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+  }
   if cap == "Proc" && method == "exec" {
     let a0 = emit_expr(c, args[0])
     let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
@@ -987,6 +1214,15 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
     let rn = p1.ctx.reg_n + 1
     c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_proc_exec(ptr {p0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
+  if cap == "Proc" && method == "exec_batch" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let rn = p1.ctx.reg_n + 1
+    c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_proc_exec_batch(ptr {p0.reg}, ptr {p1.reg})")
     return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
   }
   if cap == "Env" && method == "get" {
@@ -1010,6 +1246,19 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
     let rn = p1.ctx.reg_n + 1
     c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_http_post_json(ptr {p0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
+  if cap == "Http" && method == "request" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let a2 = emit_expr(p1.ctx, args[2])
+    let p2 = coerce(a2.ctx, a2.reg, a2.ll, "ptr")
+    let a3 = emit_expr(p2.ctx, args[3])
+    let p3 = coerce(a3.ctx, a3.reg, a3.ll, "ptr")
+    let rn = p3.ctx.reg_n + 1
+    c = push_line(p3.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_http_request_hdrs(ptr {p0.reg}, ptr {p1.reg}, ptr {p2.reg}, ptr {p3.reg})")
     return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
   }
   ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "int" }
@@ -1088,6 +1337,17 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_crypto_hmac_sha256(ptr {p0.reg}, ptr {p1.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
           }
+          if ns == "Crypto" && field == "kdf_sha256" {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let a1 = emit_expr(p0.ctx, args[1])
+            let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+            let a2 = emit_expr(p1.ctx, args[2])
+            let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+            let rn = i2.ctx.reg_n + 1
+            c = push_line(i2.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_crypto_kdf_sha256(ptr {p0.reg}, ptr {p1.reg}, i64 {i2.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
+          }
           if ns == "Crypto" && field == "random_hex" {
             let a0 = emit_expr(c, args[0])
             let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
@@ -1110,6 +1370,40 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
             let rn = p0.ctx.reg_n + 1
             c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytes_from_str(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
+          }
+          if ns == "Bytes" && field == "from_hex" {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytes_from_hex(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
+          }
+          if ns == "Arena" && field == "begin" {
+            c = push_line(c, "  call void @bs_arena_begin()")
+            return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+          }
+          if ns == "Arena" && field == "end" {
+            c = push_line(c, "  call void @bs_arena_end()")
+            return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+          }
+          if ns == "Arena" && field == "used" {
+            let rn = c.reg_n + 1
+            c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_arena_used()")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+          }
+          if ns == "Arena" && field == "persist_str" {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_arena_persist_str(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+          }
+          if ns == "Arena" && field == "persist_bytes" {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_arena_persist_bytes(ptr {p0.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
           }
           if ns == "IntBuf" && field == "alloc" {
@@ -1176,6 +1470,18 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             let rn = c.reg_n + 1
             c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytebuf_new()")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "ByteBuf" }
+          }
+          if ns == "StrBuf" && field == "new" {
+            let rn = c.reg_n + 1
+            c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_strbuf_new()")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "StrBuf" }
+          }
+          if ns == "BitSet" && field == "alloc" {
+            let a0 = emit_expr(c, args[0])
+            let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+            let rn = i0.ctx.reg_n + 1
+            c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_bitset_alloc(i64 {i0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "BitSet" }
           }
           if ns == "Par" && field == "num_cpus" {
             let rn = c.reg_n + 1
@@ -1443,6 +1749,70 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytebuf_to_list(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<int>" }
       }
+      if field == "push" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        c = push_line(p0.ctx, "  call void @bs_strbuf_push(ptr {tp.reg}, ptr {p0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_line" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        c = push_line(p0.ctx, "  call void @bs_strbuf_push_line(ptr {tp.reg}, ptr {p0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_int" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_strbuf_push_int(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "push_byte" && te.bsty == "StrBuf" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_strbuf_push_byte(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "to_str" && te.bsty == "StrBuf" {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_strbuf_to_str(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+      }
+      if field == "clear" && te.bsty == "StrBuf" {
+        c = push_line(c, "  call void @bs_strbuf_clear(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "set" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_bitset_set(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "clear" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        c = push_line(i0.ctx, "  call void @bs_bitset_clear(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "test" && te.bsty == "BitSet" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let r1 = i0.ctx.reg_n + 1
+        let r2 = i0.ctx.reg_n + 2
+        c = i0.ctx with { reg_n: r2 }
+        c = push_line(c, "  %r{r1} = call i8 @bs_bitset_test(ptr {tp.reg}, i64 {i0.reg})")
+        c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
+        return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
+      }
+      if field == "count" && te.bsty == "BitSet" {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_bitset_count(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "reset" && te.bsty == "BitSet" {
+        c = push_line(c, "  call void @bs_bitset_reset(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
       if field == "get" && te.bsty == "Bytes" {
         let a0 = emit_expr(c, args[0])
         let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
@@ -1485,6 +1855,11 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(c, "  %r{r4} = getelementptr inbounds i8, ptr {tp.reg}, i64 16")
         c = push_line(c, "  %r{r5} = call ptr @bs_str_new(ptr %r{r4}, i64 %r{r3})")
         return ExprEmit { ctx: c, reg: "%r{r5}", ll: "ptr", bsty: "str" }
+      }
+      if field == "to_hex" && te.bsty == "Bytes" {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytes_to_hex(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
       if field == "byte_at" {
         let a0 = emit_expr(c, args[0])
@@ -1538,17 +1913,21 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       if field == "split" || field == "join" || field == "get" {
         let a0 = emit_expr(c, args[0])
         let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
-        let cfn = match field {
-          "split" => "bs_str_split"
-          "join" => "bs_list_join"
-          _ => "bs_map_get"
+        let vt = if field == "get" { map_val_ty(te.bsty) } else { "" }
+        let cfn = if field == "split" {
+          "bs_str_split"
+        } else if field == "join" {
+          "bs_list_join"
+        } else if ty_to_ll(vt) == "ptr" {
+          "bs_map_get_ptr"
+        } else {
+          "bs_map_get"
         }
         let rty = if field == "split" {
           "List<str>"
         } else if field == "join" {
           "str"
         } else {
-          let vt = map_val_ty(te.bsty)
           "Option<{vt}>"
         }
         let rn = p0.ctx.reg_n + 1
@@ -1633,16 +2012,39 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rty = c.fn_rets.get(name) ?? "int"
         let rll = ty_to_ll(rty)
         let ps: List<ParamDecl> = c.fn_params.get(name) ?? []
+        if !c.fn_tparams.has(name) {
+          let mut cargs: List<str> = []
+          let mut i = 0
+          while i < args.len() {
+            let ae = emit_expr(c, args[i])
+            let pll = if i < ps.len() {
+              ty_to_ll(ps[i].ty)
+            } else {
+              ae.ll
+            }
+            let ca = coerce(ae.ctx, ae.reg, ae.ll, pll)
+            c = ca.ctx
+            cargs = cargs.push("{pll} {ca.reg}")
+            i = i + 1
+          }
+          let rn = c.reg_n + 1
+          let arg_str = cargs.join(", ")
+          c = push_line(c with { reg_n: rn }, "  %r{rn} = call {rll} @{sym}({arg_str})")
+          return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: rty }
+        }
+        let mut tmap: Map<str, str> = Map.new()
         let mut cargs: List<str> = []
         let mut i = 0
         while i < args.len() {
           let ae = emit_expr(c, args[i])
-          let pll = if i < ps.len() {
-            ty_to_ll(ps[i].ty)
+          let pty = if i < ps.len() { ps[i].ty } else { ae.bsty }
+          tmap = infer_tmap(pty, ae.bsty, tmap)
+          let pll = ty_to_ll(pty)
+          let ca = if is_generic_param(pty) {
+            box_to_i64(ae.ctx, ae.reg, ae.ll)
           } else {
-            ae.ll
+            coerce(ae.ctx, ae.reg, ae.ll, pll)
           }
-          let ca = coerce(ae.ctx, ae.reg, ae.ll, pll)
           c = ca.ctx
           cargs = cargs.push("{pll} {ca.reg}")
           i = i + 1
@@ -1650,7 +2052,13 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rn = c.reg_n + 1
         let arg_str = cargs.join(", ")
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call {rll} @{sym}({arg_str})")
-        return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: rty }
+        let concrete_rty = subst_type(rty, tmap)
+        let concrete_ll = ty_to_ll(concrete_rty)
+        if is_generic_param(rty) && concrete_ll != rll {
+          let ub = unbox_from_i64(c, "%r{rn}", concrete_ll)
+          return ExprEmit { ctx: ub.ctx, reg: ub.reg, ll: concrete_ll, bsty: concrete_rty }
+        }
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: concrete_rty }
       }
       return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "int" }
     }
@@ -1883,7 +2291,7 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         } else {
           re.bsty
         }
-        let eqr = emit_val_eq(c, le.reg, le.ll, re.reg, re.ll, eq_ty)
+        let eqr = emit_val_eq(c, le.reg, le.ll, re.reg, re.ll, eq_ty, 0)
         if op == "==" {
           return eqr
         }
@@ -1957,15 +2365,32 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
       let tp = coerce(te.ctx, te.reg, te.ll, "ptr")
       let flds = find_type_def(tp.ctx.all_types, te.bsty)
       let idx = find_field_idx(flds, field)
-      let fty = find_field_ty(flds, field)
-      let fll = ty_to_ll(fty)
+      let raw_fty = find_field_ty(flds, field)
+      let raw_fll = ty_to_ll(raw_fty)
       let off = 16 + idx * 8
       let r1 = tp.ctx.reg_n + 1
       let r2 = tp.ctx.reg_n + 2
       c = tp.ctx with { reg_n: r2 }
       c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {tp.reg}, i64 {off}")
-      c = push_line(c, "  %r{r2} = load {fll}, ptr %r{r1}")
-      ExprEmit { ctx: c, reg: "%r{r2}", ll: fll, bsty: fty }
+      c = push_line(c, "  %r{r2} = load {raw_fll}, ptr %r{r1}")
+      let mut out_fty = raw_fty
+      if te.bsty.contains("<") {
+        match find_type_record(c.all_types, te.bsty) {
+          Option.Some(td) => {
+            if td.type_params.len() > 0 {
+              let tm = type_subst_map(td, te.bsty)
+              out_fty = subst_type(raw_fty, tm)
+            }
+          }
+          Option.None => {}
+        }
+      }
+      let out_ll = ty_to_ll(out_fty)
+      if is_generic_param(raw_fty) && out_ll != raw_fll {
+        let ub = unbox_from_i64(c, "%r{r2}", out_ll)
+        return ExprEmit { ctx: ub.ctx, reg: ub.reg, ll: out_ll, bsty: out_fty }
+      }
+      ExprEmit { ctx: c, reg: "%r{r2}", ll: raw_fll, bsty: out_fty }
     }
     Expr.EList(items) => {
       let n = items.len()
@@ -2029,6 +2454,7 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
       let r0 = c.reg_n + 1
       let rptr = "%r{r0}"
       c = push_line(c with { reg_n: r0 }, "  {rptr} = call ptr @bs_alloc(i32 6, i32 {nf}, i64 {bytes})")
+      let mut tmap: Map<str, str> = Map.new()
       let mut i = 0
       while i < fnames.len() {
         let fnm = fnames[i]
@@ -2036,7 +2462,12 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         let fty = find_field_ty(flds, fnm)
         let fll = ty_to_ll(fty)
         let ve = emit_expr(c, fvals[i])
-        let cv = coerce(ve.ctx, ve.reg, ve.ll, fll)
+        tmap = infer_tmap(fty, ve.bsty, tmap)
+        let cv = if is_generic_param(fty) {
+          box_to_i64(ve.ctx, ve.reg, ve.ll)
+        } else {
+          coerce(ve.ctx, ve.reg, ve.ll, fll)
+        }
         c = cv.ctx
         if fll == "ptr" {
           c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
@@ -2047,7 +2478,23 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         c = push_line(c, "  store {fll} {cv.reg}, ptr %r{rp}")
         i = i + 1
       }
-      ExprEmit { ctx: c, reg: rptr, ll: "ptr", bsty: tname }
+      let mut out_tname = tname
+      if !tname.contains("<") {
+        match find_type_record(c.all_types, tname) {
+          Option.Some(td) => {
+            if td.type_params.len() > 0 {
+              let mut targs: List<str> = []
+              for tp in td.type_params {
+                targs = targs.push(tmap.get(tp) ?? "int")
+              }
+              let joined = targs.join(", ")
+              out_tname = "{td.name}<{joined}>"
+            }
+          }
+          Option.None => {}
+        }
+      }
+      ExprEmit { ctx: c, reg: rptr, ll: "ptr", bsty: out_tname }
     }
     Expr.EWith(base, fnames, fvals) => {
       let be = emit_expr(c, base)
@@ -2279,15 +2726,81 @@ fn emit_stmt(ctx: IrCtx, st: Stmt) -> ExprEmit {
       ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
     }
     Stmt.SAssign(name, val) => {
+      let mut did_mut = false
+      let slot0 = c.locals_slot.get(name) ?? ""
+      let tty0 = c.locals_ty.get(name) ?? ""
+      match val {
+        Expr.ECall(callee, cargs) => {
+          if cargs.len() == 2 && (tty0 == "IntMap" || tty0.starts_with("Map<")) {
+            match callee {
+              Expr.EField(target, mname) => {
+                if mname == "set" {
+                  match target {
+                    Expr.EIdent(recv) => {
+                      if recv == name {
+                        let rm = c.reg_n + 1
+                        c = push_line(c with { reg_n: rm }, "  %r{rm} = load ptr, ptr {slot0}")
+                        if tty0 == "IntMap" {
+                          let a0 = emit_expr(c, cargs[0])
+                          let k0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+                          let a1 = emit_expr(k0.ctx, cargs[1])
+                          let v1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+                          let rn = v1.ctx.reg_n + 1
+                          c = push_line(v1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_intmap_set_mut(ptr %r{rm}, i64 {k0.reg}, i64 {v1.reg})")
+                          c = push_line(c, "  store ptr %r{rn}, ptr {slot0}")
+                        } else {
+                          let a0 = emit_expr(c, cargs[0])
+                          let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+                          let a1 = emit_expr(p0.ctx, cargs[1])
+                          c = a1.ctx
+                          if a1.ll == "ptr" {
+                            c = push_line(c, "  call void @bs_inc_rc(ptr {a1.reg})")
+                          }
+                          let ci = coerce(c, a1.reg, a1.ll, "i64")
+                          let rn = ci.ctx.reg_n + 1
+                          c = push_line(ci.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_map_set_mut(ptr %r{rm}, ptr {p0.reg}, i64 {ci.reg})")
+                          c = push_line(c, "  store ptr %r{rn}, ptr {slot0}")
+                        }
+                        did_mut = true
+                      }
+                    }
+                    _ => {}
+                  }
+                }
+              }
+              _ => {}
+            }
+          }
+        }
+        _ => {}
+      }
+      if did_mut {
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
       let ve = emit_expr(c, val)
       let slot = ve.ctx.locals_slot.get(name) ?? ""
       let tll = ve.ctx.locals_ll.get(name) ?? ve.ll
       let cv = coerce(ve.ctx, ve.reg, ve.ll, tll)
       c = cv.ctx
-      if tll == "ptr" && is_borrowed_ast(val) {
-        c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
+      if tll == "ptr" {
+        if is_borrowed_ast(val) {
+          c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
+        }
+        let mut owned = false
+        for os in c.owned_ptrs {
+          if os == slot { owned = true }
+        }
+        if owned {
+          let rold = c.reg_n + 1
+          c = push_line(c with { reg_n: rold }, "  %r{rold} = load ptr, ptr {slot}")
+          c = push_line(c, "  store ptr {cv.reg}, ptr {slot}")
+          c = push_line(c, "  call void @bs_assign_dec(ptr %r{rold}, ptr {cv.reg})")
+        } else {
+          c = push_line(c, "  store ptr {cv.reg}, ptr {slot}")
+        }
+      } else {
+        c = push_line(c, "  store {tll} {cv.reg}, ptr {slot}")
       }
-      c = push_line(c, "  store {tll} {cv.reg}, ptr {slot}")
       ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
     }
     Stmt.SReturn(val) => {
@@ -2513,6 +3026,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
   let mut fn_syms: Map<str, str> = Map.new()
   let mut fn_rets: Map<str, str> = Map.new()
   let mut fn_params: Map<str, List<ParamDecl>> = Map.new()
+  let mut fn_tparams: Map<str, List<str>> = Map.new()
   let mut next_tag = 10
   for am in all_mods {
     let sm = safe_mod_name(am.rel_path)
@@ -2538,6 +3052,9 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
         fn_syms = fn_syms.set(fd.name, sym)
         fn_rets = fn_rets.set(fd.name, fd.ret_ty)
         fn_params = fn_params.set(fd.name, fd.params)
+        if fd.type_params.len() > 0 {
+          fn_tparams = fn_tparams.set(fd.name, fd.type_params)
+        }
       }
     }
   }
@@ -2553,6 +3070,9 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     fn_syms = fn_syms.set(fd.name, sym)
     fn_rets = fn_rets.set(fd.name, fd.ret_ty)
     fn_params = fn_params.set(fd.name, fd.params)
+    if fd.type_params.len() > 0 {
+      fn_tparams = fn_tparams.set(fd.name, fd.type_params)
+    }
   }
   let mut decls: List<str> = []
   decls = decls.push(emit_runtime_decls())
@@ -2576,7 +3096,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
   for fd in m.fns {
     let sym = fn_syms.get(fd.name) ?? "bs_main"
     let rll = ty_to_ll(fd.ret_ty)
-    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params }
+    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams }
     let mut psig: List<str> = []
     for p in fd.params {
       let pll = ty_to_ll(p.ty)
@@ -2611,7 +3131,8 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     for a in allocas { ordered = ordered.push(a) }
     for r in rest_code { ordered = ordered.push(r) }
     let body_txt = ordered.join("\n")
-    bodies = bodies.push("define {rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
+    let linkage = if !fd.is_pub && sym != "bs_main" { "internal " } else { "" }
+    bodies = bodies.push("define {linkage}{rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
   }
   let d_txt = decls.join("\n")
   let g_txt = globals.join("\n")

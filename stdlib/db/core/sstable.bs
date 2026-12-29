@@ -23,19 +23,26 @@ pub fn common_prefix_len(a: str, b: str) -> int {
 }
 
 pub fn encode_sstable_entries(entries: List<SstEntry>) -> str {
-  let mut lines: List<str> = ["SST1"]
+  let sb = StrBuf.new()
+  sb.push("SST1")
   let mut prev_key = ""
   for e in entries {
     let pfx = common_prefix_len(prev_key, e.key)
     let suffix = e.key.slice(pfx, e.key.len())
-    let es = escape_field(suffix)
-    let ev = escape_field(e.value)
-    lines = lines.push("{pfx}|{es}|v:{ev}")
+    sb.push_byte(10)
+    sb.push_int(pfx)
+    sb.push_byte(124)
+    sb.push(escape_field(suffix))
+    sb.push("|v:")
+    sb.push(escape_field(e.value))
     prev_key = e.key
   }
-  let body = lines.join("\n")
+  let body = sb.to_str()
   let chk = Crypto.sha256(body)
-  "{body}\nCHK|{chk}\n"
+  sb.push("\nCHK|")
+  sb.push(chk)
+  sb.push_byte(10)
+  sb.to_str()
 }
 
 pub fn decode_sstable(sst: str) -> List<SstEntry> {

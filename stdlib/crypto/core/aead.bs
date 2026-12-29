@@ -14,15 +14,7 @@ pub fn constant_time_eq(a: Bytes, b: Bytes) -> bool {
 }
 
 pub fn derive_key_bytes(passphrase: str, salt: str, rounds: int) -> Bytes {
-  let mut iters = rounds
-  if iters < 1 { iters = 1 }
-  let mut acc = Crypto.hmac_sha256(passphrase, "{salt}:0")
-  let mut i = 1
-  while i < iters {
-    acc = Crypto.hmac_sha256(passphrase, "{acc}:{salt}:{i}")
-    i += 1
-  }
-  hex_to_bytes(acc)
+  Crypto.kdf_sha256(passphrase, salt, rounds)
 }
 
 fn derive_enc_key(key: Bytes) -> Bytes {

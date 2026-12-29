@@ -1,0 +1,32 @@
+boundary allow { Cli }
+use core.resp.{RespVal, decode_resp, cmd_ping, cmd_get, cmd_set}
+
+pub fn main() -> int {
+  let ping_wire = cmd_ping()
+  let set_wire = cmd_set("greeting", "hello")
+  let get_wire = cmd_get("greeting")
+  let ok_resp = match decode_resp("+OK\r\n") {
+    Ok(v) => match v {
+      RespVal.Simple(s) => s,
+      _ => "fail",
+    },
+    Err(_) => "err",
+  }
+  let bulk_resp = match decode_resp("$5\r\nhello\r\n") {
+    Ok(v) => match v {
+      RespVal.Bulk(s) => s,
+      _ => "fail",
+    },
+    Err(_) => "err",
+  }
+  let arr_len = match decode_resp("*2\r\n$3\r\nfoo\r\n$3\r\nbar\r\n") {
+    Ok(v) => match v {
+      RespVal.Arr(xs) => xs.len(),
+      _ => -1,
+    },
+    Err(_) => -2,
+  }
+  Cli.print("std.redis smoke: ping={ping_wire.len()}B set={set_wire.len()}B get={get_wire.len()}B ok={ok_resp} bulk={bulk_resp} arr={arr_len}")
+  0
+}
+

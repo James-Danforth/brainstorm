@@ -1,43 +1,28 @@
 use core.manifest.ManifestInfo
 
-fn hex_digit(n: int) -> str {
-  match n {
-    0 => "0"
-    1 => "1"
-    2 => "2"
-    3 => "3"
-    4 => "4"
-    5 => "5"
-    6 => "6"
-    7 => "7"
-    8 => "8"
-    9 => "9"
-    10 => "A"
-    11 => "B"
-    12 => "C"
-    13 => "D"
-    14 => "E"
-    _ => "F"
-  }
+fn hex_byte(n: int) -> int {
+  if n < 10 { 48 + n } else { 55 + n }
 }
 
 pub fn llvm_escape_bytes(s: str) -> str {
   let n = s.len()
-  let mut parts: List<str> = []
+  let buf = ByteBuf.new()
   let mut i = 0
   while i < n {
     let b = s.byte_at(i)
     if b >= 32 && b <= 126 && b != 34 && b != 92 {
-      parts = parts.push(s.slice(i, i + 1))
+      buf.push(b)
     } else {
-      let hi = hex_digit(b >> 4 & 15)
-      let lo = hex_digit(b & 15)
-      parts = parts.push("\\" + hi + lo)
+      buf.push(92)
+      buf.push(hex_byte((b >> 4) & 15))
+      buf.push(hex_byte(b & 15))
     }
     i = i + 1
   }
-  parts = parts.push("\\00")
-  parts.join("")
+  buf.push(92)
+  buf.push(48)
+  buf.push(48)
+  buf.to_bytes().to_str()
 }
 
 pub fn safe_mod_name(rel: str) -> str {
@@ -53,6 +38,9 @@ pub fn ty_to_ll(ty: str) -> str {
   }
   if ty == "bool" {
     return "i1"
+  }
+  if ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90 {
+    return "i64"
   }
   "ptr"
 }
@@ -133,6 +121,7 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_alloc(i32, i32, i64)")
   d = d.push("declare void @bs_inc_rc(ptr)")
   d = d.push("declare void @bs_dec_rc(ptr)")
+  d = d.push("declare void @bs_assign_dec(ptr, ptr)")
   d = d.push("declare ptr @bs_record_reuse(ptr, i64)")
   d = d.push("declare ptr @bs_enum_new(i64, i64)")
   d = d.push("declare ptr @bs_list_alloc(i64)")
@@ -159,6 +148,13 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_bool_to_str(i8)")
   d = d.push("declare ptr @bs_float_to_str(double)")
   d = d.push("declare ptr @bs_bytes_from_str(ptr)")
+  d = d.push("declare ptr @bs_bytes_to_hex(ptr)")
+  d = d.push("declare ptr @bs_bytes_from_hex(ptr)")
+  d = d.push("declare void @bs_arena_begin()")
+  d = d.push("declare void @bs_arena_end()")
+  d = d.push("declare i64 @bs_arena_used()")
+  d = d.push("declare ptr @bs_arena_persist_str(ptr)")
+  d = d.push("declare ptr @bs_arena_persist_bytes(ptr)")
   d = d.push("declare ptr @bs_bytes_slice(ptr, i64, i64)")
   d = d.push("declare ptr @bs_bytes_append(ptr, ptr)")
   d = d.push("declare i64 @bs_bytes_read_i32(ptr, i64)")
@@ -171,6 +167,20 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare i64 @bs_bytebuf_len(ptr)")
   d = d.push("declare ptr @bs_bytebuf_to_bytes(ptr)")
   d = d.push("declare ptr @bs_bytebuf_to_list(ptr)")
+  d = d.push("declare ptr @bs_strbuf_new()")
+  d = d.push("declare void @bs_strbuf_push(ptr, ptr)")
+  d = d.push("declare void @bs_strbuf_push_line(ptr, ptr)")
+  d = d.push("declare void @bs_strbuf_push_int(ptr, i64)")
+  d = d.push("declare void @bs_strbuf_push_byte(ptr, i64)")
+  d = d.push("declare i64 @bs_strbuf_len(ptr)")
+  d = d.push("declare ptr @bs_strbuf_to_str(ptr)")
+  d = d.push("declare void @bs_strbuf_clear(ptr)")
+  d = d.push("declare ptr @bs_bitset_alloc(i64)")
+  d = d.push("declare void @bs_bitset_set(ptr, i64)")
+  d = d.push("declare void @bs_bitset_clear(ptr, i64)")
+  d = d.push("declare i8 @bs_bitset_test(ptr, i64)")
+  d = d.push("declare i64 @bs_bitset_count(ptr)")
+  d = d.push("declare void @bs_bitset_reset(ptr)")
   d = d.push("declare i64 @bs_simd_dot_i64(ptr, ptr, i64, i64, i64)")
   d = d.push("declare i64 @bs_simd_dot_i8(ptr, ptr, i64, i64, i64)")
   d = d.push("declare i64 @bs_simd_sad_u8(ptr, ptr, i64, i64, i64)")
@@ -179,6 +189,7 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_par_map_int(ptr, ptr)")
   d = d.push("declare ptr @bs_intmap_new()")
   d = d.push("declare ptr @bs_intmap_set(ptr, i64, i64)")
+  d = d.push("declare ptr @bs_intmap_set_mut(ptr, i64, i64)")
   d = d.push("declare ptr @bs_intmap_get(ptr, i64)")
   d = d.push("declare i8 @bs_intmap_has(ptr, i64)")
   d = d.push("declare ptr @bs_intmap_remove(ptr, i64)")
@@ -186,8 +197,10 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_intmap_keys(ptr)")
   d = d.push("declare ptr @bs_map_new()")
   d = d.push("declare ptr @bs_map_set(ptr, ptr, i64)")
+  d = d.push("declare ptr @bs_map_set_mut(ptr, ptr, i64)")
   d = d.push("declare ptr @bs_map_remove(ptr, ptr)")
   d = d.push("declare ptr @bs_map_get(ptr, ptr)")
+  d = d.push("declare ptr @bs_map_get_ptr(ptr, ptr)")
   d = d.push("declare i8 @bs_map_has(ptr, ptr)")
   d = d.push("declare i64 @bs_map_len(ptr)")
   d = d.push("declare ptr @bs_map_keys(ptr)")
@@ -215,11 +228,13 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_fs_remove(ptr)")
   d = d.push("declare ptr @bs_env_get(ptr)")
   d = d.push("declare ptr @bs_proc_exec(ptr, ptr)")
+  d = d.push("declare ptr @bs_proc_exec_batch(ptr, ptr)")
   d = d.push("declare ptr @bs_http_get(ptr)")
   d = d.push("declare ptr @bs_http_post_json(ptr, ptr)")
   d = d.push("declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)")
   d = d.push("declare ptr @bs_sha256(ptr)")
   d = d.push("declare ptr @bs_crypto_hmac_sha256(ptr, ptr)")
+  d = d.push("declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)")
   d = d.push("declare ptr @bs_crypto_random_hex(i64)")
   d = d.push("declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)")
   d = d.push("declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)")
@@ -229,6 +244,10 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_net_read(i64, i64)")
   d = d.push("declare ptr @bs_net_write(i64, ptr)")
   d = d.push("declare void @bs_net_close(i64)")
+  d = d.push("declare ptr @bs_net_connect(ptr, i64)")
+  d = d.push("declare ptr @bs_net_read_bytes(i64, i64)")
+  d = d.push("declare ptr @bs_net_write_bytes(i64, ptr)")
+  d = d.push("declare i64 @bs_net_serve(i64, ptr)")
   d = d.push("declare void @bs_todo(ptr)")
   d = d.push("declare double @llvm.sqrt.f64(double)")
   d = d.push("declare double @llvm.fabs.f64(double)")

@@ -1,0 +1,23 @@
+boundary allow { Cli }
+use core.parser.{cli_spec, add_flag, add_opt, parse_cli, cli_get_int, cli_get_bool, render_version}
+
+pub fn main() -> int {
+  let mut spec = cli_spec("cli", "0.1.0", "Brainstorm std.cli smoke test")
+  spec = add_flag(spec, "verbose", "v", "Enable verbose output")
+  spec = add_opt(spec, "port", "p", "Port number", "8080")
+  let sample_args = ["--port=9000", "-v", "hello.txt"]
+  match parse_cli(spec, sample_args) {
+    Result.Ok(parsed) => {
+      let port = cli_get_int(parsed, "port", 8080)
+      let verbose = cli_get_bool(parsed, "verbose")
+      Cli.print(render_version(spec))
+      Cli.print("port={port} verbose={verbose} pos={parsed.positionals.len()}")
+      0
+    },
+    Result.Err(msg) => {
+      Cli.print("parse error: {msg}")
+      1
+    },
+  }
+}
+

@@ -41,11 +41,29 @@ fn suggest_similar(needle: str, candidates: List<str>) -> str {
   ""
 }
 
+fn is_gen_ty(ty: str) -> bool {
+  ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90
+}
+
+fn base_ty(ty: str) -> str {
+  let idx = ty.index_of("<")
+  if idx > 0 {
+    return ty.slice(0, idx)
+  }
+  ty
+}
+
 fn types_compatible(expected: str, actual: str) -> bool {
   if expected == "" || actual == "" || expected == "Any" || actual == "Any" {
     return true
   }
+  if is_gen_ty(expected) || is_gen_ty(actual) {
+    return true
+  }
   if expected == actual {
+    return true
+  }
+  if base_ty(expected) == base_ty(actual) && (expected.contains("<") || actual.contains("<")) {
     return true
   }
   if expected == "Unit" && actual == "()" {
@@ -201,12 +219,13 @@ fn check_expr(ctx: CheckCtx, e: Expr) -> ExprCheck {
         let fe = check_expr(c, fv)
         c = fe.ctx
       }
-      if !c.types.has(tname) {
-        let hint = suggest_similar(tname, c.types.keys())
+      let bname = base_ty(tname)
+      if !c.types.has(bname) {
+        let hint = suggest_similar(bname, c.types.keys())
         c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: unknown record type `{tname}`{hint}")
         return ExprCheck { ctx: c, ty: tname }
       }
-      let flds: List<FieldDecl> = c.types.get(tname) ?? []
+      let flds: List<FieldDecl> = c.types.get(bname) ?? []
       let mut valid: List<str> = []
       for fd in flds {
         valid = valid.push(fd.name)
@@ -367,9 +386,10 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "Cli" && method == "read_stdin" { return ExprCheck { ctx: c, ty: "str" } }
           if ns == "Env" && method == "get" { return ExprCheck { ctx: c, ty: "Option<str>" } }
           if ns == "Clock" && (method == "now_unix" || method == "now_ms") { return ExprCheck { ctx: c, ty: "int" } }
-          if ns == "Proc" && method == "exec" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
+          if ns == "Proc" && (method == "exec" || method == "exec_batch") { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Http" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Crypto" && (method == "sha256" || method == "hmac_sha256" || method == "random_hex") { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Crypto" && method == "kdf_sha256" { return ExprCheck { ctx: c, ty: "Bytes" } }
           if ns == "Net" && (method == "listen" || method == "listen_addr" || method == "accept") { return ExprCheck { ctx: c, ty: "Result<int, str>" } }
           if ns == "Net" && method == "read" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
           if ns == "Net" && method == "write" { return ExprCheck { ctx: c, ty: "Result<Unit, str>" } }
@@ -389,6 +409,12 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "IntBuf" { return ExprCheck { ctx: c, ty: "IntBuf" } }
           if ns == "FloatBuf" { return ExprCheck { ctx: c, ty: "FloatBuf" } }
           if ns == "ByteBuf" { return ExprCheck { ctx: c, ty: "ByteBuf" } }
+          if ns == "StrBuf" { return ExprCheck { ctx: c, ty: "StrBuf" } }
+          if ns == "BitSet" { return ExprCheck { ctx: c, ty: "BitSet" } }
+          if ns == "Arena" && (method == "begin" || method == "end") { return ExprCheck { ctx: c, ty: "Unit" } }
+          if ns == "Arena" && method == "used" { return ExprCheck { ctx: c, ty: "int" } }
+          if ns == "Arena" && method == "persist_str" { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Arena" && method == "persist_bytes" { return ExprCheck { ctx: c, ty: "Bytes" } }
           if ns == "Par" && method == "num_cpus" { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }
