@@ -1,7 +1,13 @@
 // Brainstorm v2 Native Runtime (C99) — Perceus ARC + Flat Buffers + Stdlib + Capability Sandbox
 #ifndef _WIN32
+#ifdef __APPLE__
+#ifndef _DARWIN_C_SOURCE
+#define _DARWIN_C_SOURCE 1
+#endif
+#else
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
+#endif
 #endif
 #endif
 #include <ctype.h>
