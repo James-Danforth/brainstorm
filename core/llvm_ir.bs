@@ -1913,21 +1913,17 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       if field == "split" || field == "join" || field == "get" {
         let a0 = emit_expr(c, args[0])
         let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
-        let vt = if field == "get" { map_val_ty(te.bsty) } else { "" }
-        let cfn = if field == "split" {
-          "bs_str_split"
-        } else if field == "join" {
-          "bs_list_join"
-        } else if ty_to_ll(vt) == "ptr" {
-          "bs_map_get_ptr"
-        } else {
-          "bs_map_get"
+        let cfn = match field {
+          "split" => "bs_str_split"
+          "join" => "bs_list_join"
+          _ => "bs_map_get"
         }
         let rty = if field == "split" {
           "List<str>"
         } else if field == "join" {
           "str"
         } else {
+          let vt = map_val_ty(te.bsty)
           "Option<{vt}>"
         }
         let rn = p0.ctx.reg_n + 1
@@ -2782,25 +2778,10 @@ fn emit_stmt(ctx: IrCtx, st: Stmt) -> ExprEmit {
       let tll = ve.ctx.locals_ll.get(name) ?? ve.ll
       let cv = coerce(ve.ctx, ve.reg, ve.ll, tll)
       c = cv.ctx
-      if tll == "ptr" {
-        if is_borrowed_ast(val) {
-          c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
-        }
-        let mut owned = false
-        for os in c.owned_ptrs {
-          if os == slot { owned = true }
-        }
-        if owned {
-          let rold = c.reg_n + 1
-          c = push_line(c with { reg_n: rold }, "  %r{rold} = load ptr, ptr {slot}")
-          c = push_line(c, "  store ptr {cv.reg}, ptr {slot}")
-          c = push_line(c, "  call void @bs_assign_dec(ptr %r{rold}, ptr {cv.reg})")
-        } else {
-          c = push_line(c, "  store ptr {cv.reg}, ptr {slot}")
-        }
-      } else {
-        c = push_line(c, "  store {tll} {cv.reg}, ptr {slot}")
+      if tll == "ptr" && is_borrowed_ast(val) {
+        c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
       }
+      c = push_line(c, "  store {tll} {cv.reg}, ptr {slot}")
       ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
     }
     Stmt.SReturn(val) => {
