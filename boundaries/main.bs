@@ -179,13 +179,139 @@ fn normalize_path(p: str) -> str {
   stack.join("/")
 }
 
-fn resolve_dep_dir(root: str, dep_name: str, spec: str) -> str {
+fn str_lt(a: str, b: str) -> bool {
+  let n = if a.len() < b.len() { a.len() } else { b.len() }
+  let mut i = 0
+  while i < n {
+    let ba = a.byte_at(i)
+    let bb = b.byte_at(i)
+    if ba != bb {
+      return ba < bb
+    }
+    i = i + 1
+  }
+  a.len() < b.len()
+}
+
+fn sort_strs(xs: List<str>) -> List<str> {
+  let mut out: List<str> = []
+  for x in xs {
+    out = out.push(x)
+  }
+  let n = out.len()
+  let mut i = 1
+  while i < n {
+    let key = out[i]
+    let mut rebuilt: List<str> = []
+    let mut inserted = false
+    let mut k = 0
+    while k < i {
+      if !inserted && str_lt(key, out[k]) {
+        rebuilt = rebuilt.push(key)
+        inserted = true
+      }
+      rebuilt = rebuilt.push(out[k])
+      k = k + 1
+    }
+    if !inserted {
+      rebuilt = rebuilt.push(key)
+    }
+    let mut m = i + 1
+    while m < n {
+      rebuilt = rebuilt.push(out[m])
+      m = m + 1
+    }
+    out = rebuilt
+    i = i + 1
+  }
+  out
+}
+
+fn hash_dep_core(dep_dir: str) -> str {
+  let dep_core = join_path(dep_dir, "core")
+  let raw_files = Fs.list_dir(dep_core) ?? []
+  let files = sort_strs(raw_files)
+  let mut parts: List<str> = []
+  for bf in files {
+    if bf.ends_with(".bs") {
+      let bsrc = Fs.read_text(join_path(dep_core, bf)) ?? ""
+      parts = parts.push("{bf}:{Crypto.sha256(bsrc)}")
+    }
+  }
+  Crypto.sha256(parts.join("\n"))
+}
+
+fn parse_lockfile(lock_text: str) -> Map<str, str> {
+  let mut out: Map<str, str> = Map.new()
+  for raw in lock_text.lines() {
+    let line = raw.trim()
+    if line == "" || line.starts_with("#") {
+      continue
+    }
+    let eq = line.index_of("=")
+    let sha_i = line.index_of("sha256=")
+    if eq > 0 && sha_i > eq {
+      let dname = line.slice(0, eq).trim()
+      let sha = line.slice(sha_i + 7, line.len()).trim()
+      out = out.set(dname, sha)
+    }
+  }
+  out
+}
+
+fn resolve_dep_dir(root: str, dep_name: str, spec: str, force_update: bool) -> str {
   if spec.starts_with("path:") {
     let p = spec.slice(5, spec.len()).trim()
     if p.starts_with("/") || p.contains(":") {
       return normalize_path(p)
     }
     return normalize_path(join_path(root, p))
+  }
+  if spec.starts_with("url:") {
+    let body = spec.slice(4, spec.len())
+    let hash_i = body.index_of("#")
+    let url = if hash_i >= 0 { body.slice(0, hash_i) } else { body }
+    let exp_sha = if hash_i >= 0 { body.slice(hash_i + 1, body.len()).trim() } else { "" }
+    let key_hash = Crypto.sha256(url).slice(0, 12)
+    let cache_root = find_pkg_cache_dir()
+    let dep_parent = join_path(cache_root, dep_name)
+    let _ = Fs.mkdir(dep_parent)
+    let dest = join_path(dep_parent, "url_{key_hash}")
+    if force_update && Fs.is_dir(dest) {
+      let _ = Fs.remove(dest)
+    }
+    if Fs.is_dir(dest) && Fs.is_dir(join_path(dest, "core")) {
+      return dest
+    }
+    let _ = Fs.mkdir(dest)
+    let tmp_pkg = join_path(dest, "_download.bspkg")
+    let mut raw_bytes = Bytes.alloc(0)
+    if url.starts_with("http://") || url.starts_with("https://") {
+      let _ = Proc.exec("curl", ["-fsSL", url, "-o", tmp_pkg])
+      raw_bytes = Fs.read_bytes(tmp_pkg) ?? Bytes.alloc(0)
+    } else {
+      let local_pkg = if url.starts_with("/") || url.contains(":") { normalize_path(url) } else { normalize_path(join_path(root, url)) }
+      raw_bytes = Fs.read_bytes(local_pkg) ?? Bytes.alloc(0)
+    }
+    if raw_bytes.len() == 0 {
+      Cli.print("[SECURITY] failed to fetch .bspkg for `{dep_name}` from `{url}`")
+      return ""
+    }
+    let files = unpack_project_bspkg(raw_bytes)
+    let _ = Fs.mkdir(join_path(dest, "core"))
+    for k in files.keys() {
+      if k == "brainstorm.toml" || (k.starts_with("core/") && k.ends_with(".bs")) {
+        let _ = Fs.write_text(join_path(dest, k), files.get(k) ?? "")
+      }
+    }
+    if exp_sha != "" {
+      let act_sha = hash_dep_core(dest)
+      if act_sha != exp_sha {
+        Cli.print("[SECURITY] SHA-256 mismatch for `{dep_name}`: expected {exp_sha}, got {act_sha}")
+        return ""
+      }
+    }
+    return dest
   }
   if spec.starts_with("git:") {
     let body = spec.slice(4, spec.len())
@@ -197,6 +323,11 @@ fn resolve_dep_dir(root: str, dep_name: str, spec: str) -> str {
     let dep_parent = join_path(cache_root, dep_name)
     let _ = Fs.mkdir(dep_parent)
     let dest = join_path(dep_parent, safe_ref)
+    if force_update && Fs.is_dir(dest) {
+      let _ = Proc.exec("git", ["-C", dest, "fetch", "--depth", "1", "origin"])
+      let _ = Proc.exec("git", ["-C", dest, "reset", "--hard", "FETCH_HEAD"])
+      return dest
+    }
     if Fs.is_dir(dest) {
       return dest
     }
@@ -211,6 +342,38 @@ fn resolve_dep_dir(root: str, dep_name: str, spec: str) -> str {
     }
   }
   ""
+}
+
+type ResolvedDep {
+  name: str
+  spec: str
+  dir: str
+  sha256: str
+}
+
+fn collect_deps_rec(cur_root: str, force_update: bool, visited: Map<str, str>, acc: List<ResolvedDep>) -> List<ResolvedDep> {
+  let raw_toml = Fs.read_text(join_path(cur_root, "brainstorm.toml")) ?? ""
+  if !raw_toml.contains("[dependencies]") {
+    return acc
+  }
+  let manifest = parse_manifest(raw_toml)
+  let mut vis = visited
+  let mut out = acc
+  for dname in sort_strs(manifest.deps.keys()) {
+    if vis.has(dname) {
+      continue
+    }
+    let spec = manifest.deps.get(dname) ?? ""
+    let dir = resolve_dep_dir(cur_root, dname, spec, force_update)
+    if dir == "" {
+      continue
+    }
+    let sha = hash_dep_core(dir)
+    vis = vis.set(dname, dir)
+    out = out.push(ResolvedDep { name: dname, spec: spec, dir: dir, sha256: sha })
+    out = collect_deps_rec(dir, force_update, vis, out)
+  }
+  out
 }
 
 fn load_asts(root: str) -> List<ModuleAst> {
@@ -246,18 +409,23 @@ fn load_asts(root: str) -> List<ModuleAst> {
   }
   let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
   if raw_toml.contains("[dependencies]") {
-    let manifest = parse_manifest(raw_toml)
-    for dname in manifest.deps.keys() {
-      let spec = manifest.deps.get(dname) ?? ""
-      let dep_dir = resolve_dep_dir(root, dname, spec)
-      if dep_dir != "" {
-        let dep_core = join_path(dep_dir, "core")
-        let dfiles = Fs.list_dir(dep_core) ?? []
-        for df in dfiles {
-          if df.ends_with(".bs") {
-            let dsrc = Fs.read_text(join_path(dep_core, df)) ?? ""
-            mods = mods.push(parse_module_ast("{dname}/{df}", dsrc))
-          }
+    let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+    let locked = if lock_raw != "" { parse_lockfile(lock_raw) } else { Map.new() }
+    let resolved = collect_deps_rec(root, false, Map.new(), [])
+    for rd in resolved {
+      if locked.has(rd.name) {
+        let exp_sha = locked.get(rd.name) ?? ""
+        if exp_sha != "" && rd.sha256 != exp_sha {
+          Cli.print("[SECURITY] dependency `{rd.name}` hash mismatch vs brainstorm.lock (expected {exp_sha}, got {rd.sha256}). Run `brainstorm deps --update` if intentional.")
+          continue
+        }
+      }
+      let dep_core = join_path(rd.dir, "core")
+      let dfiles = Fs.list_dir(dep_core) ?? []
+      for df in dfiles {
+        if df.ends_with(".bs") {
+          let dsrc = Fs.read_text(join_path(dep_core, df)) ?? ""
+          mods = mods.push(parse_module_ast("{rd.name}/{df}", dsrc))
         }
       }
     }
@@ -660,40 +828,67 @@ fn print_help() {
   Cli.print("  run [--release|--dry-run] Build and execute project")
   Cli.print("")
   Cli.print("MAINTENANCE:")
-  Cli.print("  deps                   Resolve/fetch [dependencies] and write brainstorm.lock")
+  Cli.print("  deps [--frozen|--update] Resolve/verify transitive [dependencies] & brainstorm.lock")
   Cli.print("  upgrade                Upgrade brainstorm, runtime, and stdlib to latest release")
   Cli.print("  -V, --version          Print version information")
   Cli.print("  -h, --help             Print this help message")
 }
 
-fn cmd_deps(root: str) -> int {
+fn cmd_deps(root: str, frozen: bool, do_update: bool) -> int {
   let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
   let manifest = parse_manifest(raw_toml)
-  let keys = manifest.deps.keys()
-  if keys.len() == 0 {
+  if manifest.deps.keys().len() == 0 {
     Cli.print("No [dependencies] declared in brainstorm.toml")
     return 0
   }
-  let mut lock_lines: List<str> = ["# Auto-generated by brainstorm deps"]
-  for dname in keys {
-    let spec = manifest.deps.get(dname) ?? ""
-    let dir = resolve_dep_dir(root, dname, spec)
-    if dir == "" {
-      Cli.print("error: failed to resolve dependency `{dname}` ({spec})")
+  let resolved = collect_deps_rec(root, do_update, Map.new(), [])
+  if resolved.len() == 0 {
+    Cli.print("error: failed to resolve dependencies")
+    return 1
+  }
+  if frozen {
+    let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+    if lock_raw == "" {
+      Cli.print("error: --frozen requires an existing brainstorm.lock")
       return 1
     }
+    let locked = parse_lockfile(lock_raw)
+    let mut mismatches = 0
+    for rd in resolved {
+      if !locked.has(rd.name) {
+        Cli.print("error: dependency `{rd.name}` missing from brainstorm.lock")
+        mismatches = mismatches + 1
+      } else {
+        let exp = locked.get(rd.name) ?? ""
+        if exp != rd.sha256 {
+          Cli.print("error: dependency `{rd.name}` SHA-256 mismatch (lock={exp}, actual={rd.sha256})")
+          mismatches = mismatches + 1
+        }
+      }
+    }
+    if mismatches > 0 {
+      return 1
+    }
+    Cli.print("Verified {resolved.len()} frozen dependencies against brainstorm.lock OK")
+    return 0
+  }
+  let mut lock_lines: List<str> = ["# Auto-generated by brainstorm deps"]
+  for rd in resolved {
     let mut rev = "local"
-    if spec.starts_with("git:") {
-      match Proc.exec("git", ["-C", dir, "rev-parse", "HEAD"]) {
+    if rd.spec.starts_with("git:") {
+      match Proc.exec("git", ["-C", rd.dir, "rev-parse", "HEAD"]) {
         Result.Ok(s) => { rev = s.trim() }
         Result.Err(_) => {}
       }
+    } else if rd.spec.starts_with("url:") {
+      rev = "bspkg"
     }
-    lock_lines = lock_lines.push("{dname} = \"{spec}\" # rev={rev}")
-    Cli.print("  {dname} -> {dir} ({rev})")
+    lock_lines = lock_lines.push("{rd.name} = \"{rd.spec}\" | rev={rev} | sha256={rd.sha256}")
+    let short_sha = rd.sha256.slice(0, 12)
+    Cli.print("  {rd.name} -> {rd.dir} ({rev}, sha256={short_sha}...)")
   }
   let _ = Fs.write_text(join_path(root, "brainstorm.lock"), lock_lines.join("\n") + "\n")
-  Cli.print("Resolved {keys.len()} dependencies -> brainstorm.lock")
+  Cli.print("Resolved {resolved.len()} dependencies -> brainstorm.lock")
   0
 }
 
@@ -733,6 +928,8 @@ pub fn main() -> int {
   let mut do_run = false
   let mut check_only = false
   let mut dry_run = false
+  let mut frozen = false
+  let mut do_update = false
   let mut out_opt = ""
   let mut file_opt = ""
   let mut code_opt = ""
@@ -812,6 +1009,16 @@ pub fn main() -> int {
       i = i + 1
       continue
     }
+    if a == "--frozen" {
+      frozen = true
+      i = i + 1
+      continue
+    }
+    if a == "--update" {
+      do_update = true
+      i = i + 1
+      continue
+    }
     if a == "--no-cache" || a == "--verbose" {
       i = i + 1
       continue
@@ -836,7 +1043,7 @@ pub fn main() -> int {
   }
 
   if cmd == "deps" {
-    return cmd_deps(root)
+    return cmd_deps(root, frozen, do_update)
   }
 
   if cmd == "upgrade" {

@@ -21,7 +21,7 @@
 | `brainstorm --project <dir> run [--release] [--dry-run] [-- <args>]` | Build and run (`--dry-run` intercepts side effects without mutating disk/network) |
 | `brainstorm --project <dir> pack [out.bspkg]` / `unpack <in.bspkg> [dir]` | Package or unpack a compressed `.bspkg` project archive |
 | `brainstorm --project <dir> embed <asset> <out.bs> [sym]` | Embed a static file into a pure `.bs` byte constant |
-| `brainstorm --project <dir> deps` | Resolve/fetch `[dependencies]` (path or git) and write `brainstorm.lock` |
+| `brainstorm --project <dir> deps [--frozen\|--update]` | Resolve transitive `[dependencies]` (path, git, `.bspkg` URL + SHA-256), write/verify `brainstorm.lock` |
 | `brainstorm upgrade` | Upgrade `brainstorm`, `bs_rt.c`, and `stdlib/*` to the latest GitHub release |
 
 ## Batch `apply` Directives (Stdin or `--file`)
@@ -51,9 +51,10 @@ proc = ["git"]
 [dependencies]
 mylib = { path = "../mylib" }
 gcp_auth = { git = "https://github.com/user/bs-gcp-auth", tag = "v0.1.0" }
+fast_pkg = { url = "https://github.com/user/repo/releases/download/v0.1.0/pkg.bspkg", sha256 = "9f86d0..." }
 ```
 
-External dependencies load only their pure `core/*.bs` modules (zero install scripts, zero ambient I/O).
+External dependencies resolve transitively (with diamond deduplication), load only pure `core/*.bs` modules (zero install scripts, zero ambient I/O), and are SHA-256 verified against `brainstorm.lock` on every build (`--frozen` for strict CI, `--update` to refresh).
 
 ## Enhanced Verification (`example` / `forall` / `verify`)
 
