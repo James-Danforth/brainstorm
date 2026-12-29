@@ -390,7 +390,7 @@ fn load_asts(root: str) -> List<ModuleAst> {
   let files = discover_bs_files_in(root, "")
   let mut mods: List<ModuleAst> = []
   let mut pkgs: List<str> = []
-  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media"]
+  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls"]
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     for sp in std_names {
@@ -577,6 +577,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   let mut objs: List<str> = [rt_obj, pol_obj]
   let mut compiled = 0
   let mut cached = 0
+  let mut batch_args: List<str> = ["--bs-batch"]
   for m in mods {
     if m.fns.len() == 0 {
       continue
@@ -590,14 +591,41 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
       let ll = emit_module_ll(m, entry_rel, mods)
       let ll_path = "{ir_dir}/{sm}.ll"
       let _ = Fs.write_text(ll_path, ll)
-      let merr = run_clang_obj(clang, ll_path, obj_path, opt_flag, "")
-      if merr != "" {
-        Cli.print("clang {sm} failed: {merr}")
-        return 1
+      if compiled > 0 {
+        batch_args = batch_args.push("--bs-next")
       }
+      batch_args = batch_args.push("-c")
+      batch_args = batch_args.push(opt_flag)
+      batch_args = batch_args.push("-Wno-override-module")
+      batch_args = batch_args.push(ll_path)
+      batch_args = batch_args.push("-o")
+      batch_args = batch_args.push(obj_path)
       compiled = compiled + 1
     }
     objs = objs.push(obj_path)
+  }
+  if compiled > 0 {
+    match Proc.exec(clang, batch_args) {
+      Ok(_) => {}
+      Err(e) => {
+        Cli.print("clang batch failed: {e}")
+        return 1
+      }
+    }
+  }
+
+  let objs_key = objs.join("|")
+  let link_hash = Crypto.sha256("{out_bin}:{lib_tag}:{opt_flag}:{objs_key}").slice(0, 16)
+  let lh_path = "{ir_dir}/link.hash"
+  if compiled == 0 && Fs.exists(out_bin) && (Fs.read_text(lh_path) ?? "") == link_hash {
+    if extra_entry_path == "" {
+      if as_json {
+        Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":0,\"cached\":{cached}}")
+      } else {
+        Cli.print("Built native {out_bin} (0 compiled, {cached} cached, {opt_flag})")
+      }
+    }
+    return 0
   }
 
   let is_win = (Env.get("USERPROFILE") ?? "") != ""
@@ -628,6 +656,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   }
   match Proc.exec(clang, link_args) {
     Ok(_) => {
+      let _ = Fs.write_text(lh_path, link_hash)
       if is_lib {
         let mut hlines: List<str> = ["#pragma once", "#include <stdint.h>", "#include <stdbool.h>", ""]
         for m in mods {

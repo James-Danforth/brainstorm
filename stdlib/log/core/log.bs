@@ -1,0 +1,235 @@
+pub enum LogLevel {
+  Debug,
+  Info,
+  Warn,
+  Error,
+}
+
+pub enum LogFormat {
+  Json,
+  KeyValue,
+}
+
+pub type LogConfig {
+  min_level: LogLevel,
+  format: LogFormat,
+  service: str,
+}
+
+pub fn level_rank(lvl: LogLevel) -> int {
+  match lvl {
+    LogLevel.Debug => 10,
+    LogLevel.Info => 20,
+    LogLevel.Warn => 30,
+    LogLevel.Error => 40,
+  }
+}
+
+pub fn level_name(lvl: LogLevel) -> str {
+  match lvl {
+    LogLevel.Debug => "DEBUG",
+    LogLevel.Info => "INFO",
+    LogLevel.Warn => "WARN",
+    LogLevel.Error => "ERROR",
+  }
+}
+
+pub fn parse_level(s: str) -> Option<LogLevel> {
+  let norm = s.trim().to_lower()
+  if norm == "debug" {
+    Option.Some(LogLevel.Debug)
+  } else if norm == "info" {
+    Option.Some(LogLevel.Info)
+  } else if norm == "warn" || norm == "warning" {
+    Option.Some(LogLevel.Warn)
+  } else if norm == "error" {
+    Option.Some(LogLevel.Error)
+  } else {
+    Option.None
+  }
+}
+
+pub fn should_log(cfg: LogConfig, lvl: LogLevel) -> bool {
+  level_rank(lvl) >= level_rank(cfg.min_level)
+}
+
+fn str_lt(a: str, b: str) -> bool {
+  let na = a.len()
+  let nb = b.len()
+  let mut n = na
+  if nb < n {
+    n = nb
+  }
+  let mut i = 0
+  while i < n {
+    let ba = a.byte_at(i)
+    let bb = b.byte_at(i)
+    if ba != bb {
+      return ba < bb
+    }
+    i += 1
+  }
+  na < nb
+}
+
+fn insert_sorted(xs: List<str>, item: str) -> List<str> {
+  let mut out: List<str> = []
+  let mut inserted = false
+  let mut i = 0
+  while i < xs.len() {
+    if !inserted && str_lt(item, xs[i]) {
+      out = out.push(item)
+      inserted = true
+    }
+    out = out.push(xs[i])
+    i += 1
+  }
+  if !inserted {
+    out = out.push(item)
+  }
+  out
+}
+
+fn sort_keys(keys: List<str>) -> List<str> {
+  let mut sorted: List<str> = []
+  let mut i = 0
+  while i < keys.len() {
+    sorted = insert_sorted(sorted, keys[i])
+    i += 1
+  }
+  sorted
+}
+
+fn json_str(s: str) -> str {
+  "\"" + Json.escape(s) + "\""
+}
+
+pub fn format_json_record(service: str, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> str {
+  let mut parts: List<str> = []
+  parts = parts.push("\"ts\":{ts}")
+  parts = parts.push("\"level\":" + json_str(level_name(lvl)))
+  parts = parts.push("\"service\":" + json_str(service))
+  parts = parts.push("\"msg\":" + json_str(msg))
+  let sorted = sort_keys(fields.keys())
+  let mut i = 0
+  while i < sorted.len() {
+    let k = sorted[i]
+    match fields.get(k) {
+      Option.Some(v) => {
+        parts = parts.push(json_str(k) + ":" + json_str(v))
+      },
+      Option.None => {},
+    }
+    i += 1
+  }
+  "{" + parts.join(",") + "}"
+}
+
+fn needs_kv_quotes(v: str) -> bool {
+  if v.len() == 0 {
+    return true
+  }
+  if v.contains(" ") || v.contains("=") || v.contains("\"") || v.contains("\n") || v.contains("\r") || v.contains("\t") {
+    return true
+  }
+  false
+}
+
+fn format_kv_val(v: str) -> str {
+  if needs_kv_quotes(v) {
+    "\"" + Json.escape(v) + "\""
+  } else {
+    v
+  }
+}
+
+pub fn format_kv_record(service: str, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> str {
+  let mut parts: List<str> = []
+  parts = parts.push("ts={ts}")
+  parts = parts.push("level=" + level_name(lvl))
+  parts = parts.push("service=" + format_kv_val(service))
+  parts = parts.push("msg=" + json_str(msg))
+  let sorted = sort_keys(fields.keys())
+  let mut i = 0
+  while i < sorted.len() {
+    let k = sorted[i]
+    match fields.get(k) {
+      Option.Some(v) => {
+        parts = parts.push(k + "=" + format_kv_val(v))
+      },
+      Option.None => {},
+    }
+    i += 1
+  }
+  parts.join(" ")
+}
+
+pub fn format_log(cfg: LogConfig, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> Option<str> {
+  if !should_log(cfg, lvl) {
+    return Option.None
+  }
+  match cfg.format {
+    LogFormat.Json => Option.Some(format_json_record(cfg.service, lvl, ts, msg, fields)),
+    LogFormat.KeyValue => Option.Some(format_kv_record(cfg.service, lvl, ts, msg, fields)),
+  }
+}
+
+pub fn is_valid_json_log(service: str, lvl: LogLevel, ts: int, msg: str, fields: Map<str, str>) -> bool {
+  Json.is_valid(format_json_record(service, lvl, ts, msg, fields))
+}
+
+example level_rank {
+  given LogLevel.Debug -> 10
+  given LogLevel.Info -> 20
+  given LogLevel.Warn -> 30
+  given LogLevel.Error -> 40
+}
+
+example level_name {
+  given LogLevel.Debug -> "DEBUG"
+  given LogLevel.Info -> "INFO"
+  given LogLevel.Warn -> "WARN"
+  given LogLevel.Error -> "ERROR"
+}
+
+example parse_level {
+  given "debug" -> Option.Some(LogLevel.Debug)
+  given "INFO" -> Option.Some(LogLevel.Info)
+  given "Warn" -> Option.Some(LogLevel.Warn)
+  given "WARNING" -> Option.Some(LogLevel.Warn)
+  given "  error  " -> Option.Some(LogLevel.Error)
+  given "trace" -> Option.None
+  given "" -> Option.None
+}
+
+example should_log {
+  given LogConfig { min_level: LogLevel.Info, format: LogFormat.Json, service: "api" }, LogLevel.Debug -> false
+  given LogConfig { min_level: LogLevel.Info, format: LogFormat.Json, service: "api" }, LogLevel.Info -> true
+  given LogConfig { min_level: LogLevel.Info, format: LogFormat.Json, service: "api" }, LogLevel.Warn -> true
+  given LogConfig { min_level: LogLevel.Warn, format: LogFormat.KeyValue, service: "api" }, LogLevel.Error -> true
+}
+
+example format_json_record {
+  given "api", LogLevel.Info, 1700000000, "ready", Map.new() -> "{\"ts\":1700000000,\"level\":\"INFO\",\"service\":\"api\",\"msg\":\"ready\"}"
+  given "api", LogLevel.Debug, 42, "order", Map.new().set("zeta", "3").set("alpha", "1").set("mid", "2") -> "{\"ts\":42,\"level\":\"DEBUG\",\"service\":\"api\",\"msg\":\"order\",\"alpha\":\"1\",\"mid\":\"2\",\"zeta\":\"3\"}"
+  given "svc", LogLevel.Error, 99, "say \"hi\"\nbye", Map.new().set("err", "a\nb") -> "{\"ts\":99,\"level\":\"ERROR\",\"service\":\"svc\",\"msg\":\"say \\\"hi\\\"\\nbye\",\"err\":\"a\\nb\"}"
+}
+
+example format_kv_record {
+  given "api", LogLevel.Info, 1700000000, "ready", Map.new() -> "ts=1700000000 level=INFO service=api msg=\"ready\""
+  given "api", LogLevel.Warn, 100, "slow", Map.new().set("z", "ok").set("a", "hello world").set("k", "x=1") -> "ts=100 level=WARN service=api msg=\"slow\" a=\"hello world\" k=\"x=1\" z=ok"
+  given "my svc", LogLevel.Error, 200, "bad \"input\"\nend", Map.new().set("empty", "") -> "ts=200 level=ERROR service=\"my svc\" msg=\"bad \\\"input\\\"\\nend\" empty=\"\""
+}
+
+example format_log {
+  given LogConfig { min_level: LogLevel.Warn, format: LogFormat.Json, service: "api" }, LogLevel.Info, 10, "skip", Map.new() -> Option.None
+  given LogConfig { min_level: LogLevel.Info, format: LogFormat.Json, service: "api" }, LogLevel.Info, 10, "ok", Map.new().set("b", "2").set("a", "1") -> Option.Some("{\"ts\":10,\"level\":\"INFO\",\"service\":\"api\",\"msg\":\"ok\",\"a\":\"1\",\"b\":\"2\"}")
+  given LogConfig { min_level: LogLevel.Debug, format: LogFormat.KeyValue, service: "api" }, LogLevel.Debug, 11, "trace", Map.new().set("user", "alice") -> Option.Some("ts=11 level=DEBUG service=api msg=\"trace\" user=alice")
+  given LogConfig { min_level: LogLevel.Error, format: LogFormat.KeyValue, service: "api" }, LogLevel.Warn, 12, "nope", Map.new() -> Option.None
+}
+
+example is_valid_json_log {
+  given "api", LogLevel.Info, 1700000000, "started", Map.new() -> true
+  given "worker", LogLevel.Error, 1700000001, "failed: \"bad\"\nretry", Map.new().set("quote", "say \"hi\"").set("multiline", "line1\nline2").set("slash", "a\\b") -> true
+  given "auth", LogLevel.Warn, 1700000002, "slow query", Map.new().set("z", "last").set("a", "first").set("m", "mid") -> true
+}

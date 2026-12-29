@@ -1,0 +1,619 @@
+pub type TomlDoc {
+  entries: Map<str, str>,
+  lists: Map<str, List<str>>,
+  sections: List<str>,
+}
+
+fn contains_str(xs: List<str>, target: str) -> bool {
+  let mut i = 0
+  while i < xs.len() {
+    if xs[i] == target {
+      return true
+    }
+    i += 1
+  }
+  false
+}
+
+fn push_unique(xs: List<str>, item: str) -> List<str> {
+  if item == "" || contains_str(xs, item) {
+    xs
+  } else {
+    xs.push(item)
+  }
+}
+
+fn strip_comment(line: str) -> str {
+  let mut in_double = false
+  let mut in_single = false
+  let mut escaped = false
+  let mut i = 0
+  let n = line.len()
+  while i < n {
+    let b = line.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        in_single = false
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 35 {
+        return line.slice(0, i)
+      }
+    }
+    i += 1
+  }
+  line
+}
+
+fn find_eq_outside_quotes(s: str) -> int {
+  let mut in_double = false
+  let mut in_single = false
+  let mut escaped = false
+  let mut i = 0
+  let n = s.len()
+  while i < n {
+    let b = s.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        in_single = false
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 61 {
+        return i
+      }
+    }
+    i += 1
+  }
+  -1
+}
+
+fn unescape_double(raw: str) -> str {
+  let buf = ByteBuf.new()
+  let mut i = 0
+  let n = raw.len()
+  while i < n {
+    let b = raw.byte_at(i)
+    if b == 92 && i + 1 < n {
+      let next = raw.byte_at(i + 1)
+      if next == 34 {
+        buf.push(34)
+      } else if next == 92 {
+        buf.push(92)
+      } else if next == 110 {
+        buf.push(10)
+      } else if next == 116 {
+        buf.push(9)
+      } else if next == 114 {
+        buf.push(13)
+      } else if next == 98 {
+        buf.push(8)
+      } else if next == 102 {
+        buf.push(12)
+      } else {
+        buf.push(next)
+      }
+      i += 2
+    } else {
+      buf.push(b)
+      i += 1
+    }
+  }
+  buf.to_bytes().to_str()
+}
+
+fn escape_double(s: str) -> str {
+  let buf = ByteBuf.new()
+  buf.push(34)
+  let mut i = 0
+  let n = s.len()
+  while i < n {
+    let b = s.byte_at(i)
+    if b == 34 {
+      buf.push(92)
+      buf.push(34)
+    } else if b == 92 {
+      buf.push(92)
+      buf.push(92)
+    } else if b == 10 {
+      buf.push(92)
+      buf.push(110)
+    } else if b == 9 {
+      buf.push(92)
+      buf.push(116)
+    } else if b == 13 {
+      buf.push(92)
+      buf.push(114)
+    } else {
+      buf.push(b)
+    }
+    i += 1
+  }
+  buf.push(34)
+  buf.to_bytes().to_str()
+}
+
+fn is_int_literal(s: str) -> bool {
+  let n = s.len()
+  if n == 0 {
+    return false
+  }
+  let mut i = 0
+  let first = s.byte_at(0)
+  if first == 45 || first == 43 {
+    i = 1
+    if n == 1 {
+      return false
+    }
+  }
+  let mut digits = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b >= 48 && b <= 57 {
+      digits += 1
+    } else if b == 95 {
+      // underscore separator allowed
+    } else {
+      return false
+    }
+    i += 1
+  }
+  digits > 0
+}
+
+fn clean_int_str(s: str) -> str {
+  let trimmed = s.trim()
+  let buf = ByteBuf.new()
+  let mut i = 0
+  let n = trimmed.len()
+  while i < n {
+    let b = trimmed.byte_at(i)
+    if b == 95 {
+      // skip underscore
+    } else if i == 0 && b == 43 {
+      // skip leading plus
+    } else {
+      buf.push(b)
+    }
+    i += 1
+  }
+  buf.to_bytes().to_str()
+}
+
+fn is_plain_toml_int(s: str) -> bool {
+  let n = s.len()
+  if n == 0 {
+    return false
+  }
+  let mut start = 0
+  if s.byte_at(0) == 45 {
+    if n == 1 {
+      return false
+    }
+    start = 1
+  }
+  if n - start > 1 && s.byte_at(start) == 48 {
+    return false
+  }
+  let mut i = start
+  while i < n {
+    let b = s.byte_at(i)
+    if b < 48 || b > 57 {
+      return false
+    }
+    i += 1
+  }
+  true
+}
+
+fn unquote_key_part(raw: str) -> str {
+  let s = raw.trim()
+  if s.len() >= 2 && s.starts_with("\"") && s.ends_with("\"") {
+    unescape_double(s.slice(1, s.len() - 1))
+  } else if s.len() >= 2 && s.starts_with("'") && s.ends_with("'") {
+    s.slice(1, s.len() - 1)
+  } else {
+    s
+  }
+}
+
+fn normalize_dotted_key(raw: str) -> str {
+  let parts = raw.split(".")
+  let mut out: List<str> = []
+  let mut i = 0
+  while i < parts.len() {
+    let p = unquote_key_part(parts[i])
+    if p != "" {
+      out = out.push(p)
+    }
+    i += 1
+  }
+  out.join(".")
+}
+
+fn parse_scalar(raw: str) -> str {
+  let s = raw.trim()
+  if s.len() >= 2 && s.starts_with("\"") && s.ends_with("\"") {
+    unescape_double(s.slice(1, s.len() - 1))
+  } else if s.len() >= 2 && s.starts_with("'") && s.ends_with("'") {
+    s.slice(1, s.len() - 1)
+  } else if is_int_literal(s) {
+    clean_int_str(s)
+  } else {
+    s
+  }
+}
+
+fn parse_array(raw: str) -> List<str> {
+  let inner = raw.slice(1, raw.len() - 1).trim()
+  if inner == "" {
+    return []
+  }
+  let mut items: List<str> = []
+  let mut in_double = false
+  let mut in_single = false
+  let mut escaped = false
+  let mut start = 0
+  let mut i = 0
+  let n = inner.len()
+  while i < n {
+    let b = inner.byte_at(i)
+    if in_double {
+      if escaped {
+        escaped = false
+      } else if b == 92 {
+        escaped = true
+      } else if b == 34 {
+        in_double = false
+      }
+    } else if in_single {
+      if b == 39 {
+        in_single = false
+      }
+    } else {
+      if b == 34 {
+        in_double = true
+      } else if b == 39 {
+        in_single = true
+      } else if b == 44 {
+        let seg = inner.slice(start, i).trim()
+        if seg != "" {
+          items = items.push(parse_scalar(seg))
+        }
+        start = i + 1
+      }
+    }
+    i += 1
+  }
+  let tail = inner.slice(start, n).trim()
+  if tail != "" {
+    items = items.push(parse_scalar(tail))
+  }
+  items
+}
+
+fn str_lt(a: str, b: str) -> bool {
+  let na = a.len()
+  let nb = b.len()
+  let mut min_n = na
+  if nb < min_n {
+    min_n = nb
+  }
+  let mut i = 0
+  while i < min_n {
+    let ba = a.byte_at(i)
+    let bb = b.byte_at(i)
+    if ba != bb {
+      return ba < bb
+    }
+    i += 1
+  }
+  na < nb
+}
+
+fn sort_strs(xs: List<str>) -> List<str> {
+  let mut out: List<str> = []
+  let mut i = 0
+  while i < xs.len() {
+    let item = xs[i]
+    let mut inserted = false
+    let mut next: List<str> = []
+    let mut j = 0
+    while j < out.len() {
+      if !inserted && str_lt(item, out[j]) {
+        next = next.push(item)
+        inserted = true
+      }
+      next = next.push(out[j])
+      j += 1
+    }
+    if !inserted {
+      next = next.push(item)
+    }
+    out = next
+    i += 1
+  }
+  out
+}
+
+fn format_toml_val(v: str) -> str {
+  if v == "true" || v == "false" || is_plain_toml_int(v) {
+    v
+  } else {
+    escape_double(v)
+  }
+}
+
+fn find_owner_section(sections: List<str>, key: str) -> str {
+  let mut best = ""
+  let mut i = 0
+  while i < sections.len() {
+    let sec = sections[i]
+    let prefix = "{sec}."
+    if key.starts_with(prefix) {
+      let rest = key.slice(prefix.len(), key.len())
+      if !rest.contains(".") {
+        return sec
+      }
+      if sec.len() > best.len() {
+        best = sec
+      }
+    }
+    i += 1
+  }
+  best
+}
+
+pub fn toml_parse(text: str) -> TomlDoc {
+  let mut entries: Map<str, str> = Map.new()
+  let mut lists: Map<str, List<str>> = Map.new()
+  let mut sections: List<str> = []
+  let mut current_section = ""
+
+  let lines = text.lines()
+  let mut i = 0
+  while i < lines.len() {
+    let cleaned = strip_comment(lines[i]).trim()
+    if cleaned == "" {
+      i += 1
+      continue
+    }
+    if cleaned.starts_with("[") && cleaned.ends_with("]") && !cleaned.starts_with("[[") {
+      let sec = normalize_dotted_key(cleaned.slice(1, cleaned.len() - 1))
+      current_section = sec
+      sections = push_unique(sections, sec)
+    } else {
+      let eq = find_eq_outside_quotes(cleaned)
+      if eq > 0 {
+        let raw_key = normalize_dotted_key(cleaned.slice(0, eq))
+        let raw_val = cleaned.slice(eq + 1, cleaned.len()).trim()
+        let full_key = if current_section == "" {
+          raw_key
+        } else {
+          "{current_section}.{raw_key}"
+        }
+        if raw_val.starts_with("[") && raw_val.ends_with("]") {
+          lists = lists.set(full_key, parse_array(raw_val))
+        } else {
+          entries = entries.set(full_key, parse_scalar(raw_val))
+        }
+      }
+    }
+    i += 1
+  }
+
+  TomlDoc {
+    entries: entries,
+    lists: lists,
+    sections: sections,
+  }
+}
+
+pub fn toml_get_str(doc: TomlDoc, key: str) -> Option<str> {
+  doc.entries.get(key)
+}
+
+pub fn toml_get_int(doc: TomlDoc, key: str) -> Option<int> {
+  match doc.entries.get(key) {
+    Option.None => Option.None,
+    Option.Some(v) => {
+      if is_int_literal(v) {
+        clean_int_str(v).to_int()
+      } else {
+        Option.None
+      }
+    },
+  }
+}
+
+pub fn toml_get_bool(doc: TomlDoc, key: str) -> Option<bool> {
+  match doc.entries.get(key) {
+    Option.None => Option.None,
+    Option.Some(v) => {
+      if v == "true" {
+        Option.Some(true)
+      } else if v == "false" {
+        Option.Some(false)
+      } else {
+        Option.None
+      }
+    },
+  }
+}
+
+pub fn toml_get_list(doc: TomlDoc, key: str) -> Option<List<str>> {
+  doc.lists.get(key)
+}
+
+pub fn toml_has(doc: TomlDoc, key: str) -> bool {
+  doc.entries.has(key) || doc.lists.has(key)
+}
+
+pub fn toml_dump(sections: List<str>, kvs: Map<str, str>) -> str {
+  let all_keys = sort_strs(kvs.keys())
+  let mut out: List<str> = []
+
+  // Top-level keys first
+  let mut i = 0
+  while i < all_keys.len() {
+    let k = all_keys[i]
+    let owner = find_owner_section(sections, k)
+    if owner == "" {
+      let v = kvs.get(k) ?? ""
+      out = out.push("{k} = {format_toml_val(v)}")
+    }
+    i += 1
+  }
+
+  // Sectioned keys in declared section order
+  let mut s_idx = 0
+  while s_idx < sections.len() {
+    let sec = sections[s_idx]
+    let mut sec_lines: List<str> = []
+    let mut k_idx = 0
+    while k_idx < all_keys.len() {
+      let k = all_keys[k_idx]
+      let owner = find_owner_section(sections, k)
+      if owner == sec {
+        let prefix = "{sec}."
+        let local_key = k.slice(prefix.len(), k.len())
+        let v = kvs.get(k) ?? ""
+        sec_lines = sec_lines.push("{local_key} = {format_toml_val(v)}")
+      }
+      k_idx += 1
+    }
+    if out.len() > 0 {
+      out = out.push("")
+    }
+    out = out.push("[{sec}]")
+    let mut j = 0
+    while j < sec_lines.len() {
+      out = out.push(sec_lines[j])
+      j += 1
+    }
+    s_idx += 1
+  }
+
+  out.join("\n")
+}
+
+pub fn toml_verify_case(case_id: int) -> bool {
+  if case_id == 0 {
+    // Sections, nested sections, comments, top-level keys
+    let src = "# header comment\ntitle = \"Entropy\" # inline\n[package]\nname = \"std_toml\"\n[package.meta]\nauthor = 'brainstorm'\n"
+    let d = toml_parse(src)
+    let t = toml_get_str(d, "title") ?? ""
+    let n = toml_get_str(d, "package.name") ?? ""
+    let a = toml_get_str(d, "package.meta.author") ?? ""
+    t == "Entropy" && n == "std_toml" && a == "brainstorm" && d.sections.len() == 2 && d.sections[0] == "package" && d.sections[1] == "package.meta"
+  } else if case_id == 1 {
+    // Double-quoted escapes and single-quoted literals
+    let src = "esc = \"line1\\nline2\\t\\\"q\\\"\\\\end\"\nlit = 'C:\\new\\tab # not comment'\n"
+    let d = toml_parse(src)
+    let e = toml_get_str(d, "esc") ?? ""
+    let l = toml_get_str(d, "lit") ?? ""
+    e == "line1\nline2\t\"q\"\\end" && l == "C:\\new\\tab # not comment"
+  } else if case_id == 2 {
+    // Integers with underscores, negative ints, booleans
+    let src = "big = 1_000_000\nneg = -42_0\ndebug = true\nprod = false\n"
+    let d = toml_parse(src)
+    (toml_get_int(d, "big") ?? 0) == 1000000 && (toml_get_int(d, "neg") ?? 0) == -420 && (toml_get_bool(d, "debug") ?? false) && !(toml_get_bool(d, "prod") ?? true)
+  } else if case_id == 3 {
+    // Inline string and int arrays + trailing comma + empty array
+    let src = "[build]\ntags = [\"fast\", \"native\",]\nports = [80, 443, 8_080]\nempty = []\n"
+    let d = toml_parse(src)
+    let tags = toml_get_list(d, "build.tags") ?? []
+    let ports = toml_get_list(d, "build.ports") ?? []
+    let empty = toml_get_list(d, "build.empty") ?? ["x"]
+    tags.len() == 2 && tags[0] == "fast" && tags[1] == "native" && ports.len() == 3 && ports[2] == "8080" && empty.len() == 0 && toml_has(d, "build.tags")
+  } else if case_id == 4 {
+    // toml_dump round-trip with top-level, sections, nested sections, escapes, ints, bools
+    let secs = ["server", "server.tls"]
+    let mut kvs: Map<str, str> = Map.new()
+    kvs = kvs.set("app", "gateway")
+    kvs = kvs.set("server.port", "8080")
+    kvs = kvs.set("server.banner", "hi \"ok\"\nnext")
+    kvs = kvs.set("server.tls.enabled", "true")
+    let dumped = toml_dump(secs, kvs)
+    let d2 = toml_parse(dumped)
+    let ok1 = (toml_get_str(d2, "app") ?? "") == "gateway" && (toml_get_int(d2, "server.port") ?? 0) == 8080
+    let ok2 = (toml_get_str(d2, "server.banner") ?? "") == "hi \"ok\"\nnext" && (toml_get_bool(d2, "server.tls.enabled") ?? false)
+    ok1 && ok2 && d2.sections.len() == 2
+  } else {
+    // Edge cases: '#' and '=' inside quotes, CRLF lines, empty document
+    let src = "url = \"https://example.com?a=1&b=2#frag\"\r\n[a.b.c]\r\nflag = false # trailing\r\n"
+    let d = toml_parse(src)
+    let empty_d = toml_parse("# only comments\n\n")
+    (toml_get_str(d, "url") ?? "") == "https://example.com?a=1&b=2#frag" && !(toml_get_bool(d, "a.b.c.flag") ?? true) && empty_d.sections.len() == 0 && !toml_has(empty_d, "url")
+  }
+}
+
+example toml_get_str {
+  given TomlDoc { entries: Map.new().set("package.name", "std_toml"), lists: Map.new(), sections: ["package"] }, "package.name" -> Option.Some("std_toml")
+  given TomlDoc { entries: Map.new().set("package.name", "std_toml"), lists: Map.new(), sections: ["package"] }, "missing" -> Option.None
+}
+
+example toml_get_int {
+  given TomlDoc { entries: Map.new().set("port", "8080").set("big", "1_000").set("bad", "abc"), lists: Map.new(), sections: [] }, "port" -> Option.Some(8080)
+  given TomlDoc { entries: Map.new().set("port", "8080").set("big", "1_000").set("bad", "abc"), lists: Map.new(), sections: [] }, "big" -> Option.Some(1000)
+  given TomlDoc { entries: Map.new().set("port", "8080").set("big", "1_000").set("bad", "abc"), lists: Map.new(), sections: [] }, "bad" -> Option.None
+  given TomlDoc { entries: Map.new(), lists: Map.new(), sections: [] }, "missing" -> Option.None
+}
+
+example toml_get_bool {
+  given TomlDoc { entries: Map.new().set("ok", "true").set("off", "false").set("other", "yes"), lists: Map.new(), sections: [] }, "ok" -> Option.Some(true)
+  given TomlDoc { entries: Map.new().set("ok", "true").set("off", "false").set("other", "yes"), lists: Map.new(), sections: [] }, "off" -> Option.Some(false)
+  given TomlDoc { entries: Map.new().set("ok", "true").set("off", "false").set("other", "yes"), lists: Map.new(), sections: [] }, "other" -> Option.None
+}
+
+example toml_get_list {
+  given TomlDoc { entries: Map.new(), lists: Map.new().set("tags", ["a", "b"]), sections: [] }, "tags" -> Option.Some(["a", "b"])
+  given TomlDoc { entries: Map.new(), lists: Map.new(), sections: [] }, "missing" -> Option.None
+}
+
+example toml_has {
+  given TomlDoc { entries: Map.new().set("k", "v"), lists: Map.new().set("xs", ["1"]), sections: [] }, "k" -> true
+  given TomlDoc { entries: Map.new().set("k", "v"), lists: Map.new().set("xs", ["1"]), sections: [] }, "xs" -> true
+  given TomlDoc { entries: Map.new().set("k", "v"), lists: Map.new(), sections: [] }, "nope" -> false
+}
+
+example toml_dump {
+  given [], Map.new().set("name", "app").set("port", "8080") -> "name = \"app\"\nport = 8080"
+  given ["pkg"], Map.new().set("pkg.name", "std_toml").set("pkg.strict", "true") -> "[pkg]\nname = \"std_toml\"\nstrict = true"
+}
+
+example toml_verify_case {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+  given 5 -> true
+}
+
+
+
+

@@ -1,0 +1,188 @@
+// Pure Brainstorm RFC 5869 HKDF-SHA256 & RFC 8446 TLS 1.3 Key Schedule.
+
+fn hex_nibble(c: int) -> int {
+  if c >= 48 && c <= 57 { return c - 48 }
+  if c >= 97 && c <= 102 { return c - 87 }
+  if c >= 65 && c <= 70 { return c - 55 }
+  0
+}
+
+fn nibble_to_ascii(v: int) -> int {
+  let n = v & 15
+  if n < 10 { return 48 + n }
+  87 + n
+}
+
+pub fn hex_to_bytes(hex: str) -> Bytes {
+  let n = hex.len() / 2
+  let out = Bytes.alloc(n)
+  let mut i = 0
+  while i < n {
+    let hi = hex_nibble(hex.byte_at(i * 2))
+    let lo = hex_nibble(hex.byte_at(i * 2 + 1))
+    out.set(i, (hi << 4) | lo)
+    i += 1
+  }
+  out
+}
+
+pub fn bytes_to_hex(b: Bytes) -> str {
+  let n = b.len()
+  let out = Bytes.alloc(n * 2)
+  let mut i = 0
+  while i < n {
+    let v = b.get(i) & 255
+    out.set(i * 2, nibble_to_ascii(v >> 4))
+    out.set(i * 2 + 1, nibble_to_ascii(v & 15))
+    i += 1
+  }
+  out.to_str()
+}
+
+fn zero_bytes(n: int) -> Bytes {
+  let out = Bytes.alloc(n)
+  let mut i = 0
+  while i < n {
+    out.set(i, 0)
+    i += 1
+  }
+  out
+}
+
+// RFC 5869 Section 2.2: HKDF-Extract(salt, IKM) -> PRK (64-char hex)
+pub fn hkdf_extract(salt_hex: str, ikm_hex: str) -> str {
+  let salt = if salt_hex.len() == 0 {
+    zero_bytes(32)
+  } else {
+    hex_to_bytes(salt_hex)
+  }
+  let ikm = hex_to_bytes(ikm_hex)
+  Crypto.hmac_sha256(salt.to_str(), ikm.to_str())
+}
+
+// RFC 5869 Section 2.3: HKDF-Expand(PRK, info, L) -> OKM (out_len * 2 hex chars)
+pub fn hkdf_expand(prk_hex: str, info: Bytes, out_len: int) -> str {
+  if out_len <= 0 { return "" }
+  let prk_str = hex_to_bytes(prk_hex).to_str()
+  let n = (out_len + 31) / 32
+  let okm = ByteBuf.new()
+  let mut prev = Bytes.alloc(0)
+  let mut i = 1
+  while i <= n {
+    let msg = ByteBuf.new()
+    if prev.len() > 0 {
+      msg.push_bytes(prev)
+    }
+    if info.len() > 0 {
+      msg.push_bytes(info)
+    }
+    msg.push(i & 255)
+    let t_hex = Crypto.hmac_sha256(prk_str, msg.to_bytes().to_str())
+    prev = hex_to_bytes(t_hex)
+    okm.push_bytes(prev)
+    i += 1
+  }
+  let full = okm.to_bytes()
+  bytes_to_hex(full.slice(0, out_len))
+}
+
+// RFC 8446 Section 7.1: HKDF-Expand-Label(Secret, Label, Context, Length)
+pub fn hkdf_expand_label(secret_hex: str, label: str, context: Bytes, out_len: int) -> str {
+  let full_label = Bytes.from_str("tls13 {label}")
+  let info = ByteBuf.new()
+  info.push((out_len >> 8) & 255)
+  info.push(out_len & 255)
+  info.push(full_label.len() & 255)
+  info.push_bytes(full_label)
+  info.push(context.len() & 255)
+  if context.len() > 0 {
+    info.push_bytes(context)
+  }
+  hkdf_expand(secret_hex, info.to_bytes(), out_len)
+}
+
+pub fn hex_roundtrip_check(_x: int) -> int {
+  let h = "000102030405060708090a0b0c0d0e0ff0f1f2f3deadbeef00ff"
+  let b = hex_to_bytes(h)
+  if b.len() == 26 && b.get(0) == 0 && b.get(25) == 255 && bytes_to_hex(b) == h { 1 } else { 0 }
+}
+
+example hex_roundtrip_check {
+  given 1 -> 1
+}
+
+pub fn rfc5869_tc1_extract_check(_x: int) -> int {
+  let ikm = "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+  let salt = "000102030405060708090a0b0c"
+  let prk = hkdf_extract(salt, ikm)
+  let expected_prk = "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5"
+  if prk == expected_prk { 1 } else { 0 }
+}
+
+example rfc5869_tc1_extract_check {
+  given 1 -> 1
+}
+
+pub fn rfc5869_tc1_expand_check(_x: int) -> int {
+  let prk = "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5"
+  let info = hex_to_bytes("f0f1f2f3f4f5f6f7f8f9")
+  let okm = hkdf_expand(prk, info, 42)
+  let expected_okm = "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+  if okm == expected_okm { 1 } else { 0 }
+}
+
+example rfc5869_tc1_expand_check {
+  given 1 -> 1
+}
+
+pub fn rfc5869_tc3_empty_salt_check(_x: int) -> int {
+  let ikm = "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+  let prk = hkdf_extract("", ikm)
+  let expected_prk = "19ef24a32c717b167f33a91d6f648bdf96596776afdb6377ac434c1c293ccb04"
+  let okm = hkdf_expand(prk, Bytes.alloc(0), 42)
+  let expected_okm = "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8"
+  if prk == expected_prk && okm == expected_okm { 1 } else { 0 }
+}
+
+example rfc5869_tc3_empty_salt_check {
+  given 1 -> 1
+}
+
+pub fn hkdf_expand_lengths_check(_x: int) -> int {
+  let prk = "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5"
+  let info = Bytes.from_str("len-test")
+  let z = hkdf_expand(prk, info, 0)
+  let b32 = hkdf_expand(prk, info, 32)
+  let b64 = hkdf_expand(prk, info, 64)
+  if z == "" && b32.len() == 64 && b64.len() == 128 && b64.slice(0, 64) == b32 { 1 } else { 0 }
+}
+
+example hkdf_expand_lengths_check {
+  given 1 -> 1
+}
+
+pub fn rfc8448_expand_label_check(_x: int) -> int {
+  let zeros32 = "0000000000000000000000000000000000000000000000000000000000000000"
+  let early_secret = hkdf_extract(zeros32, zeros32)
+  let expected_early = "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a"
+  let empty_sha256 = hex_to_bytes(Crypto.sha256(""))
+  let derived = hkdf_expand_label(early_secret, "derived", empty_sha256, 32)
+  let expected_derived = "6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"
+  if early_secret == expected_early && derived == expected_derived { 1 } else { 0 }
+}
+
+example rfc8448_expand_label_check {
+  given 1 -> 1
+}
+
+pub fn tls13_traffic_key_iv_check(_x: int) -> int {
+  let secret = "6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"
+  let key = hkdf_expand_label(secret, "key", Bytes.alloc(0), 32)
+  let iv = hkdf_expand_label(secret, "iv", Bytes.alloc(0), 12)
+  let key2 = hkdf_expand_label(secret, "key", Bytes.alloc(0), 32)
+  if key.len() == 64 && iv.len() == 24 && key == key2 && key.slice(0, 24) != iv { 1 } else { 0 }
+}
+
+example tls13_traffic_key_iv_check {
+  given 1 -> 1
+}

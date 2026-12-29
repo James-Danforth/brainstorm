@@ -1216,6 +1216,15 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_proc_exec(ptr {p0.reg}, ptr {p1.reg})")
     return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
   }
+  if cap == "Proc" && method == "exec_batch" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let rn = p1.ctx.reg_n + 1
+    c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_proc_exec_batch(ptr {p0.reg}, ptr {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
   if cap == "Env" && method == "get" {
     let a0 = emit_expr(c, args[0])
     let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
@@ -2587,6 +2596,57 @@ fn emit_stmt(ctx: IrCtx, st: Stmt) -> ExprEmit {
       ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
     }
     Stmt.SAssign(name, val) => {
+      let mut did_mut = false
+      let slot0 = c.locals_slot.get(name) ?? ""
+      let tty0 = c.locals_ty.get(name) ?? ""
+      match val {
+        Expr.ECall(callee, cargs) => {
+          if cargs.len() == 2 && (tty0 == "IntMap" || tty0.starts_with("Map<")) {
+            match callee {
+              Expr.EField(target, mname) => {
+                if mname == "set" {
+                  match target {
+                    Expr.EIdent(recv) => {
+                      if recv == name {
+                        let rm = c.reg_n + 1
+                        c = push_line(c with { reg_n: rm }, "  %r{rm} = load ptr, ptr {slot0}")
+                        if tty0 == "IntMap" {
+                          let a0 = emit_expr(c, cargs[0])
+                          let k0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+                          let a1 = emit_expr(k0.ctx, cargs[1])
+                          let v1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+                          let rn = v1.ctx.reg_n + 1
+                          c = push_line(v1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_intmap_set_mut(ptr %r{rm}, i64 {k0.reg}, i64 {v1.reg})")
+                          c = push_line(c, "  store ptr %r{rn}, ptr {slot0}")
+                        } else {
+                          let a0 = emit_expr(c, cargs[0])
+                          let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+                          let a1 = emit_expr(p0.ctx, cargs[1])
+                          c = a1.ctx
+                          if a1.ll == "ptr" {
+                            c = push_line(c, "  call void @bs_inc_rc(ptr {a1.reg})")
+                          }
+                          let ci = coerce(c, a1.reg, a1.ll, "i64")
+                          let rn = ci.ctx.reg_n + 1
+                          c = push_line(ci.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_map_set_mut(ptr %r{rm}, ptr {p0.reg}, i64 {ci.reg})")
+                          c = push_line(c, "  store ptr %r{rn}, ptr {slot0}")
+                        }
+                        did_mut = true
+                      }
+                    }
+                    _ => {}
+                  }
+                }
+              }
+              _ => {}
+            }
+          }
+        }
+        _ => {}
+      }
+      if did_mut {
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
       let ve = emit_expr(c, val)
       let slot = ve.ctx.locals_slot.get(name) ?? ""
       let tll = ve.ctx.locals_ll.get(name) ?? ve.ll
@@ -2926,7 +2986,8 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     for a in allocas { ordered = ordered.push(a) }
     for r in rest_code { ordered = ordered.push(r) }
     let body_txt = ordered.join("\n")
-    bodies = bodies.push("define {rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
+    let linkage = if !fd.is_pub && sym != "bs_main" { "internal " } else { "" }
+    bodies = bodies.push("define {linkage}{rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
   }
   let d_txt = decls.join("\n")
   let g_txt = globals.join("\n")

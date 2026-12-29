@@ -102,6 +102,12 @@ brainstorm --project my-app run --release
 | **`std.redis`** | Pure RESP2/RESP3 protocol encoder/decoder + Redis command builders (`GET`, `SET`, `SETEX`, `HSET`, `LPUSH`, `PUBLISH`) | 27/27 |
 | **`std.pg`** | Pure PostgreSQL Wire Protocol v3 encoder/decoder (`Startup`, `Password`, `Query`, `RowDescription`, `DataRow`, `Error`) | 16/16 |
 | **`std.media`** | Standard media codecs: RIFF/WAVE 16-bit PCM audio, 24-bit RGB BMP, and RFC 2083 PNG (CRC32 + zlib/DEFLATE + Paeth/Sub/Up/Avg unfiltering) | 24/24 |
+| **`std.tui`** | ANSI terminal UI: styled text, ANSI-aware tables, boxes, dividers, progress bars, and line-by-line unified diffs | 39/39 |
+| **`std.csv`** | RFC 4180 CSV/TSV parser & writer (quoted fields, `""` escapes, embedded newlines, header-keyed row maps, column extraction) | 33/33 |
+| **`std.toml`** | General-purpose TOML parser & serializer (sections, nested sections, comments, escapes, typed getters, inline arrays, `toml_dump`) | 22/22 |
+| **`std.time`** | UTC civil calendar (Howard Hinnant), ISO-8601/RFC-3339 format & parse, durations, and 5-field cron expression matching | 51/51 |
+| **`std.log`** | Structured JSON & `key=value` logger with level filtering (`DEBUG`/`INFO`/`WARN`/`ERROR`), deterministic key order & escaping | 32/32 |
+| **`std.tls`** | Pure-Brainstorm RFC 5869/8446 HKDF-SHA256, TLS 1.3 record framing, ClientHello SNI builder/parser, and AEAD record seal/open | 20/20 |
 
 ---
 

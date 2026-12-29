@@ -1,0 +1,305 @@
+use core.ansi.strip_ansi
+// Pure terminal UI layout components: padding, dividers, boxes, tables, progress bars, and unified diffs.
+
+pub fn repeat_str(s: str, n: int) -> str {
+  if n <= 0 || s.len() == 0 {
+    return ""
+  }
+  let raw = Bytes.from_str(s)
+  let buf = ByteBuf.new()
+  let mut i = 0
+  while i < n {
+    buf.push_bytes(raw)
+    i += 1
+  }
+  buf.to_bytes().to_str()
+}
+
+example repeat_str {
+  given "-", 5 -> "-----"
+  given "ab", 3 -> "ababab"
+  given "x", 0 -> ""
+  given "x", -2 -> ""
+}
+
+pub fn pad_right(s: str, width: int) -> str {
+  let pad = width - visible_len(s)
+  if pad <= 0 {
+    s
+  } else {
+    let spaces = repeat_str(" ", pad)
+    "{s}{spaces}"
+  }
+}
+
+example pad_right {
+  given "hi", 5 -> "hi   "
+  given "hello", 3 -> "hello"
+}
+
+pub fn pad_left(s: str, width: int) -> str {
+  let pad = width - visible_len(s)
+  if pad <= 0 {
+    s
+  } else {
+    let spaces = repeat_str(" ", pad)
+    "{spaces}{s}"
+  }
+}
+
+example pad_left {
+  given "42", 5 -> "   42"
+  given "12345", 3 -> "12345"
+}
+
+pub fn render_divider(title: str, width: int) -> str {
+  if width <= 0 {
+    return ""
+  }
+  if title == "" {
+    return repeat_str("-", width)
+  }
+  let label = " {title} "
+  let label_len = visible_len(label)
+  if label_len >= width {
+    return title
+  }
+  let rem = width - label_len
+  let left = rem / 2
+  let right = rem - left
+  let l_dash = repeat_str("-", left)
+  let r_dash = repeat_str("-", right)
+  "{l_dash}{label}{r_dash}"
+}
+
+example render_divider {
+  given "", 5 -> "-----"
+  given "Status", 16 -> "---- Status ----"
+  given "Hi", 9 -> "-- Hi ---"
+}
+
+pub fn render_box(title: str, lines: List<str>, width: int) -> str {
+  let mut inner_w = width - 4
+  if inner_w < 0 {
+    inner_w = 0
+  }
+  let mut i = 0
+  while i < lines.len() {
+    let w = visible_len(lines[i])
+    if w > inner_w {
+      inner_w = w
+    }
+    i += 1
+  }
+  if title != "" {
+    let t_min = visible_len(title) + 2
+    if t_min > inner_w {
+      inner_w = t_min
+    }
+  }
+  let full_dashes = repeat_str("-", inner_w + 2)
+  let top = if title == "" {
+    "+{full_dashes}+"
+  } else {
+    let label = " {title} "
+    let right_dash = inner_w + 2 - 1 - visible_len(label)
+    let r_dashes = repeat_str("-", right_dash)
+    "+-{label}{r_dashes}+"
+  }
+  let bottom = "+{full_dashes}+"
+  let mut out: List<str> = [top]
+  let mut k = 0
+  while k < lines.len() {
+    let cell = pad_right(lines[k], inner_w)
+    out = out.push("| {cell} |")
+    k += 1
+  }
+  out = out.push(bottom)
+  out.join("\n")
+}
+
+example render_box {
+  given "Info", ["hello", "world!"], 12 -> "+- Info ---+\n| hello    |\n| world!   |\n+----------+"
+  given "", ["ok"], 8 -> "+------+\n| ok   |\n+------+"
+}
+
+fn format_table_sep(widths: IntBuf, ncols: int) -> str {
+  let mut segs: List<str> = []
+  let mut c = 0
+  while c < ncols {
+    segs = segs.push(repeat_str("-", widths.get(c)))
+    c += 1
+  }
+  let mid = segs.join("-+-")
+  "+-{mid}-+"
+}
+
+fn format_table_row(cells: List<str>, widths: IntBuf, ncols: int) -> str {
+  let mut padded: List<str> = []
+  let mut c = 0
+  while c < ncols {
+    let cell = if c < cells.len() { cells[c] } else { "" }
+    padded = padded.push(pad_right(cell, widths.get(c)))
+    c += 1
+  }
+  let mid = padded.join(" | ")
+  "| {mid} |"
+}
+
+pub fn render_table(headers: List<str>, rows: List<List<str>>) -> str {
+  let mut ncols = headers.len()
+  let mut r = 0
+  while r < rows.len() {
+    if rows[r].len() > ncols {
+      ncols = rows[r].len()
+    }
+    r += 1
+  }
+  if ncols == 0 {
+    return ""
+  }
+  let widths = IntBuf.alloc(ncols)
+  let mut c = 0
+  while c < headers.len() {
+    widths.set(c, visible_len(headers[c]))
+    c += 1
+  }
+  let mut r2 = 0
+  while r2 < rows.len() {
+    let row = rows[r2]
+    let mut c2 = 0
+    while c2 < row.len() {
+      let w = visible_len(row[c2])
+      if w > widths.get(c2) {
+        widths.set(c2, w)
+      }
+      c2 += 1
+    }
+    r2 += 1
+  }
+  let sep = format_table_sep(widths, ncols)
+  let mut out: List<str> = [sep, format_table_row(headers, widths, ncols), sep]
+  let mut r3 = 0
+  while r3 < rows.len() {
+    out = out.push(format_table_row(rows[r3], widths, ncols))
+    r3 += 1
+  }
+  out = out.push(sep)
+  out.join("\n")
+}
+
+example render_table {
+  given ["Name", "Val"], [["a", "1"], ["beta", "20"]] -> "+------+-----+\n| Name | Val |\n+------+-----+\n| a    | 1   |\n| beta | 20  |\n+------+-----+"
+}
+
+pub fn render_progress(done: int, total: int, width: int) -> str {
+  let bar_w = if width < 1 { 1 } else { width }
+  let safe_total = if total < 0 { 0 } else { total }
+  let clamped = if done < 0 {
+    0
+  } else if safe_total > 0 && done > safe_total {
+    safe_total
+  } else {
+    done
+  }
+  let pct = if safe_total == 0 { 100 } else { (clamped * 100) / safe_total }
+  let filled = if safe_total == 0 { bar_w } else { (clamped * bar_w) / safe_total }
+  let empty = bar_w - filled
+  let f_bar = repeat_str("#", filled)
+  let e_bar = repeat_str("-", empty)
+  "[{f_bar}{e_bar}] {pct}% ({clamped}/{safe_total})"
+}
+
+example render_progress {
+  given 6, 10, 10 -> "[######----] 60% (6/10)"
+  given 0, 10, 10 -> "[----------] 0% (0/10)"
+  given 10, 10, 10 -> "[##########] 100% (10/10)"
+  given 15, 10, 5 -> "[#####] 100% (10/10)"
+  given 0, 0, 4 -> "[####] 100% (0/0)"
+}
+
+fn split_diff_lines(s: str) -> List<str> {
+  if s == "" {
+    []
+  } else {
+    s.split("\n")
+  }
+}
+
+pub fn render_diff(old_text: str, new_text: str) -> str {
+  let old_lines = split_diff_lines(old_text)
+  let new_lines = split_diff_lines(new_text)
+  let m = old_lines.len()
+  let n = new_lines.len()
+  let cols = n + 1
+  let dp = IntBuf.alloc((m + 1) * cols)
+  let mut i = m - 1
+  while i >= 0 {
+    let mut j = n - 1
+    while j >= 0 {
+      if old_lines[i] == new_lines[j] {
+        dp.set(i * cols + j, dp.get((i + 1) * cols + (j + 1)) + 1)
+      } else {
+        let a = dp.get((i + 1) * cols + j)
+        let b = dp.get(i * cols + (j + 1))
+        dp.set(i * cols + j, if a >= b { a } else { b })
+      }
+      j -= 1
+    }
+    i -= 1
+  }
+  let mut out: List<str> = []
+  let mut oi = 0
+  let mut nj = 0
+  while oi < m && nj < n {
+    if old_lines[oi] == new_lines[nj] {
+      let line = old_lines[oi]
+      out = out.push("  {line}")
+      oi += 1
+      nj += 1
+    } else if dp.get((oi + 1) * cols + nj) >= dp.get(oi * cols + (nj + 1)) {
+      let line = old_lines[oi]
+      out = out.push("- {line}")
+      oi += 1
+    } else {
+      let line = new_lines[nj]
+      out = out.push("+ {line}")
+      nj += 1
+    }
+  }
+  while oi < m {
+    let line = old_lines[oi]
+    out = out.push("- {line}")
+    oi += 1
+  }
+  while nj < n {
+    let line = new_lines[nj]
+    out = out.push("+ {line}")
+    nj += 1
+  }
+  out.join("\n")
+}
+
+example render_diff {
+  given "a\nb\nc", "a\nx\nc\nd" -> "  a\n- b\n+ x\n  c\n+ d"
+  given "same\nline", "same\nline" -> "  same\n  line"
+  given "", "added" -> "+ added"
+  given "removed", "" -> "- removed"
+}
+
+pub fn check_ansi_table_alignment(case_id: int) -> bool {
+  if case_id == 0 {
+    let styled = style_green("OK")
+    let padded = pad_right(styled, 5)
+    visible_len(padded) == 5 && strip_ansi(padded) == "OK   "
+  } else {
+    let t = render_table(["Task", "State"], [["build", style_green("OK")], ["lint", style_red("FAIL")]])
+    let plain = strip_ansi(t)
+    plain == "+-------+-------+\n| Task  | State |\n+-------+-------+\n| build | OK    |\n| lint  | FAIL  |\n+-------+-------+"
+  }
+}
+
+example check_ansi_table_alignment {
+  given 0 -> true
+  given 1 -> true
+}

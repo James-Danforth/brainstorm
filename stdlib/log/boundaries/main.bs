@@ -1,0 +1,26 @@
+boundary allow { Cli }
+use core.log.{LogFormat, LogConfig, format_log}
+
+pub fn main() -> int {
+  let json_cfg = LogConfig {
+    min_level: LogLevel.Info,
+    format: LogFormat.Json,
+    service: "std_log_demo",
+  }
+  let kv_cfg = LogConfig {
+    min_level: LogLevel.Debug,
+    format: LogFormat.KeyValue,
+    service: "std_log_demo",
+  }
+  let fields = Map.new().set("region", "us-east").set("env", "prod").set("note", "hello world")
+  match format_log(json_cfg, LogLevel.Info, 1700000000, "service started", fields) {
+    Option.Some(line) => Cli.print(line),
+    Option.None => {},
+  }
+  match format_log(kv_cfg, LogLevel.Warn, 1700000001, "high latency", fields) {
+    Option.Some(line) => Cli.print(line),
+    Option.None => {},
+  }
+  0
+}
+

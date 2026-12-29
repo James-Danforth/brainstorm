@@ -52,6 +52,7 @@ Net:      Net.listen(port)/.listen_addr(host, port)/.accept(fd)->Result<int, str
           Net.read_bytes(fd, n)->Result<Bytes, str> .write_bytes(fd, b: Bytes)->Result<Unit, str>
           Net.close(fd)
 Proc:     Proc.exec(cmd, args: List<str>)->Result<str, str>
+          Proc.exec_batch(cmd, arg_lists: List<List<str>>)->Result<str, str>
 ```
 
 ## Auto-Resolved `std.*` Packages (`~/.brainstorm/stdlib/`)
@@ -90,3 +91,18 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
   - `std.media.wav.{WavAudio, encode_wav, decode_wav}`
   - `std.media.bmp.{RgbImage, encode_bmp, decode_bmp}`
   - `std.media.png.{adler32, png_crc32, encode_png, decode_png}`
+- **`std.tui`** (ANSI terminal styling, tables, boxes, progress bars, diffs):
+  - `std.tui.ansi.{ansi_esc, style_bold, style_dim, style_red, style_green, style_yellow, style_cyan, style_gray, strip_ansi, visible_len}`
+  - `std.tui.layout.{repeat_str, pad_right, pad_left, render_divider, render_box, render_table, render_progress, render_diff}`
+- **`std.csv`** (RFC 4180 CSV/TSV parser & writer + header-keyed row maps):
+  - `std.csv.csv.{csv_parse_delim, csv_parse, tsv_parse, csv_parse_records, csv_record_get, csv_escape_field, csv_stringify_delim, csv_stringify, csv_column}`
+- **`std.toml`** (general-purpose TOML parser, typed getters, `toml_dump`):
+  - `std.toml.toml.{TomlDoc, toml_parse, toml_get_str, toml_get_int, toml_get_bool, toml_get_list, toml_has, toml_dump}`
+- **`std.time`** (UTC civil calendar, ISO-8601/RFC-3339, durations, 5-field cron matching):
+  - `std.time.datetime.{DateTime, is_leap_year, days_in_month, unix_to_utc, utc_to_unix, day_of_week, format_iso8601, parse_iso8601}`
+  - `std.time.duration.{format_duration_ms, parse_duration_ms, cron_field_matches, cron_matches}`
+- **`std.log`** (structured JSON & `key=value` logger with level filtering):
+  - `std.log.log.{LogLevel, LogFormat, LogConfig, level_rank, level_name, parse_level, should_log, format_json_record, format_kv_record, format_log}`
+- **`std.tls`** (pure-Brainstorm RFC 5869/8446 HKDF-SHA256, TLS 1.3 record framing, ClientHello SNI, AEAD seal/open):
+  - `std.tls.hkdf.{hex_to_bytes, bytes_to_hex, hkdf_extract, hkdf_expand, hkdf_expand_label}`
+  - `std.tls.record.{TlsRecord, encode_record, decode_record, build_client_hello, parse_client_hello_sni, tls_seal_record, tls_open_record}`

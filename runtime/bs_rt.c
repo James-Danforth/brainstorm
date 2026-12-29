@@ -155,11 +155,20 @@ void* bs_record_reuse(void* old_ptr, int64_t num_fields) {
 }
 
 // ---- String Core (BsHeader + NUL-terminated UTF-8 bytes) ----
+typedef struct {
+    BsHeader hdr;
+    char data[8];
+} BsStaticStr;
+
+static BsStaticStr BS_EMPTY_STR = { { -1, BS_KIND_STR, 0 }, "" };
+static BsStaticStr BS_TRUE_STR  = { { -1, BS_KIND_STR, 4 }, "true" };
+static BsStaticStr BS_FALSE_STR = { { -1, BS_KIND_STR, 5 }, "false" };
+
 void* bs_str_new(const char* data, int64_t len) {
-    if (len < 0) len = 0;
+    if (len <= 0) return (void*)&BS_EMPTY_STR;
     void* p = bs_alloc(BS_KIND_STR, (uint32_t)len, len + 1);
     char* dst = (char*)p + sizeof(BsHeader);
-    if (data && len > 0) memcpy(dst, data, (size_t)len);
+    if (data) memcpy(dst, data, (size_t)len);
     dst[len] = '\0';
     return p;
 }
@@ -178,19 +187,28 @@ void* bs_str_concat(void* a, void* b) {
     int64_t la = 0, lb = 0;
     const char* sa = bs_str_cstr(a, &la);
     const char* sb = bs_str_cstr(b, &lb);
+    if (la == 0) {
+        if (b && lb > 0) { bs_inc_rc(b); return b; }
+        return (void*)&BS_EMPTY_STR;
+    }
+    if (lb == 0) {
+        if (a) { bs_inc_rc(a); return a; }
+        return (void*)&BS_EMPTY_STR;
+    }
     if (la < 0 || lb < 0 || la > (int64_t)INT32_MAX - lb - 1) {
         fprintf(stderr, "[brainstorm] string length overflow\n");
         exit(1);
     }
     void* p = bs_alloc(BS_KIND_STR, (uint32_t)(la + lb), la + lb + 1);
     char* dst = (char*)p + sizeof(BsHeader);
-    if (la > 0) memcpy(dst, sa, (size_t)la);
-    if (lb > 0) memcpy(dst + la, sb, (size_t)lb);
+    memcpy(dst, sa, (size_t)la);
+    memcpy(dst + la, sb, (size_t)lb);
     dst[la + lb] = '\0';
     return p;
 }
 
 int8_t bs_str_eq(void* a, void* b) {
+    if (a == b) return 1;
     int64_t la = 0, lb = 0;
     const char* sa = bs_str_cstr(a, &la);
     const char* sb = bs_str_cstr(b, &lb);
@@ -210,6 +228,7 @@ void* bs_str_trim(void* a) {
     int64_t start = 0, end = la;
     while (start < end && isspace((unsigned char)s[start])) start++;
     while (end > start && isspace((unsigned char)s[end - 1])) end--;
+    if (end <= start) return (void*)&BS_EMPTY_STR;
     return bs_str_new(s + start, end - start);
 }
 
@@ -262,7 +281,7 @@ void* bs_str_slice(void* a, int64_t start, int64_t end) {
     const char* sa = bs_str_cstr(a, &la);
     if (start < 0) start = 0;
     if (end > la) end = la;
-    if (end <= start) return bs_str_new("", 0);
+    if (end <= start) return (void*)&BS_EMPTY_STR;
     return bs_str_new(sa + start, end - start);
 }
 
@@ -271,11 +290,18 @@ void* bs_str_replace(void* a, void* from, void* to) {
     const char* sa = bs_str_cstr(a, &la);
     const char* sf = bs_str_cstr(from, &lf);
     const char* st = bs_str_cstr(to, &lt);
-    if (lf == 0) return bs_str_new(sa, la);
+    if (lf == 0) {
+        if (a) { bs_inc_rc(a); return a; }
+        return (void*)&BS_EMPTY_STR;
+    }
     int64_t count = 0;
     const char* cur = sa;
     while ((cur = strstr(cur, sf)) != NULL) { count++; cur += lf; }
-    if (count > 0 && lt > lf && (lt - lf) > ((int64_t)INT32_MAX - la) / count) {
+    if (count == 0) {
+        if (a) { bs_inc_rc(a); return a; }
+        return (void*)&BS_EMPTY_STR;
+    }
+    if (lt > lf && (lt - lf) > ((int64_t)INT32_MAX - la) / count) {
         fprintf(stderr, "[brainstorm] string replace length overflow\n");
         exit(1);
     }
@@ -304,7 +330,7 @@ void* bs_int_to_str(int64_t v) {
 }
 
 void* bs_bool_to_str(int8_t v) {
-    return v ? bs_str_new("true", 4) : bs_str_new("false", 5);
+    return v ? (void*)&BS_TRUE_STR : (void*)&BS_FALSE_STR;
 }
 
 void* bs_float_to_str(double v) {
@@ -488,6 +514,38 @@ void* bs_map_set(void* m, void* key, int64_t val) {
     nb[2] = (int64_t)(uintptr_t)nk;
     nb[3] = (int64_t)(uintptr_t)nv;
     return fresh;
+}
+
+void* bs_map_set_mut(void* m, void* key, int64_t val) {
+    if (m && ((BsHeader*)m)->rc == 1) {
+        int64_t* b = (int64_t*)((char*)m + sizeof(BsHeader));
+        int64_t len = b[0];
+        int64_t cap = b[1];
+        void** ks = (void**)(uintptr_t)b[2];
+        int64_t* vs = (int64_t*)(uintptr_t)b[3];
+        for (int64_t i = 0; i < len; i++) {
+            if (bs_str_eq(ks[i], key)) {
+                vs[i] = val;
+                return m;
+            }
+        }
+        if (len >= cap) {
+            int64_t ncap = (cap > 0) ? cap * 2 : 8;
+            void** nk = (void**)realloc(ks, (size_t)ncap * sizeof(void*));
+            int64_t* nv = (int64_t*)realloc(vs, (size_t)ncap * sizeof(int64_t));
+            if (!nk || !nv) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
+            ks = nk; vs = nv;
+            b[1] = ncap;
+            b[2] = (int64_t)(uintptr_t)ks;
+            b[3] = (int64_t)(uintptr_t)vs;
+        }
+        bs_inc_rc(key);
+        ks[len] = key;
+        vs[len] = val;
+        b[0] = len + 1;
+        return m;
+    }
+    return bs_map_set(m, key, val);
 }
 
 void* bs_map_remove(void* m, void* key) {
@@ -1318,19 +1376,11 @@ static void append_win_quoted(char** buf, size_t* len, size_t* cap, const char* 
 }
 #endif
 
-void* bs_proc_exec(void* cmd_s, void* args_list) {
-    const char* cmd = bs_str_cstr(cmd_s, NULL);
-    if (!proc_allowed(cmd)) {
-        fprintf(stderr, "[SECURITY DENIED] Proc.exec(`%s`) denied by brainstorm.toml\n", cmd);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
+static int run_single_proc(const char* cmd, void* args_list, char** out_buf, size_t* out_len) {
     int64_t argc_extra = args_list ? (int64_t)((BsHeader*)args_list)->meta : 0;
     int64_t* items = args_list ? bs_list_data(args_list) : NULL;
-    if (g_dry_run) {
-        printf("[dry-run] Proc.exec -> %s (%lld args)\n", cmd, (long long)argc_extra);
-        return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new("", 0));
-    }
+    *out_buf = NULL;
+    *out_len = 0;
 #ifdef _WIN32
     char* cmdline = NULL;
     size_t clen = 0, ccap = 0;
@@ -1347,7 +1397,9 @@ void* bs_proc_exec(void* cmd_s, void* args_list) {
     HANDLE hRead = NULL, hWrite = NULL;
     if (!CreatePipe(&hRead, &hWrite, &sa, 0)) {
         free(cmdline);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("pipe failed", 11));
+        size_t ocap = 0;
+        sb_append(out_buf, out_len, &ocap, "pipe failed", 11);
+        return 0;
     }
     SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOA si;
@@ -1364,14 +1416,15 @@ void* bs_proc_exec(void* cmd_s, void* args_list) {
     free(cmdline);
     if (!ok) {
         CloseHandle(hRead);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("spawn failed", 12));
+        size_t ocap = 0;
+        sb_append(out_buf, out_len, &ocap, "spawn failed", 12);
+        return 0;
     }
-    char* out = NULL;
-    size_t olen = 0, ocap = 0;
+    size_t ocap = 0;
     char chunk[4096];
     DWORD nread = 0;
     while (ReadFile(hRead, chunk, sizeof(chunk), &nread, NULL) && nread > 0) {
-        sb_append(&out, &olen, &ocap, chunk, (size_t)nread);
+        sb_append(out_buf, out_len, &ocap, chunk, (size_t)nread);
     }
     CloseHandle(hRead);
     WaitForSingleObject(pi.hProcess, INFINITE);
@@ -1379,18 +1432,20 @@ void* bs_proc_exec(void* cmd_s, void* args_list) {
     GetExitCodeProcess(pi.hProcess, &exit_code);
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
-    void* res_str = bs_str_new(out ? out : "", (int64_t)olen);
-    free(out);
-    return bs_enum_new(exit_code == 0 ? 1 : 0, (int64_t)(uintptr_t)res_str);
+    return exit_code == 0 ? 1 : 0;
 #else
     int pipefd[2];
     if (pipe(pipefd) != 0) {
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("pipe failed", 11));
+        size_t ocap = 0;
+        sb_append(out_buf, out_len, &ocap, "pipe failed", 11);
+        return 0;
     }
     pid_t pid = fork();
     if (pid < 0) {
         close(pipefd[0]); close(pipefd[1]);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("fork failed", 11));
+        size_t ocap = 0;
+        sb_append(out_buf, out_len, &ocap, "fork failed", 11);
+        return 0;
     }
     if (pid == 0) {
         close(pipefd[0]);
@@ -1406,21 +1461,202 @@ void* bs_proc_exec(void* cmd_s, void* args_list) {
         _exit(127);
     }
     close(pipefd[1]);
-    char* out = NULL;
-    size_t olen = 0, ocap = 0;
+    size_t ocap = 0;
     char chunk[4096];
     ssize_t nread;
     while ((nread = read(pipefd[0], chunk, sizeof(chunk))) > 0) {
-        sb_append(&out, &olen, &ocap, chunk, (size_t)nread);
+        sb_append(out_buf, out_len, &ocap, chunk, (size_t)nread);
     }
     close(pipefd[0]);
     int status = 0;
     waitpid(pid, &status, 0);
-    int ok = (WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    return (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 1 : 0;
+#endif
+}
+
+void* bs_proc_exec_batch(void* cmd_s, void* arg_lists);
+
+void* bs_proc_exec(void* cmd_s, void* args_list) {
+    const char* cmd = bs_str_cstr(cmd_s, NULL);
+    if (!proc_allowed(cmd)) {
+        fprintf(stderr, "[SECURITY DENIED] Proc.exec(`%s`) denied by brainstorm.toml\n", cmd);
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    int64_t argc_extra = args_list ? (int64_t)((BsHeader*)args_list)->meta : 0;
+    if (argc_extra > 1) {
+        int64_t* items = bs_list_data(args_list);
+        const char* first = bs_str_cstr((void*)(uintptr_t)items[0], NULL);
+        if (strcmp(first, "--bs-batch") == 0) {
+            void* jobs = bs_list_alloc(0);
+            void* cur = bs_list_alloc(0);
+            for (int64_t i = 1; i < argc_extra; i++) {
+                const char* s = bs_str_cstr((void*)(uintptr_t)items[i], NULL);
+                if (strcmp(s, "--bs-next") == 0) {
+                    if (((BsHeader*)cur)->meta > 0) {
+                        void* nj = bs_list_push(jobs, (int64_t)(uintptr_t)cur);
+                        if (nj != jobs) bs_dec_rc(jobs);
+                        jobs = nj;
+                        cur = bs_list_alloc(0);
+                    }
+                } else {
+                    void* nc = bs_list_push(cur, items[i]);
+                    if (nc != cur) bs_dec_rc(cur);
+                    cur = nc;
+                }
+            }
+            if (((BsHeader*)cur)->meta > 0) {
+                void* nj = bs_list_push(jobs, (int64_t)(uintptr_t)cur);
+                if (nj != jobs) bs_dec_rc(jobs);
+                jobs = nj;
+            } else {
+                bs_dec_rc(cur);
+            }
+            void* res = bs_proc_exec_batch(cmd_s, jobs);
+            int64_t jn = (int64_t)((BsHeader*)jobs)->meta;
+            int64_t* jitems = bs_list_data(jobs);
+            for (int64_t j = 0; j < jn; j++) bs_dec_rc((void*)(uintptr_t)jitems[j]);
+            bs_dec_rc(jobs);
+            return res;
+        }
+    }
+    if (g_dry_run) {
+        printf("[dry-run] Proc.exec -> %s (%lld args)\n", cmd, (long long)argc_extra);
+        return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new("", 0));
+    }
+    char* out = NULL;
+    size_t olen = 0;
+    int ok = run_single_proc(cmd, args_list, &out, &olen);
     void* res_str = bs_str_new(out ? out : "", (int64_t)olen);
     free(out);
     return bs_enum_new(ok ? 1 : 0, (int64_t)(uintptr_t)res_str);
+}
+
+typedef struct {
+    const char* cmd;
+    int64_t* job_lists;
+    int64_t n_jobs;
+    volatile int64_t next_idx;
+    char** errors;
+    size_t* err_lens;
+} ProcBatchCtx;
+
+#ifdef _WIN32
+static DWORD WINAPI proc_batch_worker(LPVOID arg) {
+    ProcBatchCtx* ctx = (ProcBatchCtx*)arg;
+    for (;;) {
+        int64_t idx = InterlockedIncrement64(&ctx->next_idx) - 1;
+        if (idx >= ctx->n_jobs) break;
+        char* out = NULL;
+        size_t olen = 0;
+        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen);
+        if (!ok) {
+            ctx->errors[idx] = out ? out : _strdup("process failed");
+            ctx->err_lens[idx] = out ? olen : 14;
+        } else {
+            free(out);
+        }
+    }
+    return 0;
+}
+#else
+static void* proc_batch_worker(void* arg) {
+    ProcBatchCtx* ctx = (ProcBatchCtx*)arg;
+    for (;;) {
+        int64_t idx = __sync_fetch_and_add(&ctx->next_idx, 1);
+        if (idx >= ctx->n_jobs) break;
+        char* out = NULL;
+        size_t olen = 0;
+        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen);
+        if (!ok) {
+            if (out) {
+                ctx->errors[idx] = out;
+                ctx->err_lens[idx] = olen;
+            } else {
+                char* msg = (char*)malloc(15);
+                if (msg) memcpy(msg, "process failed", 15);
+                ctx->errors[idx] = msg;
+                ctx->err_lens[idx] = 14;
+            }
+        } else {
+            free(out);
+        }
+    }
+    return NULL;
+}
 #endif
+
+int64_t bs_par_num_cpus(void);
+
+void* bs_proc_exec_batch(void* cmd_s, void* arg_lists) {
+    const char* cmd = bs_str_cstr(cmd_s, NULL);
+    if (!proc_allowed(cmd)) {
+        fprintf(stderr, "[SECURITY DENIED] Proc.exec_batch(`%s`) denied by brainstorm.toml\n", cmd);
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    int64_t n_jobs = arg_lists ? (int64_t)((BsHeader*)arg_lists)->meta : 0;
+    if (n_jobs <= 0) return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+    if (g_dry_run) {
+        printf("[dry-run] Proc.exec_batch -> %s (%lld jobs)\n", cmd, (long long)n_jobs);
+        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+    }
+    int64_t* job_lists = bs_list_data(arg_lists);
+    if (n_jobs == 1) {
+        char* out = NULL;
+        size_t olen = 0;
+        int ok = run_single_proc(cmd, (void*)(uintptr_t)job_lists[0], &out, &olen);
+        void* res_str = bs_str_new(out ? out : "", (int64_t)olen);
+        free(out);
+        return bs_enum_new(ok ? 1 : 0, (int64_t)(uintptr_t)res_str);
+    }
+    int64_t nthreads = bs_par_num_cpus();
+    if (nthreads > 8) nthreads = 8;
+    if (nthreads > n_jobs) nthreads = n_jobs;
+    if (nthreads < 1) nthreads = 1;
+
+    ProcBatchCtx ctx;
+    ctx.cmd = cmd;
+    ctx.job_lists = job_lists;
+    ctx.n_jobs = n_jobs;
+    ctx.next_idx = 0;
+    ctx.errors = (char**)calloc((size_t)n_jobs, sizeof(char*));
+    ctx.err_lens = (size_t*)calloc((size_t)n_jobs, sizeof(size_t));
+
+#ifdef _WIN32
+    HANDLE threads[8];
+    int64_t launched = 0;
+    for (int64_t t = 0; t < nthreads; t++) {
+        HANDLE th = CreateThread(NULL, 0, proc_batch_worker, &ctx, 0, NULL);
+        if (th) threads[launched++] = th;
+    }
+    if (launched > 0) {
+        WaitForMultipleObjects((DWORD)launched, threads, TRUE, INFINITE);
+        for (int64_t t = 0; t < launched; t++) CloseHandle(threads[t]);
+    }
+#else
+    pthread_t threads[8];
+    int64_t launched = 0;
+    for (int64_t t = 0; t < nthreads; t++) {
+        if (pthread_create(&threads[launched], NULL, proc_batch_worker, &ctx) == 0) {
+            launched++;
+        }
+    }
+    for (int64_t t = 0; t < launched; t++) pthread_join(threads[t], NULL);
+#endif
+    void* first_err = NULL;
+    for (int64_t i = 0; i < n_jobs; i++) {
+        if (ctx.errors[i]) {
+            if (!first_err) {
+                first_err = bs_str_new(ctx.errors[i], (int64_t)ctx.err_lens[i]);
+            }
+            free(ctx.errors[i]);
+        }
+    }
+    free(ctx.errors);
+    free(ctx.err_lens);
+    if (first_err) return bs_enum_new(0, (int64_t)(uintptr_t)first_err);
+    return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
 }
 
 // ---- Capability-Enforced Native HTTP (`Http.get`, `Http.post_json`) ----
@@ -1973,6 +2209,33 @@ void* bs_intmap_set(void* m, int64_t key, int64_t val) {
     nb[2] = (int64_t)(uintptr_t)nk;
     nb[3] = (int64_t)(uintptr_t)nv;
     return fresh;
+}
+
+void* bs_intmap_set_mut(void* m, int64_t key, int64_t val) {
+    if (m && ((BsHeader*)m)->rc == 1) {
+        int64_t* b = (int64_t*)((char*)m + sizeof(BsHeader));
+        int64_t len = b[0], cap = b[1];
+        int64_t* ks = (int64_t*)(uintptr_t)b[2];
+        int64_t* vs = (int64_t*)(uintptr_t)b[3];
+        for (int64_t i = 0; i < len; i++) {
+            if (ks[i] == key) { vs[i] = val; return m; }
+        }
+        if (len >= cap) {
+            int64_t ncap = (cap > 0) ? cap * 2 : 8;
+            int64_t* nk = (int64_t*)realloc(ks, (size_t)ncap * sizeof(int64_t));
+            int64_t* nv = (int64_t*)realloc(vs, (size_t)ncap * sizeof(int64_t));
+            if (!nk || !nv) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
+            ks = nk; vs = nv;
+            b[1] = ncap;
+            b[2] = (int64_t)(uintptr_t)ks;
+            b[3] = (int64_t)(uintptr_t)vs;
+        }
+        ks[len] = key;
+        vs[len] = val;
+        b[0] = len + 1;
+        return m;
+    }
+    return bs_intmap_set(m, key, val);
 }
 
 void* bs_intmap_get(void* m, int64_t key) {

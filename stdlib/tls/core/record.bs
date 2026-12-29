@@ -1,0 +1,647 @@
+use core.hkdf.{bytes_to_hex, hkdf_extract, hkdf_expand_label}
+// Pure Brainstorm RFC 8446 TLS 1.3 Record Layer, Handshake Framing & AEAD Protection.
+
+pub type TlsRecord {
+  content_type: int,
+  legacy_version: int,
+  payload: Bytes,
+}
+
+// --- Internal ChaCha20 & Constant-Time Helpers ---
+
+fn rotl32(v: int, n: int) -> int {
+  let u = v & 4294967295
+  ((u << n) | (u >> (32 - n))) & 4294967295
+}
+
+fn quarter_round(s: IntBuf, a: int, b: int, c: int, d: int) -> Unit {
+  let mut sa = s.get(a)
+  let mut sb = s.get(b)
+  let mut sc = s.get(c)
+  let mut sd = s.get(d)
+  sa = (sa + sb) & 4294967295
+  sd = rotl32(sd ^ sa, 16)
+  sc = (sc + sd) & 4294967295
+  sb = rotl32(sb ^ sc, 12)
+  sa = (sa + sb) & 4294967295
+  sd = rotl32(sd ^ sa, 8)
+  sc = (sc + sd) & 4294967295
+  sb = rotl32(sb ^ sc, 7)
+  s.set(a, sa)
+  s.set(b, sb)
+  s.set(c, sc)
+  s.set(d, sd)
+}
+
+fn chacha20_block(key: Bytes, counter: int, nonce: Bytes) -> Bytes {
+  let init = IntBuf.alloc(16)
+  let work = IntBuf.alloc(16)
+  init.set(0, 1634760805)
+  init.set(1, 857760878)
+  init.set(2, 2036477234)
+  init.set(3, 1797285236)
+  let mut i = 0
+  while i < 8 {
+    init.set(4 + i, key.read_i32(i * 4) & 4294967295)
+    i += 1
+  }
+  init.set(12, counter & 4294967295)
+  i = 0
+  while i < 3 {
+    init.set(13 + i, nonce.read_i32(i * 4) & 4294967295)
+    i += 1
+  }
+  i = 0
+  while i < 16 {
+    work.set(i, init.get(i))
+    i += 1
+  }
+  let mut r = 0
+  while r < 10 {
+    quarter_round(work, 0, 4, 8, 12)
+    quarter_round(work, 1, 5, 9, 13)
+    quarter_round(work, 2, 6, 10, 14)
+    quarter_round(work, 3, 7, 11, 15)
+    quarter_round(work, 0, 5, 10, 15)
+    quarter_round(work, 1, 6, 11, 12)
+    quarter_round(work, 2, 7, 8, 13)
+    quarter_round(work, 3, 4, 9, 14)
+    r += 1
+  }
+  let out = Bytes.alloc(64)
+  i = 0
+  while i < 16 {
+    let w = (work.get(i) + init.get(i)) & 4294967295
+    out.write_i32(i * 4, w)
+    i += 1
+  }
+  out
+}
+
+fn chacha20_xor(key: Bytes, counter: int, nonce: Bytes, data: Bytes) -> Bytes {
+  let total = data.len()
+  let out = Bytes.alloc(total)
+  let mut offset = 0
+  let mut blk = counter
+  while offset < total {
+    let ks = chacha20_block(key, blk, nonce)
+    let mut chunk = total - offset
+    if chunk > 64 { chunk = 64 }
+    let mut j = 0
+    while j < chunk {
+      out.set(offset + j, (data.get(offset + j) ^ ks.get(j)) & 255)
+      j += 1
+    }
+    offset += chunk
+    blk += 1
+  }
+  out
+}
+
+fn ct_eq(a: Bytes, b: Bytes) -> bool {
+  if a.len() != b.len() { return false }
+  let mut diff = 0
+  let n = a.len()
+  let mut i = 0
+  while i < n {
+    diff = diff | (a.get(i) ^ b.get(i))
+    i += 1
+  }
+  diff == 0
+}
+
+fn pad_or_trunc(b: Bytes, target: int) -> Bytes {
+  let out = Bytes.alloc(target)
+  let mut i = 0
+  while i < target {
+    if i < b.len() {
+      out.set(i, b.get(i) & 255)
+    } else {
+      out.set(i, 0)
+    }
+    i += 1
+  }
+  out
+}
+
+fn make_record_nonce(iv_hex: str, seq: int) -> Bytes {
+  let iv = pad_or_trunc(hex_to_bytes(iv_hex), 12)
+  let nonce = Bytes.alloc(12)
+  let mut i = 0
+  while i < 4 {
+    nonce.set(i, iv.get(i) & 255)
+    i += 1
+  }
+  let mut k = 0
+  while k < 8 {
+    let shift = (7 - k) * 8
+    let seq_byte = (seq >> shift) & 255
+    nonce.set(4 + k, (iv.get(4 + k) ^ seq_byte) & 255)
+    k += 1
+  }
+  nonce
+}
+
+fn compute_record_mac(key: Bytes, nonce: Bytes, header: Bytes, ciphertext: Bytes) -> Bytes {
+  let mac_key = hex_to_bytes(Crypto.hmac_sha256(key.to_str(), nonce.to_str())).to_str()
+  let msg = ByteBuf.new()
+  msg.push_bytes(header)
+  msg.push_bytes(ciphertext)
+  let full_tag = hex_to_bytes(Crypto.hmac_sha256(mac_key, msg.to_bytes().to_str()))
+  full_tag.slice(0, 16)
+}
+
+fn read_u16_be(b: Bytes, off: int) -> int {
+  ((b.get(off) & 255) << 8) | (b.get(off + 1) & 255)
+}
+
+fn read_u24_be(b: Bytes, off: int) -> int {
+  ((b.get(off) & 255) << 16) | ((b.get(off + 1) & 255) << 8) | (b.get(off + 2) & 255)
+}
+
+// --- Public TLS 1.3 Record Layer API ---
+
+// Record types: 20 ChangeCipherSpec, 21 Alert, 22 Handshake, 23 ApplicationData
+pub fn encode_record(content_type: int, payload: Bytes) -> Bytes {
+  let plen = payload.len()
+  let buf = ByteBuf.new()
+  buf.push(content_type & 255)
+  buf.push(3)
+  buf.push(3)
+  buf.push((plen >> 8) & 255)
+  buf.push(plen & 255)
+  if plen > 0 {
+    buf.push_bytes(payload)
+  }
+  buf.to_bytes()
+}
+
+pub fn decode_record(raw: Bytes) -> Result<TlsRecord, str> {
+  if raw.len() < 5 {
+    return Err("truncated_record_header")
+  }
+  let ct = raw.get(0) & 255
+  if ct < 20 || ct > 23 {
+    return Err("invalid_content_type")
+  }
+  let ver = read_u16_be(raw, 1)
+  let plen = read_u16_be(raw, 3)
+  if plen > 16640 {
+    return Err("record_overflow")
+  }
+  if raw.len() < 5 + plen {
+    return Err("truncated_record_payload")
+  }
+  Ok(TlsRecord {
+    content_type: ct,
+    legacy_version: ver,
+    payload: raw.slice(5, 5 + plen),
+  })
+}
+
+pub fn build_client_hello(sni_host: str, client_random_hex: str) -> Bytes {
+  let exts = ByteBuf.new()
+
+  // Extension 0x0000: server_name (SNI)
+  if sni_host.len() > 0 {
+    let host_bytes = Bytes.from_str(sni_host)
+    let hlen = host_bytes.len()
+    let list_len = hlen + 3
+    let ext_len = list_len + 2
+    exts.push(0)
+    exts.push(0)
+    exts.push((ext_len >> 8) & 255)
+    exts.push(ext_len & 255)
+    exts.push((list_len >> 8) & 255)
+    exts.push(list_len & 255)
+    exts.push(0)
+    exts.push((hlen >> 8) & 255)
+    exts.push(hlen & 255)
+    exts.push_bytes(host_bytes)
+  }
+
+  // Extension 0x002b: supported_versions = [TLS 1.3 (0x0304)]
+  exts.push(0)
+  exts.push(43)
+  exts.push(0)
+  exts.push(3)
+  exts.push(2)
+  exts.push(3)
+  exts.push(4)
+
+  let ext_bytes = exts.to_bytes()
+  let ext_total = ext_bytes.len()
+
+  let body = ByteBuf.new()
+  // legacy_version = 0x0303
+  body.push(3)
+  body.push(3)
+  // 32-byte client_random
+  body.push_bytes(pad_or_trunc(hex_to_bytes(client_random_hex), 32))
+  // legacy_session_id = empty
+  body.push(0)
+  // cipher_suites: TLS_CHACHA20_POLY1305_SHA256 (0x1303), TLS_AES_128_GCM_SHA256 (0x1301)
+  body.push(0)
+  body.push(4)
+  body.push(19)
+  body.push(3)
+  body.push(19)
+  body.push(1)
+  // legacy_compression_methods: [null]
+  body.push(1)
+  body.push(0)
+  // extensions
+  body.push((ext_total >> 8) & 255)
+  body.push(ext_total & 255)
+  body.push_bytes(ext_bytes)
+
+  let body_bytes = body.to_bytes()
+  let blen = body_bytes.len()
+
+  let hs = ByteBuf.new()
+  // HandshakeType: client_hello (1) + uint24 length
+  hs.push(1)
+  hs.push((blen >> 16) & 255)
+  hs.push((blen >> 8) & 255)
+  hs.push(blen & 255)
+  hs.push_bytes(body_bytes)
+
+  encode_record(22, hs.to_bytes())
+}
+
+pub fn parse_client_hello_sni(record_bytes: Bytes) -> Option<str> {
+  let rec = match decode_record(record_bytes) {
+    Ok(r) => r,
+    Err(_e) => return None,
+  }
+  if rec.content_type != 22 { return None }
+  let p = rec.payload
+  if p.len() < 4 { return None }
+  if (p.get(0) & 255) != 1 { return None }
+  let hs_len = read_u24_be(p, 1)
+  let hs_end = 4 + hs_len
+  if hs_end > p.len() { return None }
+
+  // Skip legacy_version (2) + random (32)
+  let mut off = 4 + 2 + 32
+  if off >= hs_end { return None }
+
+  // Skip legacy_session_id
+  let sid_len = p.get(off) & 255
+  off += 1 + sid_len
+  if off + 2 > hs_end { return None }
+
+  // Skip cipher_suites
+  let cs_len = read_u16_be(p, off)
+  off += 2 + cs_len
+  if off >= hs_end { return None }
+
+  // Skip legacy_compression_methods
+  let comp_len = p.get(off) & 255
+  off += 1 + comp_len
+  if off + 2 > hs_end { return None }
+
+  // Extensions block
+  let exts_len = read_u16_be(p, off)
+  off += 2
+  let exts_end = off + exts_len
+  if exts_end > hs_end { return None }
+
+  while off + 4 <= exts_end {
+    let ext_type = read_u16_be(p, off)
+    let ext_len = read_u16_be(p, off + 2)
+    off += 4
+    if off + ext_len > exts_end { return None }
+    if ext_type == 0 && ext_len >= 5 {
+      let list_len = read_u16_be(p, off)
+      let mut eoff = off + 2
+      let list_end = eoff + list_len
+      if list_end <= off + ext_len {
+        while eoff + 3 <= list_end {
+          let name_type = p.get(eoff) & 255
+          let name_len = read_u16_be(p, eoff + 1)
+          eoff += 3
+          if eoff + name_len > list_end { return None }
+          if name_type == 0 {
+            return Some(p.slice(eoff, eoff + name_len).to_str())
+          }
+          eoff += name_len
+        }
+      }
+    }
+    off += ext_len
+  }
+  None
+}
+
+pub fn tls_seal_record(key_hex: str, iv_hex: str, seq: int, inner_ct: int, plaintext: Bytes) -> Bytes {
+  let key = pad_or_trunc(hex_to_bytes(key_hex), 32)
+  let nonce = make_record_nonce(iv_hex, seq)
+
+  let inner = ByteBuf.new()
+  if plaintext.len() > 0 {
+    inner.push_bytes(plaintext)
+  }
+  inner.push(inner_ct & 255)
+  let inner_bytes = inner.to_bytes()
+
+  let ciphertext = chacha20_xor(key, 1, nonce, inner_bytes)
+  let enc_len = ciphertext.len() + 16
+
+  let hdr_buf = ByteBuf.new()
+  hdr_buf.push(23)
+  hdr_buf.push(3)
+  hdr_buf.push(3)
+  hdr_buf.push((enc_len >> 8) & 255)
+  hdr_buf.push(enc_len & 255)
+  let header = hdr_buf.to_bytes()
+
+  let tag = compute_record_mac(key, nonce, header, ciphertext)
+
+  let out = ByteBuf.new()
+  out.push_bytes(header)
+  out.push_bytes(ciphertext)
+  out.push_bytes(tag)
+  out.to_bytes()
+}
+
+pub fn tls_open_record(key_hex: str, iv_hex: str, seq: int, record_bytes: Bytes) -> Result<TlsRecord, str> {
+  let rec = match decode_record(record_bytes) {
+    Ok(r) => r,
+    Err(_e) => return Err("bad_record_mac"),
+  }
+  if rec.content_type != 23 {
+    return Err("bad_record_mac")
+  }
+  let payload: Bytes = rec.payload
+  let plen = payload.len()
+  if plen < 17 {
+    return Err("bad_record_mac")
+  }
+  let header = record_bytes.slice(0, 5)
+  let ct_len = plen - 16
+  let ciphertext = payload.slice(0, ct_len)
+  let tag = payload.slice(ct_len, plen)
+
+  let key = pad_or_trunc(hex_to_bytes(key_hex), 32)
+  let nonce = make_record_nonce(iv_hex, seq)
+  let expected_tag = compute_record_mac(key, nonce, header, ciphertext)
+  if !ct_eq(tag, expected_tag) {
+    return Err("bad_record_mac")
+  }
+
+  let inner = chacha20_xor(key, 1, nonce, ciphertext)
+  // RFC 8446 Section 5.4: strip zero padding from the end to find inner content_type
+  let mut idx = inner.len() - 1
+  while idx >= 0 && (inner.get(idx) & 255) == 0 {
+    idx -= 1
+  }
+  if idx < 0 {
+    return Err("bad_record_mac")
+  }
+  let inner_ct = inner.get(idx) & 255
+  Ok(TlsRecord {
+    content_type: inner_ct,
+    legacy_version: rec.legacy_version,
+    payload: inner.slice(0, idx),
+  })
+}
+
+// --- Co-located Strict Tests ---
+
+pub fn encode_record_header_check(_x: int) -> int {
+  let rec = encode_record(23, Bytes.from_str("hello"))
+  if rec.len() == 10 && rec.get(0) == 23 && rec.get(1) == 3 && rec.get(2) == 3 && rec.get(3) == 0 && rec.get(4) == 5 {
+    1
+  } else {
+    0
+  }
+}
+
+example encode_record_header_check {
+  given 1 -> 1
+}
+
+pub fn decode_record_roundtrip_check(_x: int) -> int {
+  let raw = encode_record(22, Bytes.from_str("handshake-payload"))
+  match decode_record(raw) {
+    Ok(r) => if r.content_type == 22 && r.legacy_version == 771 && r.payload.to_str() == "handshake-payload" { 1 } else { 0 },
+    Err(_e) => 0,
+  }
+}
+
+example decode_record_roundtrip_check {
+  given 1 -> 1
+}
+
+pub fn decode_record_types_check(_x: int) -> int {
+  let r20 = decode_record(encode_record(20, hex_to_bytes("01")))
+  let r21 = decode_record(encode_record(21, hex_to_bytes("020a")))
+  let ok20 = match r20 { Ok(r) => r.content_type == 20 && r.payload.len() == 1, Err(_e) => false }
+  let ok21 = match r21 { Ok(r) => r.content_type == 21 && r.payload.len() == 2, Err(_e) => false }
+  if ok20 && ok21 { 1 } else { 0 }
+}
+
+example decode_record_types_check {
+  given 1 -> 1
+}
+
+pub fn decode_record_errors_check(_x: int) -> int {
+  let short_hdr = match decode_record(hex_to_bytes("160303")) {
+    Ok(_r) => false,
+    Err(e) => e == "truncated_record_header",
+  }
+  let bad_ct = match decode_record(hex_to_bytes("ff03030001aa")) {
+    Ok(_r) => false,
+    Err(e) => e == "invalid_content_type",
+  }
+  let short_pay = match decode_record(hex_to_bytes("1703030005aabb")) {
+    Ok(_r) => false,
+    Err(e) => e == "truncated_record_payload",
+  }
+  let overflow = match decode_record(hex_to_bytes("1703034500aabb")) {
+    Ok(_r) => false,
+    Err(e) => e == "record_overflow",
+  }
+  if short_hdr && bad_ct && short_pay && overflow { 1 } else { 0 }
+}
+
+example decode_record_errors_check {
+  given 1 -> 1
+}
+
+pub fn client_hello_structure_check(_x: int) -> int {
+  let rnd = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let ch = build_client_hello("example.com", rnd)
+  match decode_record(ch) {
+    Ok(r) => {
+      let p: Bytes = r.payload
+      let hs_ok = r.content_type == 22 && p.get(0) == 1 && p.get(4) == 3 && p.get(5) == 3
+      let rnd_ok = bytes_to_hex(p.slice(6, 38)) == rnd
+      // session_id len=0 at 38, cipher_suites len=4 at 39..40, suites 0x1303, 0x1301 at 41..44
+      let cs_ok = p.get(38) == 0 && p.get(40) == 4 && p.get(41) == 19 && p.get(42) == 3 && p.get(43) == 19 && p.get(44) == 1
+      // supported_versions 00 2b 00 03 02 03 04 at end of payload
+      let n = p.len()
+      let sv_ok = p.get(n - 7) == 0 && p.get(n - 6) == 43 && p.get(n - 2) == 3 && p.get(n - 1) == 4
+      if hs_ok && rnd_ok && cs_ok && sv_ok { 1 } else { 0 }
+    },
+    Err(_e) => 0,
+  }
+}
+
+example client_hello_structure_check {
+  given 1 -> 1
+}
+
+pub fn client_hello_sni_roundtrip_check(_x: int) -> int {
+  let rnd = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let ch1 = build_client_hello("api.brainstorm.dev", rnd)
+  let ch2 = build_client_hello("localhost", rnd)
+  let ok1 = match parse_client_hello_sni(ch1) {
+    Some(h) => h == "api.brainstorm.dev",
+    None => false,
+  }
+  let ok2 = match parse_client_hello_sni(ch2) {
+    Some(h) => h == "localhost",
+    None => false,
+  }
+  if ok1 && ok2 { 1 } else { 0 }
+}
+
+example client_hello_sni_roundtrip_check {
+  given 1 -> 1
+}
+
+pub fn client_hello_sni_missing_check(_x: int) -> int {
+  let rnd = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  let no_sni = build_client_hello("", rnd)
+  let app_rec = encode_record(23, Bytes.from_str("not-a-handshake"))
+  let ok1 = match parse_client_hello_sni(no_sni) { Some(_h) => false, None => true }
+  let ok2 = match parse_client_hello_sni(app_rec) { Some(_h) => false, None => true }
+  let ok3 = match parse_client_hello_sni(hex_to_bytes("160303")) { Some(_h) => false, None => true }
+  if ok1 && ok2 && ok3 { 1 } else { 0 }
+}
+
+example client_hello_sni_missing_check {
+  given 1 -> 1
+}
+
+pub fn tls_seal_open_roundtrip_check(_x: int) -> int {
+  let key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let iv = "0102030405060708090a0b0c"
+  let pt = Bytes.from_str("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n")
+  let sealed = tls_seal_record(key, iv, 0, 23, pt)
+  // 5-byte header + pt.len() + 1-byte inner_ct + 16-byte MAC
+  if sealed.len() != 5 + pt.len() + 17 { return 0 }
+  if sealed.get(0) != 23 { return 0 }
+  match tls_open_record(key, iv, 0, sealed) {
+    Ok(r) => if r.content_type == 23 && r.payload.to_str() == pt.to_str() { 1 } else { 0 },
+    Err(_e) => 0,
+  }
+}
+
+example tls_seal_open_roundtrip_check {
+  given 1 -> 1
+}
+
+pub fn tls_seal_open_inner_handshake_check(_x: int) -> int {
+  let key = "1111111111111111111111111111111111111111111111111111111111111111"
+  let iv = "aabbccddeeff001122334455"
+  let sealed_hs = tls_seal_record(key, iv, 7, 22, Bytes.from_str("EncryptedExtensions"))
+  let sealed_empty = tls_seal_record(key, iv, 8, 21, Bytes.alloc(0))
+  let ok1 = match tls_open_record(key, iv, 7, sealed_hs) {
+    Ok(r) => r.content_type == 22 && r.payload.to_str() == "EncryptedExtensions",
+    Err(_e) => false,
+  }
+  let ok2 = match tls_open_record(key, iv, 8, sealed_empty) {
+    Ok(r) => r.content_type == 21 && r.payload.len() == 0,
+    Err(_e) => false,
+  }
+  if ok1 && ok2 { 1 } else { 0 }
+}
+
+example tls_seal_open_inner_handshake_check {
+  given 1 -> 1
+}
+
+pub fn tls_tamper_ciphertext_check(_x: int) -> int {
+  let key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let iv = "0102030405060708090a0b0c"
+  let sealed = tls_seal_record(key, iv, 1, 23, Bytes.from_str("sensitive-tls-payload"))
+  let tampered = sealed.slice(0, sealed.len())
+  tampered.set(6, (tampered.get(6) ^ 1) & 255)
+  match tls_open_record(key, iv, 1, tampered) {
+    Ok(_r) => 0,
+    Err(e) => if e == "bad_record_mac" { 1 } else { 0 },
+  }
+}
+
+example tls_tamper_ciphertext_check {
+  given 1 -> 1
+}
+
+pub fn tls_tamper_mac_and_aad_check(_x: int) -> int {
+  let key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let iv = "0102030405060708090a0b0c"
+  let sealed = tls_seal_record(key, iv, 2, 23, Bytes.from_str("integrity-check"))
+
+  let bad_mac = sealed.slice(0, sealed.len())
+  let last = bad_mac.len() - 1
+  bad_mac.set(last, (bad_mac.get(last) ^ 128) & 255)
+  let mac_rej = match tls_open_record(key, iv, 2, bad_mac) {
+    Ok(_r) => false,
+    Err(e) => e == "bad_record_mac",
+  }
+
+  let bad_aad = sealed.slice(0, sealed.len())
+  bad_aad.set(2, 4)
+  let aad_rej = match tls_open_record(key, iv, 2, bad_aad) {
+    Ok(_r) => false,
+    Err(e) => e == "bad_record_mac",
+  }
+  if mac_rej && aad_rej { 1 } else { 0 }
+}
+
+example tls_tamper_mac_and_aad_check {
+  given 1 -> 1
+}
+
+pub fn tls_wrong_seq_and_key_check(_x: int) -> int {
+  let key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let wrong_key = "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  let iv = "0102030405060708090a0b0c"
+  let sealed = tls_seal_record(key, iv, 42, 23, Bytes.from_str("replay-protected"))
+  let seq_rej = match tls_open_record(key, iv, 43, sealed) {
+    Ok(_r) => false,
+    Err(e) => e == "bad_record_mac",
+  }
+  let key_rej = match tls_open_record(wrong_key, iv, 42, sealed) {
+    Ok(_r) => false,
+    Err(e) => e == "bad_record_mac",
+  }
+  if seq_rej && key_rej { 1 } else { 0 }
+}
+
+example tls_wrong_seq_and_key_check {
+  given 1 -> 1
+}
+
+pub fn tls_multi_seq_distinct_ct_check(_x: int) -> int {
+  let secret = hkdf_extract("000102030405060708090a0b0c", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b")
+  let key = hkdf_expand_label(secret, "key", Bytes.alloc(0), 32)
+  let iv = hkdf_expand_label(secret, "iv", Bytes.alloc(0), 12)
+  let pt = Bytes.from_str("same-message")
+  let s0 = tls_seal_record(key, iv, 0, 23, pt)
+  let s1 = tls_seal_record(key, iv, 1, 23, pt)
+  let s256 = tls_seal_record(key, iv, 256, 23, pt)
+  let diff_ok = bytes_to_hex(s0) != bytes_to_hex(s1) && bytes_to_hex(s1) != bytes_to_hex(s256)
+  let o0 = match tls_open_record(key, iv, 0, s0) { Ok(r) => r.payload.to_str() == "same-message", Err(_e) => false }
+  let o256 = match tls_open_record(key, iv, 256, s256) { Ok(r) => r.payload.to_str() == "same-message", Err(_e) => false }
+  if diff_ok && o0 && o256 { 1 } else { 0 }
+}
+
+example tls_multi_seq_distinct_ct_check {
+  given 1 -> 1
+}
+
+

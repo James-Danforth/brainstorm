@@ -1,0 +1,14 @@
+boundary allow { Cli }
+use core.datetime.{day_of_week, format_iso8601}
+use core.duration.{format_duration_ms, cron_matches}
+
+pub fn main() -> int {
+  let ts = 1798562873
+  let iso = format_iso8601(ts)
+  let dow = day_of_week(ts)
+  let dur = format_duration_ms(3661000)
+  let cron_ok = cron_matches("47 16 29 12 2", ts)
+  Cli.print("std.time smoke: iso={iso} dow={dow} dur={dur} cron={cron_ok}")
+  0
+}
+
