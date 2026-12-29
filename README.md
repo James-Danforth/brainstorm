@@ -118,7 +118,7 @@ brainstorm --project my-app run --release
 - **[Language Reference](docs/language.md)** — full syntax, types, operator precedence, Perceus ARC `with`, exhaustive `match`, `?`/`??`, `example` tests
 - **[CLI Reference](docs/cli.md)** — every subcommand, batch `apply` grammar, JSON schemas, and full diagnostic catalog (`E0201`–`E0304`)
 - **[Graph-First Workflows](docs/workflows.md)** — 1-shot `apply`, `map --apply` sketching, refactoring playbooks, `.bspkg`, `embed`, `--lib` FFI, AI skills
-- **[Standard Library Reference](docs/stdlib.md)** — built-in types, `Simd`/`Par`/`Json`/`Crypto`, host capabilities, and all 6 `std.*` packages
+- **[Standard Library Reference](docs/stdlib.md)** — built-in types (`StrBuf`, `BitSet`, `Arena`, `Map`, `IntMap`), `Simd`/`Par`/`Json`/`Crypto`, host capabilities, and all 17 `std.*` packages
 - **[Security & Capabilities](docs/security.md)** — two-layer static + runtime sandboxing, `brainstorm.toml` policies, `--dry-run`, runtime hardening
 - **[Compiler & Runtime Architecture](docs/architecture.md)** — 14-module self-hosted pipeline, Perceus ARC, entry-block `alloca` hoisting, `.o` cache, 4-target CI
 
