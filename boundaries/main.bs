@@ -515,6 +515,67 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
   0
 }
 
+fn print_help() {
+  Cli.print("brainstorm 0.1.3 (self-hosted native LLVM compiler)")
+  Cli.print("")
+  Cli.print("USAGE:")
+  Cli.print("  brainstorm [--project <dir>] <command> [options]")
+  Cli.print("")
+  Cli.print("PROJECT & GRAPH:")
+  Cli.print("  init <dir>             Scaffold a new Brainstorm project")
+  Cli.print("  brief                  Compact map + [todo] + failing test traces")
+  Cli.print("  map [--apply]          Print dependency map or apply a map sketch")
+  Cli.print("  show <sym>             Show symbol definition and callers")
+  Cli.print("  impact <sym>           Show transitive dependents of a symbol")
+  Cli.print("  search <query>         Zero-decode search across the project")
+  Cli.print("")
+  Cli.print("EDITING & PACKAGING:")
+  Cli.print("  apply [flags]          Atomic batch edit (file/put/rename/rm) + check/test/run")
+  Cli.print("  put <file::sym>        Replace or append a single symbol from stdin")
+  Cli.print("  rename <old> <new>     Rename a symbol across the project graph")
+  Cli.print("  rm <sym>               Remove a symbol")
+  Cli.print("  fmt                    Format all .bs source files")
+  Cli.print("  pack [out.bspkg]       Pack project into a compressed .bspkg archive")
+  Cli.print("  unpack <pkg> [dir]     Unpack a .bspkg archive")
+  Cli.print("  embed <file> <out.bs>  Embed a static asset as a pure .bs byte constant")
+  Cli.print("")
+  Cli.print("BUILD, TEST & RUN:")
+  Cli.print("  check [--json]         Type, purity, and capability check")
+  Cli.print("  test [--strict]        Run co-located example tests")
+  Cli.print("  build [--release|--lib] Compile native binary (-O3) or C-ABI library")
+  Cli.print("  run [--release|--dry-run] Build and execute project")
+  Cli.print("")
+  Cli.print("MAINTENANCE:")
+  Cli.print("  upgrade                Upgrade brainstorm, runtime, and stdlib to latest release")
+  Cli.print("  -V, --version          Print version information")
+  Cli.print("  -h, --help             Print this help message")
+}
+
+fn cmd_upgrade() -> int {
+  let is_win = match Env.get("USERPROFILE") {
+    Option.Some(u) => u != ""
+    Option.None => false
+  }
+  Cli.print("Upgrading brainstorm to the latest GitHub release...")
+  let res = if is_win {
+    Proc.exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.ps1 | iex"])
+  } else {
+    Proc.exec("sh", ["-c", "curl -fsSL https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.sh | sh"])
+  }
+  match res {
+    Result.Ok(out) => {
+      if out != "" {
+        Cli.print(out)
+      }
+      0
+    }
+    Result.Err(e) => {
+      Cli.print("error: upgrade failed: {e}")
+      1
+    }
+  }
+}
+
 pub fn main() -> int {
   let raw_args = Cli.args()
   let mut root = "."
@@ -609,12 +670,12 @@ pub fn main() -> int {
       i = i + 1
       continue
     }
-    if a == "--version" || a == "-V" {
-      Cli.print("brainstorm 0.1.0 (self-hosted)")
+    if a == "--version" || a == "-V" || a == "-v" {
+      Cli.print("brainstorm 0.1.3 (self-hosted)")
       return 0
     }
     if a == "--help" || a == "-h" {
-      Cli.print("brainstorm 0.1.0 (self-hosted) — init | brief | map | show | impact | search | pack | unpack | embed | put | rename | rm | apply | fmt | check | test | build | run")
+      print_help()
       return 0
     }
     pos = pos.push(a)
@@ -622,6 +683,15 @@ pub fn main() -> int {
   }
 
   let cmd = if pos.len() > 0 { pos[0] } else { "map" }
+
+  if cmd == "help" {
+    print_help()
+    return 0
+  }
+
+  if cmd == "upgrade" {
+    return cmd_upgrade()
+  }
 
   if cmd == "init" {
     let name = if pos.len() > 1 { pos[1] } else { "my-app" }

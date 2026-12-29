@@ -18,7 +18,14 @@ if (Test-Path $TmpDir) { Remove-Item -Recurse -Force $TmpDir }
 Invoke-WebRequest -Uri $Url -OutFile $TmpZip
 Expand-Archive -Path $TmpZip -DestinationPath $TmpDir -Force
 
-Copy-Item (Join-Path $TmpDir "brainstorm.exe") (Join-Path $BinDir "brainstorm.exe") -Force
+$DestExe = Join-Path $BinDir "brainstorm.exe"
+$OldExe = Join-Path $BinDir "brainstorm.exe.old"
+if (Test-Path $OldExe) { Remove-Item -Force $OldExe -ErrorAction SilentlyContinue }
+if (Test-Path $DestExe) {
+    try { Move-Item -Force $DestExe $OldExe -ErrorAction Stop } catch {}
+}
+Copy-Item (Join-Path $TmpDir "brainstorm.exe") $DestExe -Force
+if (Test-Path $OldExe) { Remove-Item -Force $OldExe -ErrorAction SilentlyContinue }
 Copy-Item -Recurse -Force (Join-Path $TmpDir "runtime") $InstallDir
 Copy-Item -Recurse -Force (Join-Path $TmpDir "stdlib") $InstallDir
 if (Test-Path (Join-Path $TmpDir "SKILL.md")) {
