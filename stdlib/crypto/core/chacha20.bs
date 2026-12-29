@@ -14,29 +14,11 @@ fn nibble_to_ascii(v: int) -> int {
 }
 
 pub fn hex_to_bytes(hex: str) -> Bytes {
-  let n = hex.len() / 2
-  let out = Bytes.alloc(n)
-  let mut i = 0
-  while i < n {
-    let hi = hex_nibble(hex.byte_at(i * 2))
-    let lo = hex_nibble(hex.byte_at(i * 2 + 1))
-    out.set(i, (hi << 4) | lo)
-    i += 1
-  }
-  out
+  Bytes.from_hex(hex)
 }
 
 pub fn bytes_to_hex(b: Bytes) -> str {
-  let n = b.len()
-  let out = Bytes.alloc(n * 2)
-  let mut i = 0
-  while i < n {
-    let v = b.get(i) & 255
-    out.set(i * 2, nibble_to_ascii(v >> 4))
-    out.set(i * 2 + 1, nibble_to_ascii(v & 15))
-    i += 1
-  }
-  out.to_str()
+  b.to_hex()
 }
 
 fn rotl32(v: int, n: int) -> int {

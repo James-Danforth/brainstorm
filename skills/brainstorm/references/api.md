@@ -13,11 +13,12 @@ Map:      Map.new() .set(str, T)/.remove(str)->Map .get(str)->Option<T>
           .has(str)->bool .len()->int .keys()->List<str>
 IntMap:   IntMap.new() .set(int, int)/.remove(int)->IntMap .get(int)->Option<int>
           .has(int)->bool .len()->int .keys()->List<int>
-Bytes:    Bytes.alloc(n)/.from_str(s) .get(i)->int .set(i, v) .len()->int
-          .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str
+Bytes:    Bytes.alloc(n)/.from_str(s)/.from_hex(h) .get(i)->int .set(i, v) .len()->int
+          .slice(s, e)->Bytes .append(b)->Bytes .read_i32(o)->int .write_i32(o, v) .to_str()->str .to_hex()->str
 ByteBuf:  ByteBuf.new() .push(b) .push_bytes(bs) .len()->int .to_bytes()->Bytes .to_list()->List<int>
 StrBuf:   StrBuf.new() .push(s) .push_line(s) .push_int(n) .push_byte(b) .len()->int .to_str()->str .clear()
 BitSet:   BitSet.alloc(n_bits) .set(i) .clear(i) .test(i)->bool .count()->int .reset() .len()->int
+Arena:    Arena.begin() Arena.end() Arena.used()->int Arena.persist_str(s)->str Arena.persist_bytes(b)->Bytes
 IntBuf:   IntBuf.alloc(n)/.from(xs) .get(i)->int .set(i, v) .len()->int
 FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
 ```

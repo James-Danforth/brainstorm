@@ -67,6 +67,81 @@
 static BS_TLS void* g_enum_pool[BS_ENUM_POOL_MAX];
 static BS_TLS int g_enum_pool_top = 0;
 
+// ---- Thread-Local Scoped Bump-Pointer Arena (`Arena.begin` / `Arena.end`) ----
+#define BS_ARENA_SLAB_SIZE (64 * 1024)
+typedef struct BsArenaChunk {
+    struct BsArenaChunk* next;
+    size_t cap;
+    size_t used;
+    uint8_t data[1];
+} BsArenaChunk;
+
+static BS_TLS int g_arena_depth = 0;
+static BS_TLS BsArenaChunk* g_arena_head = NULL;
+static BS_TLS BsArenaChunk* g_arena_cur = NULL;
+static BS_TLS int64_t g_arena_total_used = 0;
+
+static BsArenaChunk* arena_new_chunk(size_t min_bytes) {
+    size_t cap = BS_ARENA_SLAB_SIZE;
+    if (min_bytes > cap) cap = (min_bytes + 4095) & ~(size_t)4095;
+    BsArenaChunk* c = (BsArenaChunk*)malloc(sizeof(BsArenaChunk) + cap);
+    if (!c) { fprintf(stderr, "[brainstorm] arena oom\n"); exit(1); }
+    c->next = NULL;
+    c->cap = cap;
+    c->used = 0;
+    return c;
+}
+
+static inline int bs_kind_arena_safe(uint32_t kind) {
+    return kind == BS_KIND_STR || kind == BS_KIND_BYTES || kind == BS_KIND_INTBUF ||
+           kind == BS_KIND_FLOATBUF || kind == BS_KIND_RECORD || kind == BS_KIND_ENUM ||
+           kind == BS_KIND_ENUM2 || kind == BS_KIND_BITSET;
+}
+
+static void* arena_alloc_bytes(size_t total, int zero_fill) {
+    size_t aligned = (total + 7) & ~(size_t)7;
+    if (!g_arena_cur || g_arena_cur->used + aligned > g_arena_cur->cap) {
+        BsArenaChunk* nc = arena_new_chunk(aligned);
+        if (g_arena_cur) g_arena_cur->next = nc;
+        else g_arena_head = nc;
+        g_arena_cur = nc;
+    }
+    void* p = (void*)(g_arena_cur->data + g_arena_cur->used);
+    g_arena_cur->used += aligned;
+    g_arena_total_used += (int64_t)aligned;
+    if (zero_fill) memset(p, 0, total);
+    return p;
+}
+
+void bs_arena_begin(void) {
+    g_arena_depth += 1;
+    if (g_arena_depth == 1 && !g_arena_head) {
+        g_arena_head = arena_new_chunk(BS_ARENA_SLAB_SIZE);
+        g_arena_cur = g_arena_head;
+    }
+}
+
+void bs_arena_end(void) {
+    if (g_arena_depth <= 0) return;
+    g_arena_depth -= 1;
+    if (g_arena_depth == 0 && g_arena_head) {
+        BsArenaChunk* extra = g_arena_head->next;
+        while (extra) {
+            BsArenaChunk* nxt = extra->next;
+            free(extra);
+            extra = nxt;
+        }
+        g_arena_head->next = NULL;
+        g_arena_head->used = 0;
+        g_arena_cur = g_arena_head;
+        g_arena_total_used = 0;
+    }
+}
+
+int64_t bs_arena_used(void) {
+    return g_arena_total_used;
+}
+
 typedef struct {
     int64_t  rc;    // >= 1 heap, -1 immortal static literal
     uint32_t kind;
@@ -98,6 +173,13 @@ static int g_security_denials = 0;
 // ---- Perceus ARC Core ----
 static inline void* bs_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_bytes) {
     size_t total = sizeof(BsHeader) + (size_t)(payload_bytes > 0 ? payload_bytes : 0);
+    if (g_arena_depth > 0 && bs_kind_arena_safe(kind)) {
+        BsHeader* hdr = (BsHeader*)arena_alloc_bytes(total, 0);
+        hdr->rc = -2;
+        hdr->kind = kind;
+        hdr->meta = meta;
+        return (void*)hdr;
+    }
     BsHeader* hdr = (BsHeader*)malloc(total);
     if (!hdr) {
         fprintf(stderr, "[brainstorm] out of memory\n");
@@ -111,6 +193,13 @@ static inline void* bs_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_b
 
 void* bs_alloc(uint32_t kind, uint32_t meta, int64_t payload_bytes) {
     size_t total = sizeof(BsHeader) + (size_t)(payload_bytes > 0 ? payload_bytes : 0);
+    if (g_arena_depth > 0 && bs_kind_arena_safe(kind)) {
+        BsHeader* hdr = (BsHeader*)arena_alloc_bytes(total, 1);
+        hdr->rc = -2;
+        hdr->kind = kind;
+        hdr->meta = meta;
+        return (void*)hdr;
+    }
     BsHeader* hdr = (BsHeader*)calloc(1, total);
     if (!hdr) {
         fprintf(stderr, "[brainstorm] out of memory\n");
@@ -587,6 +676,71 @@ void* bs_list_join(void* list_ptr, void* sep) {
     return p;
 }
 
+void* bs_arena_persist_str(void* s_ptr) {
+    int64_t len = 0;
+    const char* s = bs_str_cstr(s_ptr, &len);
+    if (len <= 0) return (void*)&BS_EMPTY_STR;
+    BsHeader* hdr = (BsHeader*)malloc(sizeof(BsHeader) + (size_t)len + 1);
+    if (!hdr) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
+    hdr->rc = 1;
+    hdr->kind = BS_KIND_STR;
+    hdr->meta = (uint32_t)len;
+    char* dst = (char*)(hdr + 1);
+    memcpy(dst, s, (size_t)len);
+    dst[len] = '\0';
+    return (void*)hdr;
+}
+
+void* bs_arena_persist_bytes(void* b_ptr) {
+    int64_t len = b_ptr ? (int64_t)((BsHeader*)b_ptr)->meta : 0;
+    BsHeader* hdr = (BsHeader*)malloc(sizeof(BsHeader) + (size_t)(len > 0 ? len : 0));
+    if (!hdr) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
+    hdr->rc = 1;
+    hdr->kind = BS_KIND_BYTES;
+    hdr->meta = (uint32_t)len;
+    if (len > 0) memcpy((char*)(hdr + 1), (const char*)b_ptr + sizeof(BsHeader), (size_t)len);
+    return (void*)hdr;
+}
+
+void* bs_bytes_to_hex(void* b_ptr) {
+    int64_t n = b_ptr ? (int64_t)((BsHeader*)b_ptr)->meta : 0;
+    if (n <= 0) return (void*)&BS_EMPTY_STR;
+    if (n > (int64_t)INT32_MAX / 2 - 1) {
+        fprintf(stderr, "[brainstorm] hex length overflow\n");
+        exit(1);
+    }
+    static const char HEX[17] = "0123456789abcdef";
+    void* p = bs_alloc_raw(BS_KIND_STR, (uint32_t)(n * 2), n * 2 + 1);
+    const uint8_t* src = (const uint8_t*)b_ptr + sizeof(BsHeader);
+    char* dst = (char*)p + sizeof(BsHeader);
+    for (int64_t i = 0; i < n; i++) {
+        uint8_t v = src[i];
+        dst[i * 2]     = HEX[v >> 4];
+        dst[i * 2 + 1] = HEX[v & 0x0f];
+    }
+    dst[n * 2] = '\0';
+    return p;
+}
+
+static inline uint8_t hex_nib_fast(unsigned char c) {
+    if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
+    if (c >= 'a' && c <= 'f') return (uint8_t)(c - 'a' + 10);
+    if (c >= 'A' && c <= 'F') return (uint8_t)(c - 'A' + 10);
+    return 0;
+}
+
+void* bs_bytes_from_hex(void* hex_s) {
+    int64_t hlen = 0;
+    const unsigned char* s = (const unsigned char*)bs_str_cstr(hex_s, &hlen);
+    int64_t n = hlen / 2;
+    void* p = bs_alloc_raw(BS_KIND_BYTES, (uint32_t)n, n);
+    uint8_t* dst = (uint8_t*)p + sizeof(BsHeader);
+    for (int64_t i = 0; i < n; i++) {
+        dst[i] = (uint8_t)((hex_nib_fast(s[i * 2]) << 4) | hex_nib_fast(s[i * 2 + 1]));
+    }
+    return p;
+}
+
 // ---- Bytes / IntBuf / FloatBuf ----
 void* bs_bytes_from_str(void* s) {
     int64_t len = 0;
@@ -817,6 +971,27 @@ void* bs_map_get(void* m, void* key) {
         void* cur = ks[idx];
         if (cur == NULL) return bs_enum_new(0, 0);
         if (cur != BS_MAP_TOMBSTONE && hs[idx] == kh && bs_str_eq(cur, key)) {
+            return bs_enum_new(1, vs[idx]);
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+void* bs_map_get_ptr(void* m, void* key) {
+    int64_t* b = (int64_t*)((char*)m + sizeof(BsHeader));
+    if (b[0] == 0) return bs_enum_new(0, 0);
+    int64_t cap = b[1];
+    void** ks = (void**)(uintptr_t)b[2];
+    int64_t* vs = (int64_t*)(uintptr_t)b[3];
+    uint64_t* hs = (uint64_t*)(uintptr_t)b[4];
+    uint64_t kh = bs_str_hash(key);
+    uint64_t mask = (uint64_t)(cap - 1);
+    uint64_t idx = kh & mask;
+    for (;;) {
+        void* cur = ks[idx];
+        if (cur == NULL) return bs_enum_new(0, 0);
+        if (cur != BS_MAP_TOMBSTONE && hs[idx] == kh && bs_str_eq(cur, key)) {
+            bs_inc_rc((void*)(uintptr_t)vs[idx]);
             return bs_enum_new(1, vs[idx]);
         }
         idx = (idx + 1) & mask;
