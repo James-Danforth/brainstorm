@@ -77,7 +77,7 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
   - `std.vec.index.{index_new, index_add, search_top_k_cosine}`
   - `std.vec.graph_ann.{build_nsw_graph, search_nsw_top_k}`
 - **`std.regex`** (linear-time Thompson NFA, ReDoS-proof):
-  - `std.regex.nfa.{regex_is_match, regex_find, regex_find_all, regex_replace_all}`
+  - `std.regex.nfa.{Nfa, RegexMatch, regex_compile, regex_exec_is_match, regex_exec_find, regex_exec_find_all, regex_exec_replace_all, regex_is_match, regex_find, regex_find_all, regex_replace_all}`
 - **`std.crypto`** (RFC 8439 ChaCha20 + HMAC-SHA256 AEAD + RFC 7519 JWT HS256 / Base64URL):
   - `std.crypto.aead.{seal_text, open_text, aead_encrypt, aead_decrypt, derive_key_bytes}`
   - `std.crypto.jwt.{b64url_encode, b64url_decode, jwt_sign_hs256, jwt_verify_hs256}`

@@ -583,7 +583,17 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   let lib_tag = if is_lib { "lib" } else { "bin" }
   let net_tag = if manifest.net { "net" } else { "nonet" }
   let rt_hash = Crypto.sha256("{lib_tag}:{net_tag}:{opt_flag}:{rt_src}").slice(0, 12)
-  let rt_obj = "{obj_dir}/bs_rt_{rt_hash}.o"
+  let home_dir = Env.get("USERPROFILE") ?? (Env.get("HOME") ?? "")
+  let rt_cache_dir = if home_dir != "" {
+    let gdir = "{home_dir}/.brainstorm/cache"
+    let _ = Fs.mkdir(gdir)
+    if Fs.is_dir(gdir) { gdir } else { obj_dir }
+  } else {
+    obj_dir
+  }
+  let rt_obj = "{rt_cache_dir}/bs_rt_{rt_hash}.o"
+  let mut batch_args: List<str> = ["--bs-batch"]
+  let mut batch_jobs = 0
   if !Fs.exists(rt_obj) {
     let def_flag = if is_lib {
       "-DBS_BUILD_LIB"
@@ -592,11 +602,16 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
     } else {
       ""
     }
-    let rerr = run_clang_obj(clang, rt_c_path, rt_obj, opt_flag, def_flag)
-    if rerr != "" {
-      Cli.print("clang bs_rt.c failed: {rerr}")
-      return 1
+    batch_args = batch_args.push("-c")
+    batch_args = batch_args.push(opt_flag)
+    batch_args = batch_args.push("-Wno-override-module")
+    if def_flag != "" {
+      batch_args = batch_args.push(def_flag)
     }
+    batch_args = batch_args.push(rt_c_path)
+    batch_args = batch_args.push("-o")
+    batch_args = batch_args.push(rt_obj)
+    batch_jobs = batch_jobs + 1
   }
 
   let pol_ll = emit_policy_ll(manifest)
@@ -605,18 +620,22 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   if !Fs.exists(pol_obj) {
     let pol_ll_path = "{ir_dir}/bs_policy.ll"
     let _ = Fs.write_text(pol_ll_path, pol_ll)
-    let perr = run_clang_obj(clang, pol_ll_path, pol_obj, opt_flag, "")
-    if perr != "" {
-      Cli.print("clang bs_policy.ll failed: {perr}")
-      return 1
+    if batch_jobs > 0 {
+      batch_args = batch_args.push("--bs-next")
     }
+    batch_args = batch_args.push("-c")
+    batch_args = batch_args.push(opt_flag)
+    batch_args = batch_args.push("-Wno-override-module")
+    batch_args = batch_args.push(pol_ll_path)
+    batch_args = batch_args.push("-o")
+    batch_args = batch_args.push(pol_obj)
+    batch_jobs = batch_jobs + 1
   }
 
   let iface_hash = compute_iface_hash(mods, entry_rel)
   let mut objs: List<str> = [rt_obj, pol_obj]
   let mut compiled = 0
   let mut cached = 0
-  let mut batch_args: List<str> = ["--bs-batch"]
   for m in mods {
     if m.fns.len() == 0 {
       continue
@@ -630,7 +649,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
       let ll = emit_module_ll(m, entry_rel, mods)
       let ll_path = "{ir_dir}/{sm}.ll"
       let _ = Fs.write_text(ll_path, ll)
-      if compiled > 0 {
+      if batch_jobs > 0 {
         batch_args = batch_args.push("--bs-next")
       }
       batch_args = batch_args.push("-c")
@@ -639,11 +658,12 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
       batch_args = batch_args.push(ll_path)
       batch_args = batch_args.push("-o")
       batch_args = batch_args.push(obj_path)
+      batch_jobs = batch_jobs + 1
       compiled = compiled + 1
     }
     objs = objs.push(obj_path)
   }
-  if compiled > 0 {
+  if batch_jobs > 0 {
     match Proc.exec(clang, batch_args) {
       Ok(_) => {}
       Err(e) => {

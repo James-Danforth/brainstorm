@@ -171,22 +171,30 @@ pub fn parse_http_request(raw: str) -> HttpReq {
 }
 
 pub fn format_http_response(res: HttpRes) -> str {
-  let reason = status_text(res.status)
-  let body_len = res.body.len()
-  let mut out = "HTTP/1.1 {res.status} {reason}\r\n"
-  out = out + "Content-Type: {res.content_type}\r\n"
-  out = out + "Content-Length: {body_len}\r\n"
-  out = out + "Connection: close\r\n"
+  let sb = StrBuf.new()
+  sb.push("HTTP/1.1 ")
+  sb.push_int(res.status)
+  sb.push(" ")
+  sb.push(status_text(res.status))
+  sb.push("\r\nContent-Type: ")
+  sb.push(res.content_type)
+  sb.push("\r\nContent-Length: ")
+  sb.push_int(res.body.len())
+  sb.push("\r\nConnection: close\r\n")
   let keys = res.headers.keys()
   let mut i = 0
   while i < keys.len() {
     let k = keys[i]
     let v = res.headers.get(k) ?? ""
-    out = out + "{k}: {v}\r\n"
+    sb.push(k)
+    sb.push(": ")
+    sb.push(v)
+    sb.push("\r\n")
     i += 1
   }
-  out = out + "\r\n" + res.body
-  out
+  sb.push("\r\n")
+  sb.push(res.body)
+  sb.to_str()
 }
 
 pub fn check_parse_request(kind: int) -> bool {

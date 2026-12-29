@@ -39,7 +39,7 @@ type NfaBuilder {
   res: int
 }
 
-type Nfa {
+pub type Nfa {
   op: IntBuf,
   arg: IntBuf,
   out1: IntBuf,
@@ -808,21 +808,22 @@ fn nfa_is_match(nfa: Nfa, text: str) -> bool {
 }
 
 // ============================================================================
-// Public Regex API
+// Public Regex API (both one-shot and pre-compiled reusable Nfa)
 // ============================================================================
 
-pub fn regex_is_match(pattern: str, text: str) -> bool {
-  let nfa = compile_nfa(pattern)
+pub fn regex_compile(pattern: str) -> Nfa {
+  compile_nfa(pattern)
+}
+
+pub fn regex_exec_is_match(nfa: Nfa, text: str) -> bool {
   nfa_is_match(nfa, text)
 }
 
-pub fn regex_find(pattern: str, text: str) -> RegexMatch {
-  let nfa = compile_nfa(pattern)
+pub fn regex_exec_find(nfa: Nfa, text: str) -> RegexMatch {
   nfa_find_from(nfa, text, 0)
 }
 
-pub fn regex_find_all(pattern: str, text: str) -> List<str> {
-  let nfa = compile_nfa(pattern)
+pub fn regex_exec_find_all(nfa: Nfa, text: str) -> List<str> {
   let text_len = text.len()
   let mut out: List<str> = []
   let mut pos = 0
@@ -841,34 +842,48 @@ pub fn regex_find_all(pattern: str, text: str) -> List<str> {
   out
 }
 
-pub fn regex_replace_all(pattern: str, text: str, repl: str) -> str {
-  let nfa = compile_nfa(pattern)
+pub fn regex_exec_replace_all(nfa: Nfa, text: str, repl: str) -> str {
   let text_len = text.len()
-  let buf = ByteBuf.new()
-  let repl_bytes = Bytes.from_str(repl)
+  let sb = StrBuf.new()
   let mut pos = 0
   while pos <= text_len {
     let m = nfa_find_from(nfa, text, pos)
     if !m.matched {
       if pos < text_len {
-        buf.push_bytes(Bytes.from_str(text.slice(pos, text_len)))
+        sb.push(text.slice(pos, text_len))
       }
       break
     }
     if m.start > pos {
-      buf.push_bytes(Bytes.from_str(text.slice(pos, m.start)))
+      sb.push(text.slice(pos, m.start))
     }
-    buf.push_bytes(repl_bytes)
+    sb.push(repl)
     if m.end > m.start {
       pos = m.end
     } else {
       if m.end < text_len {
-        buf.push(text.byte_at(m.end))
+        sb.push_byte(text.byte_at(m.end))
       }
       pos = m.end + 1
     }
   }
-  buf.to_bytes().to_str()
+  sb.to_str()
+}
+
+pub fn regex_is_match(pattern: str, text: str) -> bool {
+  nfa_is_match(compile_nfa(pattern), text)
+}
+
+pub fn regex_find(pattern: str, text: str) -> RegexMatch {
+  nfa_find_from(compile_nfa(pattern), text, 0)
+}
+
+pub fn regex_find_all(pattern: str, text: str) -> List<str> {
+  regex_exec_find_all(compile_nfa(pattern), text)
+}
+
+pub fn regex_replace_all(pattern: str, text: str, repl: str) -> str {
+  regex_exec_replace_all(compile_nfa(pattern), text, repl)
 }
 
 // ============================================================================

@@ -324,6 +324,8 @@ int8_t bs_str_contains(void* a, void* b) {
     const char* sa = bs_str_cstr(a, &la);
     const char* sb = bs_str_cstr(b, &lb);
     if (lb == 0) return 1;
+    if (lb > la) return 0;
+    if (lb == 1) return memchr(sa, (unsigned char)sb[0], (size_t)la) != NULL ? 1 : 0;
     return strstr(sa, sb) != NULL ? 1 : 0;
 }
 
@@ -516,6 +518,27 @@ void* bs_str_split(void* a, void* sep) {
     if (ls == 0) {
         void* l = bs_list_alloc(1);
         bs_list_data(l)[0] = (int64_t)(uintptr_t)bs_str_new(sa, la);
+        return l;
+    }
+    if (ls == 1) {
+        unsigned char delim = (unsigned char)ss[0];
+        int64_t parts = 1;
+        const char* end = sa + la;
+        const char* cur = sa;
+        const char* hit;
+        while (cur < end && (hit = (const char*)memchr(cur, delim, (size_t)(end - cur))) != NULL) {
+            parts++;
+            cur = hit + 1;
+        }
+        void* l = bs_list_alloc(parts);
+        int64_t* items = bs_list_data(l);
+        int64_t idx = 0;
+        cur = sa;
+        while (cur < end && (hit = (const char*)memchr(cur, delim, (size_t)(end - cur))) != NULL) {
+            items[idx++] = (int64_t)(uintptr_t)bs_str_new(cur, (int64_t)(hit - cur));
+            cur = hit + 1;
+        }
+        items[idx] = (int64_t)(uintptr_t)bs_str_new(cur, (int64_t)(end - cur));
         return l;
     }
     int64_t parts = 1;
@@ -758,6 +781,10 @@ int64_t bs_str_index_of(void* s_ptr, void* sub_ptr) {
     const char* sub = bs_str_cstr(sub_ptr, &sublen);
     if (sublen == 0) return 0;
     if (sublen > slen) return -1;
+    if (sublen == 1) {
+        const char* hit = (const char*)memchr(s, (unsigned char)sub[0], (size_t)slen);
+        return hit ? (int64_t)(hit - s) : -1;
+    }
     const char* hit = strstr(s, sub);
     if (!hit) return -1;
     int64_t off = (int64_t)(hit - s);
@@ -1808,7 +1835,7 @@ void* bs_proc_exec_batch(void* cmd_s, void* arg_lists) {
         return bs_enum_new(ok ? 1 : 0, (int64_t)(uintptr_t)res_str);
     }
     int64_t nthreads = bs_par_num_cpus();
-    if (nthreads > 8) nthreads = 8;
+    if (nthreads > 16) nthreads = 16;
     if (nthreads > n_jobs) nthreads = n_jobs;
     if (nthreads < 1) nthreads = 1;
 
@@ -1821,7 +1848,7 @@ void* bs_proc_exec_batch(void* cmd_s, void* arg_lists) {
     ctx.err_lens = (size_t*)calloc((size_t)n_jobs, sizeof(size_t));
 
 #ifdef _WIN32
-    HANDLE threads[8];
+    HANDLE threads[16];
     int64_t launched = 0;
     for (int64_t t = 0; t < nthreads; t++) {
         HANDLE th = CreateThread(NULL, 0, proc_batch_worker, &ctx, 0, NULL);
@@ -1832,7 +1859,7 @@ void* bs_proc_exec_batch(void* cmd_s, void* arg_lists) {
         for (int64_t t = 0; t < launched; t++) CloseHandle(threads[t]);
     }
 #else
-    pthread_t threads[8];
+    pthread_t threads[16];
     int64_t launched = 0;
     for (int64_t t = 0; t < nthreads; t++) {
         if (pthread_create(&threads[launched], NULL, proc_batch_worker, &ctx) == 0) {
@@ -2422,6 +2449,10 @@ void* bs_strbuf_new(void) {
 }
 
 static inline void strbuf_reserve(int64_t* body, int64_t need) {
+    if (need > (int64_t)INT32_MAX - 1) {
+        fprintf(stderr, "[brainstorm] strbuf length overflow\n");
+        exit(1);
+    }
     int64_t cap = body[2];
     if (need <= cap) return;
     while (cap < need) cap *= 2;
@@ -2515,6 +2546,10 @@ void bs_strbuf_clear(void* sb) {
 // ---- Packed BitSet (1 bit per flag — 64x less memory than List<int>/IntBuf) ----
 void* bs_bitset_alloc(int64_t n_bits) {
     if (n_bits < 0) n_bits = 0;
+    if (n_bits > 1073741824LL) {
+        fprintf(stderr, "[brainstorm] bitset size overflow\n");
+        exit(1);
+    }
     int64_t words = (n_bits + 63) / 64;
     if (words < 1) words = 1;
     return bs_alloc(BS_KIND_BITSET, (uint32_t)n_bits, words * 8);
@@ -2621,7 +2656,10 @@ static void intmap_rehash_inplace(int64_t* b, int64_t ncap) {
 }
 
 void* bs_intmap_new(void) {
-    return bs_intmap_alloc_cap(16);
+    void* p = bs_alloc_raw(BS_KIND_INTMAP, 0, 48);
+    int64_t* b = (int64_t*)((char*)p + sizeof(BsHeader));
+    b[0] = 0; b[1] = 0; b[2] = 0; b[3] = 0; b[4] = 0; b[5] = 0;
+    return p;
 }
 
 void* bs_intmap_set(void* m, int64_t key, int64_t val) {
@@ -2631,7 +2669,7 @@ void* bs_intmap_set(void* m, int64_t key, int64_t val) {
     int64_t* ov = (int64_t*)(uintptr_t)ob[3];
     uint8_t* ost = (uint8_t*)(uintptr_t)ob[4];
 
-    int64_t ncap = ocap < 16 ? 16 : ocap;
+    int64_t ncap = ocap < 8 ? 8 : ocap;
     while ((olen + 1) * 10 >= ncap * 7) ncap *= 2;
     void* fresh = bs_intmap_alloc_cap(ncap);
     int64_t* nb = (int64_t*)((char*)fresh + sizeof(BsHeader));
@@ -2641,15 +2679,17 @@ void* bs_intmap_set(void* m, int64_t key, int64_t val) {
 
     int replaced = 0;
     int64_t live = 0;
-    for (int64_t i = 0; i < ocap; i++) {
-        if (ost[i] == 1) {
-            if (ok[i] == key) {
-                intmap_insert_raw(nk, nv, nst, ncap, key, val);
-                replaced = 1;
-            } else {
-                intmap_insert_raw(nk, nv, nst, ncap, ok[i], ov[i]);
+    if (ost) {
+        for (int64_t i = 0; i < ocap; i++) {
+            if (ost[i] == 1) {
+                if (ok[i] == key) {
+                    intmap_insert_raw(nk, nv, nst, ncap, key, val);
+                    replaced = 1;
+                } else {
+                    intmap_insert_raw(nk, nv, nst, ncap, ok[i], ov[i]);
+                }
+                live++;
             }
-            live++;
         }
     }
     if (!replaced) {
@@ -2665,9 +2705,8 @@ void* bs_intmap_set_mut(void* m, int64_t key, int64_t val) {
     if (m && ((BsHeader*)m)->rc == 1) {
         int64_t* b = (int64_t*)((char*)m + sizeof(BsHeader));
         int64_t cap = b[1];
-        if ((b[5] + 1) * 10 >= cap * 7) {
-            int64_t ncap = ((b[0] + 1) * 10 >= cap * 7) ? (cap * 2) : cap;
-            if (ncap < 16) ncap = 16;
+        if (cap == 0 || (b[5] + 1) * 10 >= cap * 7) {
+            int64_t ncap = (cap == 0) ? 8 : (((b[0] + 1) * 10 >= cap * 7) ? (cap * 2) : cap);
             intmap_rehash_inplace(b, ncap);
             cap = b[1];
         }
