@@ -17,6 +17,13 @@ Brainstorm compiles directly to native machine code via LLVM (Perceus ARC memory
 
 ## Install
 
+**Using an AI Agent (Recommended):**
+
+Give your agent this prompt:
+```text
+Setup brainstorm with this link: https://github.com/James-Danforth/brainstorm and use the brainstorm skill.
+```
+
 **Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.ps1 | iex

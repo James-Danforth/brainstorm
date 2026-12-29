@@ -58,7 +58,7 @@ jobs:
           Copy-Item "dist\brainstorm.exe" "pkg\"
           Copy-Item "runtime\bs_rt.c" "pkg\runtime\"
           Copy-Item -Recurse -Force "stdlib\*" "pkg\stdlib\"
-          Copy-Item "SKILL.md", "LICENSE", "README.md" "pkg\"
+          Copy-Item "skills\brainstorm\SKILL.md", "LICENSE", "README.md" "pkg\"
           Get-ChildItem "pkg\stdlib" -Recurse -Include ".brainstorm","dist" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path "pkg\*" -DestinationPath "${{ matrix.asset }}" -Force
 
@@ -81,7 +81,7 @@ jobs:
           cp "$BIN" pkg/brainstorm
           cp runtime/bs_rt.c pkg/runtime/
           cp -r stdlib/* pkg/stdlib/
-          cp SKILL.md LICENSE README.md pkg/
+          cp skills/brainstorm/SKILL.md LICENSE README.md pkg/
           find pkg/stdlib -type d \( -name ".brainstorm" -o -name "dist" \) -exec rm -rf {} +
           tar -czf "${{ matrix.asset }}" -C pkg .
 
