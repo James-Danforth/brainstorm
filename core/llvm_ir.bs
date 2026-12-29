@@ -24,6 +24,7 @@ type IrCtx {
   fn_syms: Map<str, str>
   fn_rets: Map<str, str>
   fn_params: Map<str, List<ParamDecl>>
+  fn_tparams: Map<str, List<str>>
 }
 
 type ExprEmit {
@@ -234,9 +235,134 @@ fn opt_res_inner(ty: str) -> str {
   "str"
 }
 
-fn find_type_def(types: List<TypeDef>, name: str) -> List<FieldDecl> {
+fn is_generic_param(ty: str) -> bool {
+  ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90
+}
+
+fn base_type_name(ty: str) -> str {
+  let idx = ty.index_of("<")
+  if idx > 0 {
+    return ty.slice(0, idx)
+  }
+  ty
+}
+
+fn split_type_args(ty: str) -> List<str> {
+  let s = ty.index_of("<")
+  if s < 0 || !ty.ends_with(">") {
+    return []
+  }
+  let inner = ty.slice(s + 1, ty.len() - 1)
+  let mut out: List<str> = []
+  let mut cur: List<str> = []
+  let mut depth = 0
+  let mut i = 0
+  while i < inner.len() {
+    let ch = inner.slice(i, i + 1)
+    if ch == "<" { depth = depth + 1 }
+    if ch == ">" { depth = depth - 1 }
+    if ch == "," && depth == 0 {
+      out = out.push(cur.join("").trim())
+      cur = []
+    } else {
+      cur = cur.push(ch)
+    }
+    i = i + 1
+  }
+  if cur.len() > 0 {
+    out = out.push(cur.join("").trim())
+  }
+  out
+}
+
+fn subst_type(ty: str, tmap: Map<str, str>) -> str {
+  if tmap.has(ty) {
+    return tmap.get(ty) ?? ty
+  }
+  let base = base_type_name(ty)
+  let args = split_type_args(ty)
+  if args.len() == 0 {
+    return ty
+  }
+  let mut mapped: List<str> = []
+  for a in args {
+    mapped = mapped.push(subst_type(a, tmap))
+  }
+  let joined = mapped.join(", ")
+  "{base}<{joined}>"
+}
+
+fn infer_tmap(param_ty: str, arg_ty: str, tmap: Map<str, str>) -> Map<str, str> {
+  if is_generic_param(param_ty) && arg_ty != "" && !tmap.has(param_ty) {
+    return tmap.set(param_ty, arg_ty)
+  }
+  let pbase = base_type_name(param_ty)
+  let abase = base_type_name(arg_ty)
+  if pbase != abase {
+    return tmap
+  }
+  let pargs = split_type_args(param_ty)
+  let aargs = split_type_args(arg_ty)
+  let mut m = tmap
+  let mut i = 0
+  while i < pargs.len() && i < aargs.len() {
+    m = infer_tmap(pargs[i], aargs[i], m)
+    i = i + 1
+  }
+  m
+}
+
+fn box_to_i64(ctx: IrCtx, reg: str, from_ll: str) -> ExprEmit {
+  if from_ll == "i64" {
+    return ExprEmit { ctx: ctx, reg: reg, ll: "i64", bsty: "int" }
+  }
+  if from_ll == "double" {
+    let n = ctx.reg_n + 1
+    let r = "%r{n}"
+    let c = push_line(ctx with { reg_n: n }, "  {r} = bitcast double {reg} to i64")
+    return ExprEmit { ctx: c, reg: r, ll: "i64", bsty: "int" }
+  }
+  coerce(ctx, reg, from_ll, "i64")
+}
+
+fn unbox_from_i64(ctx: IrCtx, reg: str, to_ll: str) -> ExprEmit {
+  if to_ll == "i64" {
+    return ExprEmit { ctx: ctx, reg: reg, ll: "i64", bsty: "int" }
+  }
+  if to_ll == "double" {
+    let n = ctx.reg_n + 1
+    let r = "%r{n}"
+    let c = push_line(ctx with { reg_n: n }, "  {r} = bitcast i64 {reg} to double")
+    return ExprEmit { ctx: c, reg: r, ll: "double", bsty: "float" }
+  }
+  coerce(ctx, reg, "i64", to_ll)
+}
+
+fn find_type_record(types: List<TypeDef>, name: str) -> Option<TypeDef> {
+  let b = base_type_name(name)
   for td in types {
-    if td.name == name {
+    if td.name == b {
+      return Option.Some(td)
+    }
+  }
+  Option.None
+}
+
+fn type_subst_map(td: TypeDef, concrete_ty: str) -> Map<str, str> {
+  let mut m: Map<str, str> = Map.new()
+  let args = split_type_args(concrete_ty)
+  let mut i = 0
+  while i < td.type_params.len() && i < args.len() {
+    m = m.set(td.type_params[i], args[i])
+    i = i + 1
+  }
+  m
+}
+
+fn find_type_def(types: List<TypeDef>, name: str) -> List<FieldDecl> {
+  let b = base_type_name(name)
+  for td in types {
+    if td.name == b {
       return td.fields
     }
   }
@@ -277,15 +403,16 @@ fn find_variant_payload(enums: List<EnumDef>, ename: str, vname: str) -> List<st
 }
 
 fn find_enum_def(enums: List<EnumDef>, ename: str) -> Option<EnumDef> {
+  let b = base_type_name(ename)
   for ed in enums {
-    if ed.name == ename {
+    if ed.name == b {
       return Option.Some(ed)
     }
   }
   Option.None
 }
 
-fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) -> ExprEmit {
+fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str, depth: int) -> ExprEmit {
   let mut c = ctx
   if bsty == "str" {
     let lp = coerce(c, lreg, lll, "ptr")
@@ -314,6 +441,47 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
   let rp = coerce(lp.ctx, rreg, rll, "ptr")
   c = rp.ctx
   let flds = find_type_def(c.all_types, bsty)
+  let ed_opt = find_enum_def(c.all_enums, bsty)
+  let is_opt = bsty.starts_with("Option<")
+  let is_res = bsty.starts_with("Result<")
+  let is_user_enum = match ed_opt {
+    Option.Some(_) => true
+    Option.None => false
+  }
+  let is_list = bsty.starts_with("List<")
+  if depth > 4 || (flds.len() == 0 && !is_user_enum && !is_opt && !is_res && !is_list) {
+    let rn = c.reg_n + 1
+    c = push_line(c with { reg_n: rn }, "  %r{rn} = icmp eq ptr {lp.reg}, {rp.reg}")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  }
+  let g_slot_n = c.reg_n + 1
+  let g_slot = "%r{g_slot_n}"
+  let g_same = c.reg_n + 2
+  let g_ln = c.reg_n + 3
+  let g_rn = c.reg_n + 4
+  let g_any = c.reg_n + 5
+  let gl1 = c.lbl_n + 1
+  let gl2 = c.lbl_n + 2
+  let gl3 = c.lbl_n + 3
+  let gl4 = c.lbl_n + 4
+  let l_gsame = "eqg_s_{gl1}"
+  let l_gchk = "eqg_c_{gl2}"
+  let l_gdeep = "eqg_d_{gl3}"
+  let l_gdone = "eqg_x_{gl4}"
+  c = c with { reg_n: g_any, lbl_n: gl4 }
+  c = push_line(c, "  {g_slot} = alloca i1")
+  c = push_line(c, "  store i1 false, ptr {g_slot}")
+  c = push_line(c, "  %r{g_same} = icmp eq ptr {lp.reg}, {rp.reg}")
+  c = push_line(c, "  br i1 %r{g_same}, label %{l_gsame}, label %{l_gchk}")
+  c = push_line(c, "{l_gsame}:")
+  c = push_line(c, "  store i1 true, ptr {g_slot}")
+  c = push_line(c, "  br label %{l_gdone}")
+  c = push_line(c, "{l_gchk}:")
+  c = push_line(c, "  %r{g_ln} = icmp eq ptr {lp.reg}, null")
+  c = push_line(c, "  %r{g_rn} = icmp eq ptr {rp.reg}, null")
+  c = push_line(c, "  %r{g_any} = or i1 %r{g_ln}, %r{g_rn}")
+  c = push_line(c, "  br i1 %r{g_any}, label %{l_gdone}, label %{l_gdeep}")
+  c = push_line(c, "{l_gdeep}:")
   if flds.len() > 0 {
     let mut acc = "true"
     let mut i = 0
@@ -330,7 +498,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{r2} = load {fll}, ptr %r{r1}")
       c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {rp.reg}, i64 {off}")
       c = push_line(c, "  %r{r4} = load {fll}, ptr %r{r3}")
-      let feq = emit_val_eq(c, "%r{r2}", fll, "%r{r4}", fll, fty)
+      let feq = emit_val_eq(c, "%r{r2}", fll, "%r{r4}", fll, fty, depth + 1)
       c = feq.ctx
       if acc == "true" {
         acc = feq.reg
@@ -341,14 +509,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       }
       i = i + 1
     }
-    return ExprEmit { ctx: c, reg: acc, ll: "i1", bsty: "bool" }
-  }
-  let ed_opt = find_enum_def(c.all_enums, bsty)
-  let is_opt = bsty.starts_with("Option<")
-  let is_res = bsty.starts_with("Result<")
-  let is_user_enum = match ed_opt {
-    Option.Some(_) => true
-    Option.None => false
+    c = push_line(c, "  store i1 {acc}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
   if is_user_enum || is_opt || is_res {
     let r1 = c.reg_n + 1
@@ -376,7 +542,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       }
     }
     if !has_payload {
-      return ExprEmit { ctx: c, reg: "%r{r5}", ll: "i1", bsty: "bool" }
+      c = push_line(c, "  store i1 %r{r5}, ptr {g_slot}")
+      c = push_line(c, "  br label %{l_gdone}")
+      c = push_line(c, "{l_gdone}:")
+      let gf = c.reg_n + 1
+      c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+      return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
     }
     let rslot_n = c.reg_n + 1
     let rslot = "%r{rslot_n}"
@@ -411,7 +582,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
       let cl = coerce(c, "%r{p2}", "i64", ill)
       let cr = coerce(cl.ctx, "%r{p4}", "i64", ill)
-      let peq = emit_val_eq(cr.ctx, cl.reg, ill, cr.reg, ill, inner)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ill, cr.reg, ill, inner, depth + 1)
       c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
     } else if is_res {
@@ -437,7 +608,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
       let cl = coerce(c, "%r{p2}", "i64", ok_ll)
       let cr = coerce(cl.ctx, "%r{p4}", "i64", ok_ll)
-      let peq = emit_val_eq(cr.ctx, cl.reg, ok_ll, cr.reg, ok_ll, ok_ty)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ok_ll, cr.reg, ok_ll, ok_ty, depth + 1)
       c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
       c = push_line(c, "{l_err}:")
@@ -452,7 +623,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
       c = push_line(c, "  %r{e4} = load i64, ptr %r{e3}")
       let cel = coerce(c, "%r{e2}", "i64", "ptr")
       let cer = coerce(cel.ctx, "%r{e4}", "i64", "ptr")
-      let eeq = emit_val_eq(cer.ctx, cel.reg, "ptr", cer.reg, "ptr", "str")
+      let eeq = emit_val_eq(cer.ctx, cel.reg, "ptr", cer.reg, "ptr", "str", depth + 1)
       c = push_line(eeq.ctx, "  store i1 {eeq.reg}, ptr {rslot}")
       c = push_line(c, "  br label %{l_done}")
     } else {
@@ -487,7 +658,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
                 c = push_line(c, "  %r{q4} = load i64, ptr %r{q3}")
                 let cl = coerce(c, "%r{q2}", "i64", pll)
                 let cr = coerce(cl.ctx, "%r{q4}", "i64", pll)
-                let peq = emit_val_eq(cr.ctx, cl.reg, pll, cr.reg, pll, pty)
+                let peq = emit_val_eq(cr.ctx, cl.reg, pll, cr.reg, pll, pty, depth + 1)
                 c = peq.ctx
                 if acc == "true" {
                   acc = peq.reg
@@ -514,7 +685,12 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "{l_done}:")
     let rfin = c.reg_n + 1
     c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
-    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+    c = push_line(c, "  store i1 %r{rfin}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
   if bsty.starts_with("List<") {
     let ety = list_elem_ty(bsty)
@@ -581,7 +757,7 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "  %r{g2} = load i64, ptr %r{gp2}")
     let cl = coerce(c, "%r{g1}", "i64", ell)
     let cr = coerce(cl.ctx, "%r{g2}", "i64", ell)
-    let eeq = emit_val_eq(cr.ctx, cl.reg, ell, cr.reg, ell, ety)
+    let eeq = emit_val_eq(cr.ctx, cl.reg, ell, cr.reg, ell, ety, depth + 1)
     c = push_line(eeq.ctx, "  br i1 {eeq.reg}, label %{l_next}, label %{l_done}")
     c = push_line(c, "{l_next}:")
     let rnxt = c.reg_n + 1
@@ -591,11 +767,18 @@ fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) 
     c = push_line(c, "{l_done}:")
     let rfin = c.reg_n + 1
     c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
-    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+    c = push_line(c, "  store i1 %r{rfin}, ptr {g_slot}")
+    c = push_line(c, "  br label %{l_gdone}")
+    c = push_line(c, "{l_gdone}:")
+    let gf = c.reg_n + 1
+    c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+    return ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
   }
-  let rn = c.reg_n + 1
-  c = push_line(c with { reg_n: rn }, "  %r{rn} = icmp eq ptr {lp.reg}, {rp.reg}")
-  ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  c = push_line(c, "  br label %{l_gdone}")
+  c = push_line(c, "{l_gdone}:")
+  let gf = c.reg_n + 1
+  c = push_line(c with { reg_n: gf }, "  %r{gf} = load i1, ptr {g_slot}")
+  ExprEmit { ctx: c, reg: "%r{gf}", ll: "i1", bsty: "bool" }
 }
 
 fn intern_str(ctx: IrCtx, s: str) -> ExprEmit {
@@ -1688,16 +1871,39 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rty = c.fn_rets.get(name) ?? "int"
         let rll = ty_to_ll(rty)
         let ps: List<ParamDecl> = c.fn_params.get(name) ?? []
+        if !c.fn_tparams.has(name) {
+          let mut cargs: List<str> = []
+          let mut i = 0
+          while i < args.len() {
+            let ae = emit_expr(c, args[i])
+            let pll = if i < ps.len() {
+              ty_to_ll(ps[i].ty)
+            } else {
+              ae.ll
+            }
+            let ca = coerce(ae.ctx, ae.reg, ae.ll, pll)
+            c = ca.ctx
+            cargs = cargs.push("{pll} {ca.reg}")
+            i = i + 1
+          }
+          let rn = c.reg_n + 1
+          let arg_str = cargs.join(", ")
+          c = push_line(c with { reg_n: rn }, "  %r{rn} = call {rll} @{sym}({arg_str})")
+          return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: rty }
+        }
+        let mut tmap: Map<str, str> = Map.new()
         let mut cargs: List<str> = []
         let mut i = 0
         while i < args.len() {
           let ae = emit_expr(c, args[i])
-          let pll = if i < ps.len() {
-            ty_to_ll(ps[i].ty)
+          let pty = if i < ps.len() { ps[i].ty } else { ae.bsty }
+          tmap = infer_tmap(pty, ae.bsty, tmap)
+          let pll = ty_to_ll(pty)
+          let ca = if is_generic_param(pty) {
+            box_to_i64(ae.ctx, ae.reg, ae.ll)
           } else {
-            ae.ll
+            coerce(ae.ctx, ae.reg, ae.ll, pll)
           }
-          let ca = coerce(ae.ctx, ae.reg, ae.ll, pll)
           c = ca.ctx
           cargs = cargs.push("{pll} {ca.reg}")
           i = i + 1
@@ -1705,7 +1911,13 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rn = c.reg_n + 1
         let arg_str = cargs.join(", ")
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call {rll} @{sym}({arg_str})")
-        return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: rty }
+        let concrete_rty = subst_type(rty, tmap)
+        let concrete_ll = ty_to_ll(concrete_rty)
+        if is_generic_param(rty) && concrete_ll != rll {
+          let ub = unbox_from_i64(c, "%r{rn}", concrete_ll)
+          return ExprEmit { ctx: ub.ctx, reg: ub.reg, ll: concrete_ll, bsty: concrete_rty }
+        }
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: concrete_rty }
       }
       return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "int" }
     }
@@ -1938,7 +2150,7 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         } else {
           re.bsty
         }
-        let eqr = emit_val_eq(c, le.reg, le.ll, re.reg, re.ll, eq_ty)
+        let eqr = emit_val_eq(c, le.reg, le.ll, re.reg, re.ll, eq_ty, 0)
         if op == "==" {
           return eqr
         }
@@ -2012,15 +2224,32 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
       let tp = coerce(te.ctx, te.reg, te.ll, "ptr")
       let flds = find_type_def(tp.ctx.all_types, te.bsty)
       let idx = find_field_idx(flds, field)
-      let fty = find_field_ty(flds, field)
-      let fll = ty_to_ll(fty)
+      let raw_fty = find_field_ty(flds, field)
+      let raw_fll = ty_to_ll(raw_fty)
       let off = 16 + idx * 8
       let r1 = tp.ctx.reg_n + 1
       let r2 = tp.ctx.reg_n + 2
       c = tp.ctx with { reg_n: r2 }
       c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {tp.reg}, i64 {off}")
-      c = push_line(c, "  %r{r2} = load {fll}, ptr %r{r1}")
-      ExprEmit { ctx: c, reg: "%r{r2}", ll: fll, bsty: fty }
+      c = push_line(c, "  %r{r2} = load {raw_fll}, ptr %r{r1}")
+      let mut out_fty = raw_fty
+      if te.bsty.contains("<") {
+        match find_type_record(c.all_types, te.bsty) {
+          Option.Some(td) => {
+            if td.type_params.len() > 0 {
+              let tm = type_subst_map(td, te.bsty)
+              out_fty = subst_type(raw_fty, tm)
+            }
+          }
+          Option.None => {}
+        }
+      }
+      let out_ll = ty_to_ll(out_fty)
+      if is_generic_param(raw_fty) && out_ll != raw_fll {
+        let ub = unbox_from_i64(c, "%r{r2}", out_ll)
+        return ExprEmit { ctx: ub.ctx, reg: ub.reg, ll: out_ll, bsty: out_fty }
+      }
+      ExprEmit { ctx: c, reg: "%r{r2}", ll: raw_fll, bsty: out_fty }
     }
     Expr.EList(items) => {
       let n = items.len()
@@ -2084,6 +2313,7 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
       let r0 = c.reg_n + 1
       let rptr = "%r{r0}"
       c = push_line(c with { reg_n: r0 }, "  {rptr} = call ptr @bs_alloc(i32 6, i32 {nf}, i64 {bytes})")
+      let mut tmap: Map<str, str> = Map.new()
       let mut i = 0
       while i < fnames.len() {
         let fnm = fnames[i]
@@ -2091,7 +2321,12 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         let fty = find_field_ty(flds, fnm)
         let fll = ty_to_ll(fty)
         let ve = emit_expr(c, fvals[i])
-        let cv = coerce(ve.ctx, ve.reg, ve.ll, fll)
+        tmap = infer_tmap(fty, ve.bsty, tmap)
+        let cv = if is_generic_param(fty) {
+          box_to_i64(ve.ctx, ve.reg, ve.ll)
+        } else {
+          coerce(ve.ctx, ve.reg, ve.ll, fll)
+        }
         c = cv.ctx
         if fll == "ptr" {
           c = push_line(c, "  call void @bs_inc_rc(ptr {cv.reg})")
@@ -2102,7 +2337,23 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         c = push_line(c, "  store {fll} {cv.reg}, ptr %r{rp}")
         i = i + 1
       }
-      ExprEmit { ctx: c, reg: rptr, ll: "ptr", bsty: tname }
+      let mut out_tname = tname
+      if !tname.contains("<") {
+        match find_type_record(c.all_types, tname) {
+          Option.Some(td) => {
+            if td.type_params.len() > 0 {
+              let mut targs: List<str> = []
+              for tp in td.type_params {
+                targs = targs.push(tmap.get(tp) ?? "int")
+              }
+              let joined = targs.join(", ")
+              out_tname = "{td.name}<{joined}>"
+            }
+          }
+          Option.None => {}
+        }
+      }
+      ExprEmit { ctx: c, reg: rptr, ll: "ptr", bsty: out_tname }
     }
     Expr.EWith(base, fnames, fvals) => {
       let be = emit_expr(c, base)
@@ -2568,6 +2819,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
   let mut fn_syms: Map<str, str> = Map.new()
   let mut fn_rets: Map<str, str> = Map.new()
   let mut fn_params: Map<str, List<ParamDecl>> = Map.new()
+  let mut fn_tparams: Map<str, List<str>> = Map.new()
   let mut next_tag = 10
   for am in all_mods {
     let sm = safe_mod_name(am.rel_path)
@@ -2593,6 +2845,9 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
         fn_syms = fn_syms.set(fd.name, sym)
         fn_rets = fn_rets.set(fd.name, fd.ret_ty)
         fn_params = fn_params.set(fd.name, fd.params)
+        if fd.type_params.len() > 0 {
+          fn_tparams = fn_tparams.set(fd.name, fd.type_params)
+        }
       }
     }
   }
@@ -2608,6 +2863,9 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     fn_syms = fn_syms.set(fd.name, sym)
     fn_rets = fn_rets.set(fd.name, fd.ret_ty)
     fn_params = fn_params.set(fd.name, fd.params)
+    if fd.type_params.len() > 0 {
+      fn_tparams = fn_tparams.set(fd.name, fd.type_params)
+    }
   }
   let mut decls: List<str> = []
   decls = decls.push(emit_runtime_decls())
@@ -2631,7 +2889,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
   for fd in m.fns {
     let sym = fn_syms.get(fd.name) ?? "bs_main"
     let rll = ty_to_ll(fd.ret_ty)
-    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params }
+    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams }
     let mut psig: List<str> = []
     for p in fd.params {
       let pll = ty_to_ll(p.ty)

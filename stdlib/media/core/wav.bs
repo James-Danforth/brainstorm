@@ -1,0 +1,282 @@
+// Pure Brainstorm RIFF/WAVE 16-bit PCM audio encoder & decoder.
+
+pub type WavAudio {
+  sample_rate: int,
+  channels: int,
+  samples: List<int>,
+}
+
+fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+}
+
+fn push_u32_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+  buf.push((v >> 16) & 255)
+  buf.push((v >> 24) & 255)
+}
+
+fn read_u16_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
+}
+
+fn read_u32_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) |
+    ((b.get(pos + 1) & 255) << 8) |
+    ((b.get(pos + 2) & 255) << 16) |
+    ((b.get(pos + 3) & 255) << 24)
+}
+
+fn match_fourcc(b: Bytes, pos: int, c0: int, c1: int, c2: int, c3: int) -> bool {
+  (b.get(pos) & 255) == c0 &&
+    (b.get(pos + 1) & 255) == c1 &&
+    (b.get(pos + 2) & 255) == c2 &&
+    (b.get(pos + 3) & 255) == c3
+}
+
+pub fn encode_wav(audio: WavAudio) -> Bytes {
+  let ch = if audio.channels > 0 { audio.channels } else { 1 }
+  let sr = if audio.sample_rate > 0 { audio.sample_rate } else { 44100 }
+  let samples: List<int> = audio.samples
+  let num_samples = samples.len()
+  let data_size = num_samples * 2
+  let chunk_size = 36 + data_size
+  let byte_rate = sr * ch * 2
+  let block_align = ch * 2
+
+  let out = ByteBuf.new()
+  // "RIFF"
+  out.push(82)
+  out.push(73)
+  out.push(70)
+  out.push(70)
+  push_u32_le(out, chunk_size)
+  // "WAVE"
+  out.push(87)
+  out.push(65)
+  out.push(86)
+  out.push(69)
+  // "fmt "
+  out.push(102)
+  out.push(109)
+  out.push(116)
+  out.push(32)
+  push_u32_le(out, 16)
+  push_u16_le(out, 1)
+  push_u16_le(out, ch)
+  push_u32_le(out, sr)
+  push_u32_le(out, byte_rate)
+  push_u16_le(out, block_align)
+  push_u16_le(out, 16)
+  // "data"
+  out.push(100)
+  out.push(97)
+  out.push(116)
+  out.push(97)
+  push_u32_le(out, data_size)
+
+  let mut i = 0
+  while i < num_samples {
+    let mut s = samples[i]
+    if s < -32768 { s = -32768 }
+    if s > 32767 { s = 32767 }
+    let u = s & 65535
+    push_u16_le(out, u)
+    i += 1
+  }
+  out.to_bytes()
+}
+
+pub fn decode_wav(raw: Bytes) -> Result<WavAudio, str> {
+  let n = raw.len()
+  if n < 12 {
+    return Err("wav input too short")
+  }
+  if !match_fourcc(raw, 0, 82, 73, 70, 70) {
+    return Err("invalid RIFF magic")
+  }
+  if !match_fourcc(raw, 8, 87, 65, 86, 69) {
+    return Err("invalid WAVE magic")
+  }
+
+  let mut has_fmt = false
+  let mut has_data = false
+  let mut channels = 0
+  let mut sample_rate = 0
+  let mut pcm_start = 0
+  let mut pcm_len = 0
+
+  let mut pos = 12
+  while pos + 8 <= n {
+    let chunk_size = read_u32_le(raw, pos + 4)
+    let data_start = pos + 8
+    let data_end = data_start + chunk_size
+    if data_end > n {
+      return Err("truncated wav chunk")
+    }
+
+    if match_fourcc(raw, pos, 102, 109, 116, 32) {
+      if chunk_size < 16 {
+        return Err("invalid fmt chunk size")
+      }
+      let audio_fmt = read_u16_le(raw, data_start)
+      if audio_fmt != 1 {
+        return Err("unsupported wav format: expected PCM (1)")
+      }
+      channels = read_u16_le(raw, data_start + 2)
+      if channels <= 0 {
+        return Err("invalid wav channel count")
+      }
+      sample_rate = read_u32_le(raw, data_start + 4)
+      if sample_rate <= 0 {
+        return Err("invalid wav sample rate")
+      }
+      let bits_per_sample = read_u16_le(raw, data_start + 14)
+      if bits_per_sample != 16 {
+        return Err("unsupported wav bit depth: expected 16-bit")
+      }
+      has_fmt = true
+    } else if match_fourcc(raw, pos, 100, 97, 116, 97) {
+      if (chunk_size % 2) != 0 {
+        return Err("odd 16-bit PCM data size")
+      }
+      pcm_start = data_start
+      pcm_len = chunk_size
+      has_data = true
+    }
+
+    // RIFF chunks are 2-byte word-aligned
+    pos = data_end + (chunk_size & 1)
+  }
+
+  if !has_fmt {
+    return Err("missing fmt chunk")
+  }
+  if !has_data {
+    return Err("missing data chunk")
+  }
+
+  let count = pcm_len / 2
+  let mut samples: List<int> = []
+  let mut i = 0
+  while i < count {
+    let u = read_u16_le(raw, pcm_start + i * 2)
+    let s = if u >= 32768 { u - 65536 } else { u }
+    samples = samples.push(s)
+    i += 1
+  }
+  Ok(WavAudio { sample_rate: sample_rate, channels: channels, samples: samples })
+}
+
+example decode_wav {
+  given Bytes.from_str("short") -> Err("wav input too short")
+  given Bytes.from_str("XXXX1234WAVE") -> Err("invalid RIFF magic")
+  given Bytes.from_str("RIFF1234XXXX") -> Err("invalid WAVE magic")
+}
+
+pub fn wav_roundtrip_check(case_id: int) -> bool {
+  if case_id == 0 {
+    // Mono roundtrip with signed extremes (-32768, -1, 0, 1, 32767)
+    let audio = WavAudio {
+      sample_rate: 44100,
+      channels: 1,
+      samples: [-32768, -1234, -1, 0, 1, 1234, 32767],
+    }
+    let raw = encode_wav(audio)
+    if raw.len() != 44 + 14 { return false }
+    match decode_wav(raw) {
+      Ok(dec) => {
+        let s: List<int> = dec.samples
+        dec.sample_rate == 44100 &&
+          dec.channels == 1 &&
+          s.len() == 7 &&
+          s[0] == -32768 &&
+          s[1] == -1234 &&
+          s[2] == -1 &&
+          s[3] == 0 &&
+          s[6] == 32767
+      },
+      Err(_e) => false,
+    }
+  } else if case_id == 1 {
+    // Stereo interleaved roundtrip
+    let audio = WavAudio {
+      sample_rate: 16000,
+      channels: 2,
+      samples: [1000, -1000, 2000, -2000],
+    }
+    let raw = encode_wav(audio)
+    match decode_wav(raw) {
+      Ok(dec) => {
+        let s: List<int> = dec.samples
+        dec.sample_rate == 16000 &&
+          dec.channels == 2 &&
+          s.len() == 4 &&
+          s[0] == 1000 &&
+          s[1] == -1000 &&
+          s[3] == -2000
+      },
+      Err(_e) => false,
+    }
+  } else if case_id == 2 {
+    // Extra JUNK (odd-length padded) and LIST chunks between fmt and data
+    let buf = ByteBuf.new()
+    buf.push_bytes(Bytes.from_str("RIFF"))
+    push_u32_le(buf, 68)
+    buf.push_bytes(Bytes.from_str("WAVE"))
+    // JUNK chunk with odd size 3 (+1 pad byte)
+    buf.push_bytes(Bytes.from_str("JUNK"))
+    push_u32_le(buf, 3)
+    buf.push(1)
+    buf.push(2)
+    buf.push(3)
+    buf.push(0)
+    // fmt chunk
+    buf.push_bytes(Bytes.from_str("fmt "))
+    push_u32_le(buf, 16)
+    push_u16_le(buf, 1)
+    push_u16_le(buf, 1)
+    push_u32_le(buf, 22050)
+    push_u32_le(buf, 44100)
+    push_u16_le(buf, 2)
+    push_u16_le(buf, 16)
+    // LIST chunk with 4 bytes
+    buf.push_bytes(Bytes.from_str("LIST"))
+    push_u32_le(buf, 4)
+    buf.push_bytes(Bytes.from_str("INFO"))
+    // data chunk with 2 samples: 500, -500
+    buf.push_bytes(Bytes.from_str("data"))
+    push_u32_le(buf, 4)
+    push_u16_le(buf, 500)
+    push_u16_le(buf, (-500) & 65535)
+    match decode_wav(buf.to_bytes()) {
+      Ok(dec) => {
+        let s: List<int> = dec.samples
+        dec.sample_rate == 22050 &&
+          dec.channels == 1 &&
+          s.len() == 2 &&
+          s[0] == 500 &&
+          s[1] == -500
+      },
+      Err(_e) => false,
+    }
+  } else {
+    // Reject non-PCM format (format = 3 IEEE float)
+    let raw = encode_wav(WavAudio { sample_rate: 8000, channels: 1, samples: [0] })
+    let bad = raw.slice(0, raw.len())
+    bad.set(20, 3)
+    match decode_wav(bad) {
+      Ok(_a) => false,
+      Err(e) => e == "unsupported wav format: expected PCM (1)",
+    }
+  }
+}
+
+example wav_roundtrip_check {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+}

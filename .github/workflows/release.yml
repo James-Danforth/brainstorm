@@ -50,7 +50,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\stage0.exe --project . check
           .\stage0.exe --project . build --release
-          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg")) {
+          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media")) {
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
@@ -74,7 +74,7 @@ jobs:
           ./stage0 --project . build --release
           BIN=$(ls dist/brainstorm* | head -n 1)
           chmod +x "$BIN"
-          for pkg in bsc db web vec regex crypto cli yaml redis pg; do
+          for pkg in bsc db web vec regex crypto cli yaml redis pg media; do
             "$BIN" --project "stdlib/$pkg" test --strict
           done
           mkdir -p pkg/runtime pkg/stdlib

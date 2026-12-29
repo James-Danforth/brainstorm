@@ -41,11 +41,29 @@ fn suggest_similar(needle: str, candidates: List<str>) -> str {
   ""
 }
 
+fn is_gen_ty(ty: str) -> bool {
+  ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90
+}
+
+fn base_ty(ty: str) -> str {
+  let idx = ty.index_of("<")
+  if idx > 0 {
+    return ty.slice(0, idx)
+  }
+  ty
+}
+
 fn types_compatible(expected: str, actual: str) -> bool {
   if expected == "" || actual == "" || expected == "Any" || actual == "Any" {
     return true
   }
+  if is_gen_ty(expected) || is_gen_ty(actual) {
+    return true
+  }
   if expected == actual {
+    return true
+  }
+  if base_ty(expected) == base_ty(actual) && (expected.contains("<") || actual.contains("<")) {
     return true
   }
   if expected == "Unit" && actual == "()" {
@@ -201,12 +219,13 @@ fn check_expr(ctx: CheckCtx, e: Expr) -> ExprCheck {
         let fe = check_expr(c, fv)
         c = fe.ctx
       }
-      if !c.types.has(tname) {
-        let hint = suggest_similar(tname, c.types.keys())
+      let bname = base_ty(tname)
+      if !c.types.has(bname) {
+        let hint = suggest_similar(bname, c.types.keys())
         c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: unknown record type `{tname}`{hint}")
         return ExprCheck { ctx: c, ty: tname }
       }
-      let flds: List<FieldDecl> = c.types.get(tname) ?? []
+      let flds: List<FieldDecl> = c.types.get(bname) ?? []
       let mut valid: List<str> = []
       for fd in flds {
         valid = valid.push(fd.name)

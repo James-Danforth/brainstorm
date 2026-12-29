@@ -86,3 +86,7 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
   - `std.redis.resp.{RespVal, encode_cmd, decode_resp, cmd_ping, cmd_auth, cmd_get, cmd_set, cmd_setex, cmd_del, cmd_incr, cmd_hset, cmd_hget, cmd_lpush, cmd_rpop, cmd_publish}`
 - **`std.pg`** (PostgreSQL Wire Protocol v3 encoder/decoder):
   - `std.pg.wire.{PgResult, encode_startup, encode_password, encode_query, encode_terminate, decode_messages, pg_row_get}`
+- **`std.media`** (standard WAV 16-bit PCM, 24-bit RGB BMP, and RFC 2083 PNG codecs):
+  - `std.media.wav.{WavAudio, encode_wav, decode_wav}`
+  - `std.media.bmp.{RgbImage, encode_bmp, decode_bmp}`
+  - `std.media.png.{adler32, png_crc32, encode_png, decode_png}`

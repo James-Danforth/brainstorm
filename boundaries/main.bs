@@ -516,7 +516,7 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
 }
 
 fn print_help() {
-  Cli.print("brainstorm 0.1.4 (self-hosted native LLVM compiler)")
+  Cli.print("brainstorm 0.1.5 (self-hosted native LLVM compiler)")
   Cli.print("")
   Cli.print("USAGE:")
   Cli.print("  brainstorm [--project <dir>] <command> [options]")
@@ -671,7 +671,7 @@ pub fn main() -> int {
       continue
     }
     if a == "--version" || a == "-V" || a == "-v" {
-      Cli.print("brainstorm 0.1.4 (self-hosted)")
+      Cli.print("brainstorm 0.1.5 (self-hosted)")
       return 0
     }
     if a == "--help" || a == "-h" {

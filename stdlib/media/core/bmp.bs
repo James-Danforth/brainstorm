@@ -1,0 +1,252 @@
+// Pure Brainstorm 24-bit uncompressed RGB BMP image encoder & decoder.
+
+pub type RgbImage {
+  width: int,
+  height: int,
+  pixels: Bytes,
+}
+
+fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+}
+
+fn push_u32_le(buf: ByteBuf, v: int) -> Unit {
+  buf.push(v & 255)
+  buf.push((v >> 8) & 255)
+  buf.push((v >> 16) & 255)
+  buf.push((v >> 24) & 255)
+}
+
+fn read_u16_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
+}
+
+fn read_u32_le(b: Bytes, pos: int) -> int {
+  (b.get(pos) & 255) |
+    ((b.get(pos + 1) & 255) << 8) |
+    ((b.get(pos + 2) & 255) << 16) |
+    ((b.get(pos + 3) & 255) << 24)
+}
+
+fn read_i32_le(b: Bytes, pos: int) -> int {
+  let u = read_u32_le(b, pos)
+  if u >= 2147483648 { u - 4294967296 } else { u }
+}
+
+pub fn encode_bmp(img: RgbImage) -> Bytes {
+  let w = if img.width > 0 { img.width } else { 0 }
+  let h = if img.height > 0 { img.height } else { 0 }
+  let row_bytes = w * 3
+  let row_pad = (4 - (row_bytes % 4)) % 4
+  let stride = row_bytes + row_pad
+  let pixel_data_size = stride * h
+  let file_size = 54 + pixel_data_size
+
+  let out = ByteBuf.new()
+  // 14-byte BITMAPFILEHEADER
+  out.push(66)
+  out.push(77)
+  push_u32_le(out, file_size)
+  push_u32_le(out, 0)
+  push_u32_le(out, 54)
+
+  // 40-byte BITMAPINFOHEADER
+  push_u32_le(out, 40)
+  push_u32_le(out, w)
+  push_u32_le(out, h)
+  push_u16_le(out, 1)
+  push_u16_le(out, 24)
+  push_u32_le(out, 0)
+  push_u32_le(out, pixel_data_size)
+  push_u32_le(out, 2835)
+  push_u32_le(out, 2835)
+  push_u32_le(out, 0)
+  push_u32_le(out, 0)
+
+  let src_px: Bytes = img.pixels
+  let plen = src_px.len()
+  // Bottom-up BGR rows with 4-byte alignment padding
+  let mut y = h - 1
+  while y >= 0 {
+    let mut x = 0
+    while x < w {
+      let idx = (y * w + x) * 3
+      let r = if idx < plen { src_px.get(idx) & 255 } else { 0 }
+      let g = if idx + 1 < plen { src_px.get(idx + 1) & 255 } else { 0 }
+      let b = if idx + 2 < plen { src_px.get(idx + 2) & 255 } else { 0 }
+      out.push(b)
+      out.push(g)
+      out.push(r)
+      x += 1
+    }
+    let mut p = 0
+    while p < row_pad {
+      out.push(0)
+      p += 1
+    }
+    y -= 1
+  }
+  out.to_bytes()
+}
+
+pub fn decode_bmp(raw: Bytes) -> Result<RgbImage, str> {
+  let n = raw.len()
+  if n < 54 {
+    return Err("bmp input too short")
+  }
+  if (raw.get(0) & 255) != 66 || (raw.get(1) & 255) != 77 {
+    return Err("invalid BMP magic")
+  }
+  let pixel_offset = read_u32_le(raw, 10)
+  let dib_size = read_u32_le(raw, 14)
+  if dib_size < 40 {
+    return Err("unsupported BMP DIB header")
+  }
+  let w = read_i32_le(raw, 18)
+  let raw_h = read_i32_le(raw, 22)
+  if w <= 0 || raw_h == 0 {
+    return Err("invalid BMP dimensions")
+  }
+  let top_down = raw_h < 0
+  let h = if top_down { 0 - raw_h } else { raw_h }
+
+  let planes = read_u16_le(raw, 26)
+  let bpp = read_u16_le(raw, 28)
+  let compression = read_u32_le(raw, 30)
+  if planes != 1 {
+    return Err("invalid BMP planes")
+  }
+  if bpp != 24 {
+    return Err("unsupported BMP bit depth: expected 24-bit")
+  }
+  if compression != 0 {
+    return Err("unsupported BMP compression: expected BI_RGB (0)")
+  }
+
+  let row_bytes = w * 3
+  let row_pad = (4 - (row_bytes % 4)) % 4
+  let stride = row_bytes + row_pad
+  let needed = pixel_offset + stride * h
+  if pixel_offset < 54 || needed > n {
+    return Err("truncated BMP pixel data")
+  }
+
+  let pixels = Bytes.alloc(w * h * 3)
+  let mut row = 0
+  while row < h {
+    let dst_y = if top_down { row } else { h - 1 - row }
+    let src_row = pixel_offset + row * stride
+    let dst_row = dst_y * w * 3
+    let mut x = 0
+    while x < w {
+      let b = raw.get(src_row + x * 3) & 255
+      let g = raw.get(src_row + x * 3 + 1) & 255
+      let r = raw.get(src_row + x * 3 + 2) & 255
+      pixels.set(dst_row + x * 3, r)
+      pixels.set(dst_row + x * 3 + 1, g)
+      pixels.set(dst_row + x * 3 + 2, b)
+      x += 1
+    }
+    row += 1
+  }
+  Ok(RgbImage { width: w, height: h, pixels: pixels })
+}
+
+example decode_bmp {
+  given Bytes.from_str("short") -> Err("bmp input too short")
+  given Bytes.alloc(54) -> Err("invalid BMP magic")
+}
+
+pub fn bmp_roundtrip_check(case_id: int) -> bool {
+  if case_id == 0 {
+    // 3x2 image (9 bytes/row -> 3 bytes padding -> stride 12)
+    let px = Bytes.alloc(18)
+    // Row 0: (255,0,0), (0,255,0), (0,0,255)
+    px.set(0, 255)
+    px.set(4, 255)
+    px.set(8, 255)
+    // Row 1: (10,20,30), (40,50,60), (70,80,90)
+    px.set(9, 10)
+    px.set(10, 20)
+    px.set(11, 30)
+    px.set(12, 40)
+    px.set(13, 50)
+    px.set(14, 60)
+    px.set(15, 70)
+    px.set(16, 80)
+    px.set(17, 90)
+    let raw = encode_bmp(RgbImage { width: 3, height: 2, pixels: px })
+    // 54 + 2 * 12 = 78 bytes
+    if raw.len() != 78 { return false }
+    if (raw.get(0) & 255) != 66 || (raw.get(1) & 255) != 77 { return false }
+    match decode_bmp(raw) {
+      Ok(img) => {
+        let dp: Bytes = img.pixels
+        if img.width != 3 || img.height != 2 || dp.len() != 18 { return false }
+        let mut i = 0
+        while i < 18 {
+          if (dp.get(i) & 255) != (px.get(i) & 255) { return false }
+          i += 1
+        }
+        true
+      },
+      Err(_e) => false,
+    }
+  } else if case_id == 1 {
+    // Top-down BMP (negative height = -2)
+    let px = Bytes.alloc(12)
+    // Row 0: (11,22,33), (44,55,66)
+    px.set(0, 11)
+    px.set(1, 22)
+    px.set(2, 33)
+    px.set(3, 44)
+    px.set(4, 55)
+    px.set(5, 66)
+    // Row 1: (77,88,99), (100,110,120)
+    px.set(6, 77)
+    px.set(7, 88)
+    px.set(8, 99)
+    px.set(9, 100)
+    px.set(10, 110)
+    px.set(11, 120)
+    let raw = encode_bmp(RgbImage { width: 2, height: 2, pixels: px })
+    // Flip height field (offset 22) to -2 (0xFFFFFFFE LE) so rows are read top-down
+    let td = raw.slice(0, raw.len())
+    td.set(22, 254)
+    td.set(23, 255)
+    td.set(24, 255)
+    td.set(25, 255)
+    match decode_bmp(td) {
+      Ok(img) => {
+        let dp: Bytes = img.pixels
+        img.width == 2 &&
+          img.height == 2 &&
+          (dp.get(0) & 255) == 77 &&
+          (dp.get(1) & 255) == 88 &&
+          (dp.get(2) & 255) == 99 &&
+          (dp.get(6) & 255) == 11 &&
+          (dp.get(7) & 255) == 22 &&
+          (dp.get(8) & 255) == 33
+      },
+      Err(_e) => false,
+    }
+  } else {
+    // Reject non-24-bit BMP
+    let raw = encode_bmp(RgbImage { width: 1, height: 1, pixels: Bytes.alloc(3) })
+    let bad = raw.slice(0, raw.len())
+    bad.set(28, 32)
+    match decode_bmp(bad) {
+      Ok(_i) => false,
+      Err(e) => e == "unsupported BMP bit depth: expected 24-bit",
+    }
+  }
+}
+
+example bmp_roundtrip_check {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+}
+
+

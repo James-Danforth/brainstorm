@@ -101,6 +101,7 @@ brainstorm --project my-app run --release
 | **`std.yaml`** | Pure YAML parser (nested mappings, sequences, comments, quotes), dot-path queries, JSON conversion & YAML dump | 19/19 |
 | **`std.redis`** | Pure RESP2/RESP3 protocol encoder/decoder + Redis command builders (`GET`, `SET`, `SETEX`, `HSET`, `LPUSH`, `PUBLISH`) | 27/27 |
 | **`std.pg`** | Pure PostgreSQL Wire Protocol v3 encoder/decoder (`Startup`, `Password`, `Query`, `RowDescription`, `DataRow`, `Error`) | 16/16 |
+| **`std.media`** | Standard media codecs: RIFF/WAVE 16-bit PCM audio, 24-bit RGB BMP, and RFC 2083 PNG (CRC32 + zlib/DEFLATE + Paeth/Sub/Up/Avg unfiltering) | 24/24 |
 
 ---
 

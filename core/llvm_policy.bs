@@ -54,6 +54,9 @@ pub fn ty_to_ll(ty: str) -> str {
   if ty == "bool" {
     return "i1"
   }
+  if ty.len() == 1 && ty.byte_at(0) >= 65 && ty.byte_at(0) <= 90 {
+    return "i64"
+  }
   "ptr"
 }
 

@@ -1,0 +1,6 @@
+[package]
+name = "media"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
