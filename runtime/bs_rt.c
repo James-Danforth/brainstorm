@@ -26,11 +26,14 @@
 #endif
 #else
 #include <dirent.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <spawn.h>
 #include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+extern char** environ;
 #ifdef BS_ENABLE_NET
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -1858,27 +1861,36 @@ static int run_single_proc(const char* cmd, void* args_list, char** out_buf, siz
         sb_append(out_buf, out_len, &ocap, "pipe failed", 11);
         return 0;
     }
-    pid_t pid = fork();
-    if (pid < 0) {
+    fcntl(pipefd[0], F_SETFD, FD_CLOEXEC);
+    fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
+    char** argv_exec = (char**)calloc((size_t)(argc_extra + 2), sizeof(char*));
+    if (!argv_exec) {
         close(pipefd[0]); close(pipefd[1]);
         size_t ocap = 0;
-        sb_append(out_buf, out_len, &ocap, "fork failed", 11);
+        sb_append(out_buf, out_len, &ocap, "oom", 3);
         return 0;
     }
-    if (pid == 0) {
-        close(pipefd[0]);
-        dup2(pipefd[1], STDOUT_FILENO);
-        dup2(pipefd[1], STDERR_FILENO);
-        close(pipefd[1]);
-        char** argv_exec = (char**)calloc((size_t)(argc_extra + 2), sizeof(char*));
-        argv_exec[0] = (char*)cmd;
-        for (int64_t i = 0; i < argc_extra; i++) {
-            argv_exec[i + 1] = (char*)bs_str_cstr((void*)(uintptr_t)items[i], NULL);
-        }
-        execvp(cmd, argv_exec);
-        _exit(127);
+    argv_exec[0] = (char*)cmd;
+    for (int64_t i = 0; i < argc_extra; i++) {
+        argv_exec[i + 1] = (char*)bs_str_cstr((void*)(uintptr_t)items[i], NULL);
     }
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
+    posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDERR_FILENO);
+    posix_spawn_file_actions_addclose(&actions, pipefd[0]);
+    posix_spawn_file_actions_addclose(&actions, pipefd[1]);
+    pid_t pid = 0;
+    int sp_rc = posix_spawnp(&pid, cmd, &actions, NULL, argv_exec, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    free(argv_exec);
     close(pipefd[1]);
+    if (sp_rc != 0) {
+        close(pipefd[0]);
+        size_t ocap = 0;
+        sb_append(out_buf, out_len, &ocap, "spawn failed", 12);
+        return 0;
+    }
     size_t ocap = 0;
     char chunk[4096];
     ssize_t nread;
