@@ -301,40 +301,46 @@ example cli_get_bool {
 }
 
 pub fn render_help(spec: CliSpec) -> str {
-  let mut lines: List<str> = []
-  lines = lines.push("{spec.name} {spec.version}")
+  let sb = StrBuf.new()
+  sb.push(spec.name)
+  sb.push(" ")
+  sb.push(spec.version)
   if spec.about.len() > 0 {
-    lines = lines.push(spec.about)
+    sb.push_byte(10)
+    sb.push(spec.about)
   }
-  lines = lines.push("")
-  lines = lines.push("USAGE:")
-  lines = lines.push("  {spec.name} [OPTIONS] [ARGS...]")
+  sb.push("\n\nUSAGE:\n  ")
+  sb.push(spec.name)
+  sb.push(" [OPTIONS] [ARGS...]")
   if spec.opts.len() > 0 {
-    lines = lines.push("")
-    lines = lines.push("OPTIONS:")
+    sb.push("\n\nOPTIONS:")
     let mut i = 0
     while i < spec.opts.len() {
       let o = spec.opts[i]
-      let mut left = "  "
+      sb.push("\n  ")
       if o.short.len() > 0 {
-        left = left + "-{o.short}, "
+        sb.push("-")
+        sb.push(o.short)
+        sb.push(", ")
       }
-      left = left + "--{o.name}"
+      sb.push("--")
+      sb.push(o.name)
       if !o.is_flag {
-        left = left + " <VAL>"
+        sb.push(" <VAL>")
       }
-      let mut line = left
       if o.desc.len() > 0 {
-        line = line + "  " + o.desc
+        sb.push("  ")
+        sb.push(o.desc)
       }
       if !o.is_flag && o.default_val.len() > 0 {
-        line = line + " (default: {o.default_val})"
+        sb.push(" (default: ")
+        sb.push(o.default_val)
+        sb.push(")")
       }
-      lines = lines.push(line)
       i += 1
     }
   }
-  lines.join("\n")
+  sb.to_str()
 }
 
 example render_help {

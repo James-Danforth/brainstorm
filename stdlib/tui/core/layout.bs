@@ -124,26 +124,30 @@ example render_box {
 }
 
 fn format_table_sep(widths: IntBuf, ncols: int) -> str {
-  let mut segs: List<str> = []
+  let sb = StrBuf.new()
+  sb.push("+-")
   let mut c = 0
   while c < ncols {
-    segs = segs.push(repeat_str("-", widths.get(c)))
+    if c > 0 { sb.push("-+-") }
+    sb.push(repeat_str("-", widths.get(c)))
     c += 1
   }
-  let mid = segs.join("-+-")
-  "+-{mid}-+"
+  sb.push("-+")
+  sb.to_str()
 }
 
 fn format_table_row(cells: List<str>, widths: IntBuf, ncols: int) -> str {
-  let mut padded: List<str> = []
+  let sb = StrBuf.new()
+  sb.push("| ")
   let mut c = 0
   while c < ncols {
+    if c > 0 { sb.push(" | ") }
     let cell = if c < cells.len() { cells[c] } else { "" }
-    padded = padded.push(pad_right(cell, widths.get(c)))
+    sb.push(pad_right(cell, widths.get(c)))
     c += 1
   }
-  let mid = padded.join(" | ")
-  "| {mid} |"
+  sb.push(" |")
+  sb.to_str()
 }
 
 pub fn render_table(headers: List<str>, rows: List<List<str>>) -> str {

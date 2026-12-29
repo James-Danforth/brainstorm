@@ -98,13 +98,13 @@ fn nsw_beam_search_raw(
   out_scores: FloatBuf
 ) -> int {
   if active_count <= 0 || ef <= 0 { return 0 }
-  let visited = IntBuf.alloc(active_count)
+  let visited = BitSet.alloc(active_count)
   let expanded = IntBuf.alloc(ef)
   let dim = idx.dim
   let mut len = 0
 
   let seed0 = if entry_id < active_count { entry_id } else { 0 }
-  visited.set(seed0, 1)
+  visited.set(seed0)
   let sc0 = Simd.dot_f64(idx.data, q_norm, seed0 * dim, 0, dim)
   len = beam_insert(out_ids, out_scores, expanded, len, ef, seed0, sc0)
 
@@ -116,8 +116,8 @@ fn nsw_beam_search_raw(
     if (stride % 5) == 0 { stride += 2 }
     let mut s = stride
     while s < active_count {
-      if visited.get(s) == 0 {
-        visited.set(s, 1)
+      if !visited.test(s) {
+        visited.set(s)
         let scs = Simd.dot_f64(idx.data, q_norm, s * dim, 0, dim)
         len = beam_insert(out_ids, out_scores, expanded, len, ef, s, scs)
       }
@@ -134,8 +134,8 @@ fn nsw_beam_search_raw(
     let mut i = 0
     while i < d {
       let nb = neighbors.get(base + i)
-      if nb < active_count && visited.get(nb) == 0 {
-        visited.set(nb, 1)
+      if nb < active_count && !visited.test(nb) {
+        visited.set(nb)
         let sc = Simd.dot_f64(idx.data, q_norm, nb * dim, 0, dim)
         len = beam_insert(out_ids, out_scores, expanded, len, ef, nb, sc)
       }

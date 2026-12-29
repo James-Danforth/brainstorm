@@ -63,15 +63,15 @@ pub fn push_hex32(buf: List<int>, hex: str) -> List<int> {
 }
 
 pub fn read_hex32(raw: Bytes, start: int) -> str {
-  let mut parts: List<str> = []
+  let sb = StrBuf.new()
   let mut i = 0
   while i < 32 {
     let b = raw.get(start + i)
-    parts = parts.push(nibble_hex(b >> 4))
-    parts = parts.push(nibble_hex(b & 15))
+    sb.push(nibble_hex(b >> 4))
+    sb.push(nibble_hex(b & 15))
     i = i + 1
   }
-  parts.join("")
+  sb.to_str()
 }
 
 pub fn push_str(buf: List<int>, s: str) -> List<int> {
