@@ -767,11 +767,15 @@ static inline uint64_t bs_str_hash(void* key) {
 static void* bs_map_alloc_cap(int64_t cap) {
     void* p = bs_alloc_raw(BS_KIND_MAP, 0, 48);
     int64_t* b = (int64_t*)((char*)p + sizeof(BsHeader));
+    void* ks = calloc((size_t)cap, sizeof(void*));
+    void* vs = malloc((size_t)cap * sizeof(int64_t));
+    void* hs = malloc((size_t)cap * sizeof(uint64_t));
+    if (!ks || !vs || !hs) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
     b[0] = 0;
     b[1] = cap;
-    b[2] = (int64_t)(uintptr_t)calloc((size_t)cap, sizeof(void*));
-    b[3] = (int64_t)(uintptr_t)malloc((size_t)cap * sizeof(int64_t));
-    b[4] = (int64_t)(uintptr_t)malloc((size_t)cap * sizeof(uint64_t));
+    b[2] = (int64_t)(uintptr_t)ks;
+    b[3] = (int64_t)(uintptr_t)vs;
+    b[4] = (int64_t)(uintptr_t)hs;
     b[5] = 0;
     return p;
 }
@@ -818,6 +822,14 @@ void* bs_map_new(void) {
 }
 
 void* bs_map_set(void* m, void* key, int64_t val) {
+    if (!m) {
+        void* fresh = bs_map_alloc_cap(8);
+        int64_t* nb = (int64_t*)((char*)fresh + sizeof(BsHeader));
+        bs_inc_rc(key);
+        map_insert_raw((void**)(uintptr_t)nb[2], (int64_t*)(uintptr_t)nb[3], (uint64_t*)(uintptr_t)nb[4], 8, key, val, bs_str_hash(key));
+        nb[0] = 1; nb[5] = 1;
+        return fresh;
+    }
     int64_t* ob = (int64_t*)((char*)m + sizeof(BsHeader));
     int64_t olen = ob[0], ocap = ob[1];
     void** ok = (void**)(uintptr_t)ob[2];
@@ -2787,11 +2799,15 @@ static inline uint64_t bs_int_hash(int64_t k) {
 static void* bs_intmap_alloc_cap(int64_t cap) {
     void* p = bs_alloc_raw(BS_KIND_INTMAP, 0, 48);
     int64_t* b = (int64_t*)((char*)p + sizeof(BsHeader));
+    void* ks = malloc((size_t)cap * sizeof(int64_t));
+    void* vs = malloc((size_t)cap * sizeof(int64_t));
+    void* st = calloc((size_t)cap, sizeof(uint8_t));
+    if (!ks || !vs || !st) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
     b[0] = 0;
     b[1] = cap;
-    b[2] = (int64_t)(uintptr_t)malloc((size_t)cap * sizeof(int64_t));
-    b[3] = (int64_t)(uintptr_t)malloc((size_t)cap * sizeof(int64_t));
-    b[4] = (int64_t)(uintptr_t)calloc((size_t)cap, sizeof(uint8_t));
+    b[2] = (int64_t)(uintptr_t)ks;
+    b[3] = (int64_t)(uintptr_t)vs;
+    b[4] = (int64_t)(uintptr_t)st;
     b[5] = 0;
     return p;
 }
@@ -2838,6 +2854,13 @@ void* bs_intmap_new(void) {
 }
 
 void* bs_intmap_set(void* m, int64_t key, int64_t val) {
+    if (!m) {
+        void* fresh = bs_intmap_alloc_cap(8);
+        int64_t* nb = (int64_t*)((char*)fresh + sizeof(BsHeader));
+        intmap_insert_raw((int64_t*)(uintptr_t)nb[2], (int64_t*)(uintptr_t)nb[3], (uint8_t*)(uintptr_t)nb[4], 8, key, val);
+        nb[0] = 1; nb[5] = 1;
+        return fresh;
+    }
     int64_t* ob = (int64_t*)((char*)m + sizeof(BsHeader));
     int64_t olen = ob[0], ocap = ob[1];
     int64_t* ok = (int64_t*)(uintptr_t)ob[2];
@@ -3646,6 +3669,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #endif
+    bs_init_ascii_chars();
     g_argc = argc;
     g_argv = argv;
     const char* dr = getenv("BS_DRY_RUN");
