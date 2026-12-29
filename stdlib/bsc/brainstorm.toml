@@ -1,0 +1,11 @@
+[package]
+name = "compression"
+version = "0.1.0"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
+
+[capabilities.fs]
+read = ["**"]
+write = ["**"]

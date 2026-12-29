@@ -1,0 +1,1555 @@
+use core.binpack.{push_varint, read_varint, ints_to_bytes}
+use core.dct.{ib_alloc, ib_set, make_dct_basis, make_zigzag, make_qmat, fdct8x8, idct8x8, deblock_plane}
+use core.rangecoder.{arith_enc_new, arith_enc_bit, arith_enc_finish, arith_dec_new, arith_dec_bit}
+fn v_abs(x: int) -> int {
+  if x < 0 { 0 - x } else { x }
+}
+
+fn v_clamp(v: int, lo: int, hi: int) -> int {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  v
+}
+
+fn v_signed8(d: int) -> int {
+  let m = d & 255
+  if m <= 127 { m } else { m - 256 }
+}
+
+fn v_med(a: int, b: int, c: int) -> int {
+  let hi = if a > b { a } else { b }
+  let lo = if a < b { a } else { b }
+  if c >= hi { return lo }
+  if c <= lo { return hi }
+  a + b - c
+}
+
+fn v_grad_b(a: int, b: int, c: int) -> int {
+  let g = v_abs(a - c) + v_abs(b - c)
+  if g == 0 { return 0 }
+  if g <= 4 { return 1 }
+  if g <= 16 { return 2 }
+  3
+}
+
+fn v_cabac_enc(enc: ArithEnc, base: int, err: int) -> ArithEnc {
+  if err == 0 {
+    return arith_enc_bit(enc, base, 0)
+  }
+  let mut e = arith_enc_bit(enc, base, 1)
+  let sign = if err < 0 { 1 } else { 0 }
+  e = arith_enc_bit(e, base + 1, sign)
+  let mag = (if err < 0 { 0 - err } else { err }) - 1
+  if mag < 6 {
+    let mut k = 0
+    while k < mag {
+      e = arith_enc_bit(e, base + 2 + k, 1)
+      k = k + 1
+    }
+    return arith_enc_bit(e, base + 2 + mag, 0)
+  }
+  let mut k = 0
+  while k < 6 {
+    e = arith_enc_bit(e, base + 2 + k, 1)
+    k = k + 1
+  }
+  let rem = mag - 6
+  let mut msb = 0
+  let mut tmp = rem + 1
+  while tmp > 1 {
+    tmp = tmp >> 1
+    msb = msb + 1
+  }
+  let mut m = 0
+  while m < msb {
+    e = arith_enc_bit(e, base + 8 + m, 1)
+    m = m + 1
+  }
+  e = arith_enc_bit(e, base + 8 + msb, 0)
+  let mut bi = msb - 1
+  while bi >= 0 {
+    e = arith_enc_bit(e, base + 16 + bi, ((rem + 1) >> bi) & 1)
+    bi = bi - 1
+  }
+  e
+}
+
+type VDecErr {
+  dec: ArithDec
+  err: int
+}
+
+fn v_cabac_dec(dec: ArithDec, base: int) -> VDecErr {
+  let r0 = arith_dec_bit(dec, base)
+  if r0.bit == 0 {
+    return VDecErr { dec: r0.dec, err: 0 }
+  }
+  let rs = arith_dec_bit(r0.dec, base + 1)
+  let mut d = rs.dec
+  let sign = rs.bit
+  let mut mag = 0
+  while mag < 6 {
+    let rk = arith_dec_bit(d, base + 2 + mag)
+    d = rk.dec
+    if rk.bit == 0 {
+      let val = mag + 1
+      return VDecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+    }
+    mag = mag + 1
+  }
+  let mut msb = 0
+  while msb < 11 {
+    let rm = arith_dec_bit(d, base + 8 + msb)
+    d = rm.dec
+    if rm.bit == 0 {
+      break
+    }
+    msb = msb + 1
+  }
+  let mut v = 1
+  let mut bi = msb - 1
+  while bi >= 0 {
+    let rb = arith_dec_bit(d, base + 16 + bi)
+    d = rb.dec
+    v = (v << 1) | rb.bit
+    bi = bi - 1
+  }
+  let val = (v - 1) + 6 + 1
+  VDecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+}
+
+pub type VideoIndex {
+  tags: List<str>
+  postings: Map<str, List<int>>
+}
+
+pub fn tokenize_video(src: str) -> List<str> {
+  let lines = src.lines()
+  let mut out: List<str> = ["video:BSV1"]
+  if lines.len() >= 2 {
+    let hdr = lines[1].trim().split(" ")
+    if hdr.len() >= 4 {
+      out = out.push("dim:{hdr[0]}x{hdr[1]}")
+      out = out.push("fps:{hdr[2]}")
+      out = out.push("frames:{hdr[3]}")
+    }
+  }
+  out = out.push("motion:static")
+  out = out.push("motion:active")
+  out
+}
+
+fn sample_hp(plane: Bytes, w: int, h: int, hx: int, hy: int) -> int {
+  let ix = hx >> 1
+  let iy = hy >> 1
+  let fx = hx & 1
+  let fy = hy & 1
+  let x0 = v_clamp(ix, 0, w - 1)
+  let y0 = v_clamp(iy, 0, h - 1)
+  if fx == 0 && fy == 0 {
+    return plane.get(y0 * w + x0)
+  }
+  let x1 = v_clamp(ix + 1, 0, w - 1)
+  let y1 = v_clamp(iy + 1, 0, h - 1)
+  if fy == 0 {
+    return (plane.get(y0 * w + x0) + plane.get(y0 * w + x1) + 1) >> 1
+  }
+  if fx == 0 {
+    return (plane.get(y0 * w + x0) + plane.get(y1 * w + x0) + 1) >> 1
+  }
+  let a = plane.get(y0 * w + x0)
+  let b = plane.get(y0 * w + x1)
+  let c = plane.get(y1 * w + x0)
+  let d = plane.get(y1 * w + x1)
+  (a + b + c + d + 2) >> 2
+}
+
+fn mb_sad_hp(cur: Bytes, rf: Bytes, w: int, h: int, mx: int, my: int, mvx: int, mvy: int) -> int {
+  let mut sad = 0
+  let mut yy = 0
+  while yy < 16 && my + yy < h {
+    let hy = (my + yy) * 2 + mvy
+    let mut xx = 0
+    while xx < 16 && mx + xx < w {
+      let hx = (mx + xx) * 2 + mvx
+      let c = cur.get((my + yy) * w + (mx + xx))
+      let p = sample_hp(rf, w, h, hx, hy)
+      sad = sad + v_abs(c - p)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+  sad
+}
+
+type BestMV {
+  mvx: int
+  mvy: int
+  sad: int
+}
+
+fn find_best_mv(cur: Bytes, rf: Bytes, w: int, h: int, mx: int, my: int, pmvx: int, pmvy: int) -> BestMV {
+  let mut best_x = 0
+  let mut best_y = 0
+  let mut best_s = mb_sad_hp(cur, rf, w, h, mx, my, 0, 0)
+  if pmvx != 0 || pmvy != 0 {
+    let sp = mb_sad_hp(cur, rf, w, h, mx, my, pmvx, pmvy)
+    if sp < best_s {
+      best_s = sp
+      best_x = pmvx
+      best_y = pmvy
+    }
+  }
+  let mut dy = -24
+  while dy <= 24 {
+    let mut dx = -24
+    while dx <= 24 {
+      let s = mb_sad_hp(cur, rf, w, h, mx, my, dx, dy)
+      if s < best_s {
+        best_s = s
+        best_x = dx
+        best_y = dy
+      }
+      dx = dx + 4
+    }
+    dy = dy + 4
+  }
+  let cx = best_x
+  let cy = best_y
+  let mut rdy = -2
+  while rdy <= 2 {
+    let mut rdx = -2
+    while rdx <= 2 {
+      if rdx != 0 || rdy != 0 {
+        let s = mb_sad_hp(cur, rf, w, h, mx, my, cx + rdx, cy + rdy)
+        if s < best_s {
+          best_s = s
+          best_x = cx + rdx
+          best_y = cy + rdy
+        }
+      }
+      rdx = rdx + 2
+    }
+    rdy = rdy + 2
+  }
+  let hx0 = best_x
+  let hy0 = best_y
+  let mut hdy = -1
+  while hdy <= 1 {
+    let mut hdx = -1
+    while hdx <= 1 {
+      if hdx != 0 || hdy != 0 {
+        let s = mb_sad_hp(cur, rf, w, h, mx, my, hx0 + hdx, hy0 + hdy)
+        if s < best_s {
+          best_s = s
+          best_x = hx0 + hdx
+          best_y = hy0 + hdy
+        }
+      }
+      hdx = hdx + 1
+    }
+    hdy = hdy + 1
+  }
+  BestMV { mvx: best_x, mvy: best_y, sad: best_s }
+}
+
+fn quant_coeff(c: int, step: int, deadzone: bool) -> int {
+  let a = v_abs(c)
+  let thresh = if deadzone { (step * 3) / 4 } else { step >> 1 }
+  if a < thresh { return 0 }
+  let q = if deadzone { (a + (step >> 2)) / step } else { (a + (step >> 1)) / step }
+  if c < 0 { 0 - q } else { q }
+}
+
+type EncBlkRes {
+  enc: ArithEnc
+  dc_out: int
+}
+
+fn enc_dct_block(
+  enc: ArithEnc,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat: IntBuf,
+  blk_in: IntBuf,
+  tmp: IntBuf,
+  coef: IntBuf,
+  recon_out: IntBuf,
+  is_intra: bool,
+  prev_dc: int,
+  ctx_base: int
+) -> EncBlkRes {
+  fdct8x8(basis, blk_in, tmp, coef)
+  let qblk = IntBuf.alloc(64)
+  let mut last_nz = -1
+  let mut k = 0
+  while k < 64 {
+    let pos = zz.get(k)
+    let step = qmat.get(pos)
+    let qv = quant_coeff(coef.get(pos), step, !is_intra)
+    qblk.set(k, qv)
+    if qv != 0 { last_nz = k }
+    coef.set(pos, qv * step)
+    k = k + 1
+  }
+
+  let mut e = enc
+  if last_nz < 0 {
+    e = arith_enc_bit(e, ctx_base, 0)
+    let mut z = 0
+    while z < 64 {
+      recon_out.set(z, 0)
+      z = z + 1
+    }
+    return EncBlkRes { enc: e, dc_out: 0 }
+  }
+  e = arith_enc_bit(e, ctx_base, 1)
+  let mut b = 5
+  while b >= 0 {
+    e = arith_enc_bit(e, ctx_base + 1 + b, (last_nz >> b) & 1)
+    b = b - 1
+  }
+  let dc_val = qblk.get(0)
+  let dc_diff = if is_intra { dc_val - prev_dc } else { dc_val }
+  e = v_cabac_enc(e, ctx_base + 8, dc_diff)
+  let mut j = 1
+  while j <= last_nz {
+    let band = if j <= 5 { 0 } else if j <= 15 { 1 } else { 2 }
+    e = v_cabac_enc(e, ctx_base + 40 + band * 32, qblk.get(j))
+    j = j + 1
+  }
+  idct8x8(basis, coef, tmp, recon_out)
+  EncBlkRes { enc: e, dc_out: dc_val }
+}
+
+type DecBlkRes {
+  dec: ArithDec
+  dc_out: int
+}
+
+fn dec_dct_block(
+  dec: ArithDec,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat: IntBuf,
+  tmp: IntBuf,
+  coef: IntBuf,
+  recon_out: IntBuf,
+  is_intra: bool,
+  prev_dc: int,
+  ctx_base: int
+) -> DecBlkRes {
+  let mut z = 0
+  while z < 64 {
+    coef.set(z, 0)
+    z = z + 1
+  }
+  let rcbf = arith_dec_bit(dec, ctx_base)
+  if rcbf.bit == 0 {
+    let mut i = 0
+    while i < 64 {
+      recon_out.set(i, 0)
+      i = i + 1
+    }
+    return DecBlkRes { dec: rcbf.dec, dc_out: 0 }
+  }
+  let mut d = rcbf.dec
+  let mut last_nz = 0
+  let mut b = 5
+  while b >= 0 {
+    let rb = arith_dec_bit(d, ctx_base + 1 + b)
+    d = rb.dec
+    last_nz = (last_nz << 1) | rb.bit
+    b = b - 1
+  }
+  let rdc = v_cabac_dec(d, ctx_base + 8)
+  d = rdc.dec
+  let dc_val = if is_intra { prev_dc + rdc.err } else { rdc.err }
+  coef.set(0, dc_val * qmat.get(0))
+  let mut j = 1
+  while j <= last_nz {
+    let band = if j <= 5 { 0 } else if j <= 15 { 1 } else { 2 }
+    let rac = v_cabac_dec(d, ctx_base + 40 + band * 32)
+    d = rac.dec
+    let pos = zz.get(j)
+    coef.set(pos, rac.err * qmat.get(pos))
+    j = j + 1
+  }
+  idct8x8(basis, coef, tmp, recon_out)
+  DecBlkRes { dec: d, dc_out: dc_val }
+}
+
+fn load_intra_8x8(plane: Bytes, w: int, h: int, bx: int, by: int, dst: IntBuf) -> Unit {
+  let mut yy = 0
+  while yy < 8 {
+    let py = v_clamp(by + yy, 0, h - 1)
+    let mut xx = 0
+    while xx < 8 {
+      let px = v_clamp(bx + xx, 0, w - 1)
+      dst.set(yy * 8 + xx, plane.get(py * w + px) - 128)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn store_intra_8x8(recon: IntBuf, plane: Bytes, w: int, h: int, bx: int, by: int) -> Unit {
+  let mut yy = 0
+  while yy < 8 && by + yy < h {
+    let mut xx = 0
+    while xx < 8 && bx + xx < w {
+      plane.set((by + yy) * w + (bx + xx), v_clamp(recon.get(yy * 8 + xx) + 128, 0, 255))
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn load_pred_res_8x8(cur: Bytes, rf: Bytes, w: int, h: int, bx: int, by: int, mvx: int, mvy: int, pred_out: IntBuf, res_out: IntBuf) -> Unit {
+  let mut yy = 0
+  while yy < 8 {
+    let cy = v_clamp(by + yy, 0, h - 1)
+    let hy = (by + yy) * 2 + mvy
+    let mut xx = 0
+    while xx < 8 {
+      let cx = v_clamp(bx + xx, 0, w - 1)
+      let hx = (bx + xx) * 2 + mvx
+      let pv = sample_hp(rf, w, h, hx, hy)
+      pred_out.set(yy * 8 + xx, pv)
+      res_out.set(yy * 8 + xx, cur.get(cy * w + cx) - pv)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn store_inter_8x8(pred: IntBuf, recon_res: IntBuf, dst: Bytes, w: int, h: int, bx: int, by: int) -> Unit {
+  let mut yy = 0
+  while yy < 8 && by + yy < h {
+    let mut xx = 0
+    while xx < 8 && bx + xx < w {
+      let idx = yy * 8 + xx
+      dst.set((by + yy) * w + (bx + xx), v_clamp(pred.get(idx) + recon_res.get(idx), 0, 255))
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn copy_pred_16x16_single(rf: Bytes, dst: Bytes, w: int, h: int, mx: int, my: int, mvx: int, mvy: int) -> Unit {
+  let mut yy = 0
+  while yy < 16 && my + yy < h {
+    let hy = (my + yy) * 2 + mvy
+    let mut xx = 0
+    while xx < 16 && mx + xx < w {
+      let hx = (mx + xx) * 2 + mvx
+      dst.set((my + yy) * w + (mx + xx), sample_hp(rf, w, h, hx, hy))
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn copy_pred_8x8_single(rf: Bytes, dst: Bytes, w: int, h: int, bx: int, by: int, mvx: int, mvy: int) -> Unit {
+  let mut yy = 0
+  while yy < 8 && by + yy < h {
+    let hy = (by + yy) * 2 + mvy
+    let mut xx = 0
+    while xx < 8 && bx + xx < w {
+      let hx = (bx + xx) * 2 + mvx
+      dst.set((by + yy) * w + (bx + xx), sample_hp(rf, w, h, hx, hy))
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn copy_pred_16x16_bi(rf0: Bytes, rf1: Bytes, dst: Bytes, w: int, h: int, mx: int, my: int) -> Unit {
+  let mut yy = 0
+  while yy < 16 && my + yy < h {
+    let mut xx = 0
+    while xx < 16 && mx + xx < w {
+      let ci = (my + yy) * w + (mx + xx)
+      dst.set(ci, (rf0.get(ci) + rf1.get(ci) + 1) >> 1)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+fn copy_pred_8x8_bi(rf0: Bytes, rf1: Bytes, dst: Bytes, w: int, h: int, bx: int, by: int) -> Unit {
+  let mut yy = 0
+  while yy < 8 && by + yy < h {
+    let mut xx = 0
+    while xx < 8 && bx + xx < w {
+      let ci = (by + yy) * w + (bx + xx)
+      dst.set(ci, (rf0.get(ci) + rf1.get(ci) + 1) >> 1)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+}
+
+type YuvFrame {
+  y: Bytes
+  cb: Bytes
+  cr: Bytes
+}
+
+fn alloc_yuv(w: int, h: int) -> YuvFrame {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  YuvFrame { y: Bytes.alloc(w * h), cb: Bytes.alloc(cw * ch), cr: Bytes.alloc(cw * ch) }
+}
+
+fn copy_yuv(src: YuvFrame, dst: YuvFrame) -> Unit {
+  let ny = src.y.len()
+  let mut i = 0
+  while i < ny {
+    dst.y.set(i, src.y.get(i))
+    i = i + 1
+  }
+  let nc = src.cb.len()
+  let mut j = 0
+  while j < nc {
+    dst.cb.set(j, src.cb.get(j))
+    dst.cr.set(j, src.cr.get(j))
+    j = j + 1
+  }
+}
+
+fn enc_iframe_plane(enc: ArithEnc, src: Bytes, dst: Bytes, w: int, h: int, basis: IntBuf, zz: IntBuf, qmat: IntBuf, ctx_base: int) -> ArithEnc {
+  let blk = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let recon = IntBuf.alloc(64)
+  let mut e = enc
+  let mut by = 0
+  while by < h {
+    let mut prev_dc = 0
+    let mut bx = 0
+    while bx < w {
+      load_intra_8x8(src, w, h, bx, by, blk)
+      let res = enc_dct_block(e, basis, zz, qmat, blk, tmp, coef, recon, true, prev_dc, ctx_base)
+      e = res.enc
+      prev_dc = res.dc_out
+      store_intra_8x8(recon, dst, w, h, bx, by)
+      bx = bx + 8
+    }
+    by = by + 8
+  }
+  e
+}
+
+fn dec_iframe_plane(dec: ArithDec, dst: Bytes, w: int, h: int, basis: IntBuf, zz: IntBuf, qmat: IntBuf, ctx_base: int) -> ArithDec {
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let recon = IntBuf.alloc(64)
+  let mut d = dec
+  let mut by = 0
+  while by < h {
+    let mut prev_dc = 0
+    let mut bx = 0
+    while bx < w {
+      let res = dec_dct_block(d, basis, zz, qmat, tmp, coef, recon, true, prev_dc, ctx_base)
+      d = res.dec
+      prev_dc = res.dc_out
+      store_intra_8x8(recon, dst, w, h, bx, by)
+      bx = bx + 8
+    }
+    by = by + 8
+  }
+  d
+}
+
+fn enc_pframe(
+  enc: ArithEnc,
+  cur: YuvFrame,
+  rf: YuvFrame,
+  recon_out: YuvFrame,
+  w: int,
+  h: int,
+  qp: int,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat_y: IntBuf,
+  qmat_c: IntBuf
+) -> ArithEnc {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  let pred = IntBuf.alloc(64)
+  let res_blk = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let rec = IntBuf.alloc(64)
+  let skip_th = qp * 22
+  let mut e = enc
+  let mut pmvx = 0
+  let mut pmvy = 0
+  let mut my = 0
+  while my < h {
+    let mut mx = 0
+    while mx < w {
+      let sad0 = mb_sad_hp(cur.y, rf.y, w, h, mx, my, 0, 0)
+      if sad0 <= skip_th {
+        e = arith_enc_bit(e, 480, 1)
+        copy_pred_16x16_single(rf.y, recon_out.y, w, h, mx, my, 0, 0)
+        copy_pred_8x8_single(rf.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1, 0, 0)
+        copy_pred_8x8_single(rf.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1, 0, 0)
+        mx = mx + 16
+        continue
+      }
+      e = arith_enc_bit(e, 480, 0)
+      let mv = find_best_mv(cur.y, rf.y, w, h, mx, my, pmvx, pmvy)
+      e = v_cabac_enc(e, 400, mv.mvx - pmvx)
+      e = v_cabac_enc(e, 432, mv.mvy - pmvy)
+      pmvx = mv.mvx
+      pmvy = mv.mvy
+      let cmvx = mv.mvx >> 1
+      let cmvy = mv.mvy >> 1
+      if mv.sad <= skip_th {
+        e = arith_enc_bit(e, 481, 1)
+        copy_pred_16x16_single(rf.y, recon_out.y, w, h, mx, my, mv.mvx, mv.mvy)
+        copy_pred_8x8_single(rf.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        copy_pred_8x8_single(rf.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        mx = mx + 16
+        continue
+      }
+      e = arith_enc_bit(e, 481, 0)
+      let mut sy = 0
+      while sy < 16 && my + sy < h {
+        let mut sx = 0
+        while sx < 16 && mx + sx < w {
+          load_pred_res_8x8(cur.y, rf.y, w, h, mx + sx, my + sy, mv.mvx, mv.mvy, pred, res_blk)
+          let rb = enc_dct_block(e, basis, zz, qmat_y, res_blk, tmp, coef, rec, false, 0, 140)
+          e = rb.enc
+          store_inter_8x8(pred, rec, recon_out.y, w, h, mx + sx, my + sy)
+          sx = sx + 8
+        }
+        sy = sy + 8
+      }
+      load_pred_res_8x8(cur.cb, rf.cb, cw, ch, mx >> 1, my >> 1, cmvx, cmvy, pred, res_blk)
+      let rcb = enc_dct_block(e, basis, zz, qmat_c, res_blk, tmp, coef, rec, false, 0, 280)
+      e = rcb.enc
+      store_inter_8x8(pred, rec, recon_out.cb, cw, ch, mx >> 1, my >> 1)
+
+      load_pred_res_8x8(cur.cr, rf.cr, cw, ch, mx >> 1, my >> 1, cmvx, cmvy, pred, res_blk)
+      let rcr = enc_dct_block(e, basis, zz, qmat_c, res_blk, tmp, coef, rec, false, 0, 280)
+      e = rcr.enc
+      store_inter_8x8(pred, rec, recon_out.cr, cw, ch, mx >> 1, my >> 1)
+      mx = mx + 16
+    }
+    my = my + 16
+  }
+  deblock_plane(recon_out.y, w, h, qp)
+  deblock_plane(recon_out.cb, cw, ch, qp)
+  deblock_plane(recon_out.cr, cw, ch, qp)
+  e
+}
+
+fn dec_pframe(
+  dec: ArithDec,
+  rf: YuvFrame,
+  recon_out: YuvFrame,
+  w: int,
+  h: int,
+  qp: int,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat_y: IntBuf,
+  qmat_c: IntBuf
+) -> ArithDec {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  let pred = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let rec = IntBuf.alloc(64)
+  let mut d = dec
+  let mut pmvx = 0
+  let mut pmvy = 0
+  let mut my = 0
+  while my < h {
+    let mut mx = 0
+    while mx < w {
+      let rsk = arith_dec_bit(d, 480)
+      d = rsk.dec
+      if rsk.bit == 1 {
+        copy_pred_16x16_single(rf.y, recon_out.y, w, h, mx, my, 0, 0)
+        copy_pred_8x8_single(rf.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1, 0, 0)
+        copy_pred_8x8_single(rf.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1, 0, 0)
+        mx = mx + 16
+        continue
+      }
+      let rdx = v_cabac_dec(d, 400)
+      let rdy = v_cabac_dec(rdx.dec, 432)
+      let mvx = pmvx + rdx.err
+      let mvy = pmvy + rdy.err
+      pmvx = mvx
+      pmvy = mvy
+      let cmvx = mvx >> 1
+      let cmvy = mvy >> 1
+      let rnz = arith_dec_bit(rdy.dec, 481)
+      d = rnz.dec
+      if rnz.bit == 1 {
+        copy_pred_16x16_single(rf.y, recon_out.y, w, h, mx, my, mvx, mvy)
+        copy_pred_8x8_single(rf.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        copy_pred_8x8_single(rf.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        mx = mx + 16
+        continue
+      }
+      let mut sy = 0
+      while sy < 16 && my + sy < h {
+        let mut sx = 0
+        while sx < 16 && mx + sx < w {
+          let mut yy = 0
+          while yy < 8 {
+            let hy = (my + sy + yy) * 2 + mvy
+            let mut xx = 0
+            while xx < 8 {
+              pred.set(yy * 8 + xx, sample_hp(rf.y, w, h, (mx + sx + xx) * 2 + mvx, hy))
+              xx = xx + 1
+            }
+            yy = yy + 1
+          }
+          let rb = dec_dct_block(d, basis, zz, qmat_y, tmp, coef, rec, false, 0, 140)
+          d = rb.dec
+          store_inter_8x8(pred, rec, recon_out.y, w, h, mx + sx, my + sy)
+          sx = sx + 8
+        }
+        sy = sy + 8
+      }
+      let mut cyy = 0
+      while cyy < 8 {
+        let hy = ((my >> 1) + cyy) * 2 + cmvy
+        let mut cxx = 0
+        while cxx < 8 {
+          pred.set(cyy * 8 + cxx, sample_hp(rf.cb, cw, ch, ((mx >> 1) + cxx) * 2 + cmvx, hy))
+          cxx = cxx + 1
+        }
+        cyy = cyy + 1
+      }
+      let rcb = dec_dct_block(d, basis, zz, qmat_c, tmp, coef, rec, false, 0, 280)
+      d = rcb.dec
+      store_inter_8x8(pred, rec, recon_out.cb, cw, ch, mx >> 1, my >> 1)
+
+      let mut ryy = 0
+      while ryy < 8 {
+        let hy = ((my >> 1) + ryy) * 2 + cmvy
+        let mut rxx = 0
+        while rxx < 8 {
+          pred.set(ryy * 8 + rxx, sample_hp(rf.cr, cw, ch, ((mx >> 1) + rxx) * 2 + cmvx, hy))
+          rxx = rxx + 1
+        }
+        ryy = ryy + 1
+      }
+      let rcr = dec_dct_block(d, basis, zz, qmat_c, tmp, coef, rec, false, 0, 280)
+      d = rcr.dec
+      store_inter_8x8(pred, rec, recon_out.cr, cw, ch, mx >> 1, my >> 1)
+      mx = mx + 16
+    }
+    my = my + 16
+  }
+  deblock_plane(recon_out.y, w, h, qp)
+  deblock_plane(recon_out.cb, cw, ch, qp)
+  deblock_plane(recon_out.cr, cw, ch, qp)
+  d
+}
+
+fn mb_sad_bi0(cur: Bytes, rf0: Bytes, rf1: Bytes, w: int, h: int, mx: int, my: int) -> int {
+  let mut sad = 0
+  let mut yy = 0
+  while yy < 16 && my + yy < h {
+    let mut xx = 0
+    while xx < 16 && mx + xx < w {
+      let ci = (my + yy) * w + (mx + xx)
+      let p = (rf0.get(ci) + rf1.get(ci) + 1) >> 1
+      sad = sad + v_abs(cur.get(ci) - p)
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+  sad
+}
+
+fn enc_bframe(
+  enc: ArithEnc,
+  cur: YuvFrame,
+  rf0: YuvFrame,
+  rf1: YuvFrame,
+  w: int,
+  h: int,
+  qp: int,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat_y: IntBuf,
+  qmat_c: IntBuf
+) -> ArithEnc {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  let pred = IntBuf.alloc(64)
+  let res_blk = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let rec = IntBuf.alloc(64)
+  let skip_th = qp * 28
+  let mut e = enc
+  let mut pmvx0 = 0
+  let mut pmvy0 = 0
+  let mut pmvx1 = 0
+  let mut pmvy1 = 0
+  let mut my = 0
+  while my < h {
+    let mut mx = 0
+    while mx < w {
+      let sad_bi = mb_sad_bi0(cur.y, rf0.y, rf1.y, w, h, mx, my)
+      if sad_bi <= skip_th {
+        e = arith_enc_bit(e, 482, 1)
+        mx = mx + 16
+        continue
+      }
+      e = arith_enc_bit(e, 482, 0)
+      let mv0 = find_best_mv(cur.y, rf0.y, w, h, mx, my, pmvx0, pmvy0)
+      let mv1 = find_best_mv(cur.y, rf1.y, w, h, mx, my, pmvx1, pmvy1)
+      let use_bwd = mv1.sad < mv0.sad
+      e = arith_enc_bit(e, 483, if use_bwd { 1 } else { 0 })
+      let mvx = if use_bwd { mv1.mvx } else { mv0.mvx }
+      let mvy = if use_bwd { mv1.mvy } else { mv0.mvy }
+      let bsad = if use_bwd { mv1.sad } else { mv0.sad }
+      let rf = if use_bwd { rf1 } else { rf0 }
+      if use_bwd {
+        e = v_cabac_enc(e, 400, mvx - pmvx1)
+        e = v_cabac_enc(e, 432, mvy - pmvy1)
+        pmvx1 = mvx
+        pmvy1 = mvy
+      } else {
+        e = v_cabac_enc(e, 400, mvx - pmvx0)
+        e = v_cabac_enc(e, 432, mvy - pmvy0)
+        pmvx0 = mvx
+        pmvy0 = mvy
+      }
+      if bsad <= skip_th {
+        e = arith_enc_bit(e, 484, 1)
+        mx = mx + 16
+        continue
+      }
+      e = arith_enc_bit(e, 484, 0)
+      let cmvx = mvx >> 1
+      let cmvy = mvy >> 1
+      let mut sy = 0
+      while sy < 16 && my + sy < h {
+        let mut sx = 0
+        while sx < 16 && mx + sx < w {
+          load_pred_res_8x8(cur.y, rf.y, w, h, mx + sx, my + sy, mvx, mvy, pred, res_blk)
+          let rb = enc_dct_block(e, basis, zz, qmat_y, res_blk, tmp, coef, rec, false, 0, 140)
+          e = rb.enc
+          sx = sx + 8
+        }
+        sy = sy + 8
+      }
+      load_pred_res_8x8(cur.cb, rf.cb, cw, ch, mx >> 1, my >> 1, cmvx, cmvy, pred, res_blk)
+      let rcb = enc_dct_block(e, basis, zz, qmat_c, res_blk, tmp, coef, rec, false, 0, 280)
+      e = rcb.enc
+      load_pred_res_8x8(cur.cr, rf.cr, cw, ch, mx >> 1, my >> 1, cmvx, cmvy, pred, res_blk)
+      let rcr = enc_dct_block(e, basis, zz, qmat_c, res_blk, tmp, coef, rec, false, 0, 280)
+      e = rcr.enc
+      mx = mx + 16
+    }
+    my = my + 16
+  }
+  e
+}
+
+fn dec_bframe(
+  dec: ArithDec,
+  rf0: YuvFrame,
+  rf1: YuvFrame,
+  recon_out: YuvFrame,
+  w: int,
+  h: int,
+  qp: int,
+  basis: IntBuf,
+  zz: IntBuf,
+  qmat_y: IntBuf,
+  qmat_c: IntBuf
+) -> ArithDec {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  let pred = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let rec = IntBuf.alloc(64)
+  let mut d = dec
+  let mut pmvx0 = 0
+  let mut pmvy0 = 0
+  let mut pmvx1 = 0
+  let mut pmvy1 = 0
+  let mut my = 0
+  while my < h {
+    let mut mx = 0
+    while mx < w {
+      let rsk = arith_dec_bit(d, 482)
+      d = rsk.dec
+      if rsk.bit == 1 {
+        copy_pred_16x16_bi(rf0.y, rf1.y, recon_out.y, w, h, mx, my)
+        copy_pred_8x8_bi(rf0.cb, rf1.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1)
+        copy_pred_8x8_bi(rf0.cr, rf1.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1)
+        mx = mx + 16
+        continue
+      }
+      let rdir = arith_dec_bit(d, 483)
+      let use_bwd = rdir.bit == 1
+      let rdx = v_cabac_dec(rdir.dec, 400)
+      let rdy = v_cabac_dec(rdx.dec, 432)
+      let mvx = if use_bwd { pmvx1 + rdx.err } else { pmvx0 + rdx.err }
+      let mvy = if use_bwd { pmvy1 + rdy.err } else { pmvy0 + rdy.err }
+      if use_bwd {
+        pmvx1 = mvx
+        pmvy1 = mvy
+      } else {
+        pmvx0 = mvx
+        pmvy0 = mvy
+      }
+      let rf = if use_bwd { rf1 } else { rf0 }
+      let cmvx = mvx >> 1
+      let cmvy = mvy >> 1
+      let rnz = arith_dec_bit(rdy.dec, 484)
+      d = rnz.dec
+      if rnz.bit == 1 {
+        copy_pred_16x16_single(rf.y, recon_out.y, w, h, mx, my, mvx, mvy)
+        copy_pred_8x8_single(rf.cb, recon_out.cb, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        copy_pred_8x8_single(rf.cr, recon_out.cr, cw, ch, mx >> 1, my >> 1, cmvx, cmvy)
+        mx = mx + 16
+        continue
+      }
+      let mut sy = 0
+      while sy < 16 && my + sy < h {
+        let mut sx = 0
+        while sx < 16 && mx + sx < w {
+          let mut yy = 0
+          while yy < 8 {
+            let hy = (my + sy + yy) * 2 + mvy
+            let mut xx = 0
+            while xx < 8 {
+              pred.set(yy * 8 + xx, sample_hp(rf.y, w, h, (mx + sx + xx) * 2 + mvx, hy))
+              xx = xx + 1
+            }
+            yy = yy + 1
+          }
+          let rb = dec_dct_block(d, basis, zz, qmat_y, tmp, coef, rec, false, 0, 140)
+          d = rb.dec
+          store_inter_8x8(pred, rec, recon_out.y, w, h, mx + sx, my + sy)
+          sx = sx + 8
+        }
+        sy = sy + 8
+      }
+      let mut cyy = 0
+      while cyy < 8 {
+        let hy = ((my >> 1) + cyy) * 2 + cmvy
+        let mut cxx = 0
+        while cxx < 8 {
+          pred.set(cyy * 8 + cxx, sample_hp(rf.cb, cw, ch, ((mx >> 1) + cxx) * 2 + cmvx, hy))
+          cxx = cxx + 1
+        }
+        cyy = cyy + 1
+      }
+      let rcb = dec_dct_block(d, basis, zz, qmat_c, tmp, coef, rec, false, 0, 280)
+      d = rcb.dec
+      store_inter_8x8(pred, rec, recon_out.cb, cw, ch, mx >> 1, my >> 1)
+
+      let mut ryy = 0
+      while ryy < 8 {
+        let hy = ((my >> 1) + ryy) * 2 + cmvy
+        let mut rxx = 0
+        while rxx < 8 {
+          pred.set(ryy * 8 + rxx, sample_hp(rf.cr, cw, ch, ((mx >> 1) + rxx) * 2 + cmvx, hy))
+          rxx = rxx + 1
+        }
+        ryy = ryy + 1
+      }
+      let rcr = dec_dct_block(d, basis, zz, qmat_c, tmp, coef, rec, false, 0, 280)
+      d = rcr.dec
+      store_inter_8x8(pred, rec, recon_out.cr, cw, ch, mx >> 1, my >> 1)
+      mx = mx + 16
+    }
+    my = my + 16
+  }
+  deblock_plane(recon_out.y, w, h, qp)
+  deblock_plane(recon_out.cb, cw, ch, qp)
+  deblock_plane(recon_out.cr, cw, ch, qp)
+  d
+}
+
+fn parse_frame_yuv(lines: List<str>, line_start: int, w: int, h: int) -> YuvFrame {
+  let cw = (w + 1) >> 1
+  let ch = (h + 1) >> 1
+  let y_p = Bytes.alloc(w * h)
+  let cb_p = Bytes.alloc(cw * ch)
+  let cr_p = Bytes.alloc(cw * ch)
+  let cb_acc = IntBuf.alloc(cw * ch)
+  let cr_acc = IntBuf.alloc(cw * ch)
+  let cnt_acc = IntBuf.alloc(cw * ch)
+  let mut y = 0
+  while y < h && line_start + y < lines.len() {
+    let parts = lines[line_start + y].trim().split(" ")
+    let mut x = 0
+    while x < w && x * 3 + 2 < parts.len() {
+      let r = parts[x * 3].to_int() ?? 0
+      let g = parts[x * 3 + 1].to_int() ?? 0
+      let b = parts[x * 3 + 2].to_int() ?? 0
+      let yv = v_clamp((77 * r + 150 * g + 29 * b + 128) >> 8, 0, 255)
+      let cb = v_clamp(((-43 * r - 85 * g + 128 * b + 128) >> 8) + 128, 0, 255)
+      let cr = v_clamp(((128 * r - 107 * g - 21 * b + 128) >> 8) + 128, 0, 255)
+      y_p.set(y * w + x, yv)
+      let ci = (y >> 1) * cw + (x >> 1)
+      cb_acc.set(ci, cb_acc.get(ci) + cb)
+      cr_acc.set(ci, cr_acc.get(ci) + cr)
+      cnt_acc.set(ci, cnt_acc.get(ci) + 1)
+      x = x + 1
+    }
+    y = y + 1
+  }
+  let mut i = 0
+  while i < cw * ch {
+    let c = cnt_acc.get(i)
+    if c > 0 {
+      cb_p.set(i, cb_acc.get(i) / c)
+      cr_p.set(i, cr_acc.get(i) / c)
+    } else {
+      cb_p.set(i, 128)
+      cr_p.set(i, 128)
+    }
+    i = i + 1
+  }
+  YuvFrame { y: y_p, cb: cb_p, cr: cr_p }
+}
+
+fn append_yuv_as_rgb_lines(out_lines: List<str>, fr: YuvFrame, w: int, h: int) -> List<str> {
+  let cw = (w + 1) >> 1
+  let mut lines = out_lines
+  let mut y = 0
+  while y < h {
+    let mut row_parts: List<str> = []
+    let cy = y >> 1
+    let mut x = 0
+    while x < w {
+      let yv = fr.y.get(y * w + x)
+      let ci = cy * cw + (x >> 1)
+      let cb = fr.cb.get(ci) - 128
+      let cr = fr.cr.get(ci) - 128
+      let r = v_clamp(yv + ((359 * cr + 128) >> 8), 0, 255)
+      let g = v_clamp(yv - ((88 * cb + 183 * cr + 128) >> 8), 0, 255)
+      let b = v_clamp(yv + ((454 * cb + 128) >> 8), 0, 255)
+      row_parts = row_parts.push("{r} {g} {b}")
+      x = x + 1
+    }
+    lines = lines.push(row_parts.join(" "))
+    y = y + 1
+  }
+  lines
+}
+
+fn block_sad_lossless(cur_g: Bytes, cur_dr: Bytes, cur_db: Bytes, prev_g: Bytes, prev_dr: Bytes, prev_db: Bytes, w: int, h: int, bx: int, by: int, dx: int, dy: int) -> int {
+  let mut sad = 0
+  let mut yy = 0
+  while yy < 8 && by + yy < h {
+    let mut xx = 0
+    while xx < 8 && bx + xx < w {
+      let ci = (by + yy) * w + (bx + xx)
+      let py = by + yy + dy
+      let px = bx + xx + dx
+      if py < 0 || py >= h || px < 0 || px >= w {
+        return 999999
+      }
+      let pi = py * w + px
+      sad = sad + v_abs(cur_g.get(ci) - prev_g.get(pi)) + v_abs(cur_dr.get(ci) - prev_dr.get(pi)) + v_abs(cur_db.get(ci) - prev_db.get(pi))
+      xx = xx + 1
+    }
+    yy = yy + 1
+  }
+  sad
+}
+
+pub fn encode_video_stream(src: str, qstep: int) -> List<int> {
+  let lines = src.lines()
+  if lines.len() < 2 || lines[0].trim() != "BSV1" {
+    return []
+  }
+  let hdr = lines[1].trim().split(" ")
+  let w = hdr[0].to_int() ?? 0
+  let h = hdr[1].to_int() ?? 0
+  let fps = hdr[2].to_int() ?? 30
+  let nframes = hdr[3].to_int() ?? 0
+  let qs = if qstep < 1 { 1 } else { qstep }
+
+  if qs > 1 {
+    let qp = qs * 4
+    let qp_b = (qp * 3) / 2
+    let basis = make_dct_basis()
+    let zz = make_zigzag()
+    let qm_iy = make_qmat(qp, false)
+    let qm_ic = make_qmat(qp, true)
+    let qm_py = make_qmat(qp, false)
+    let qm_pc = make_qmat(qp, true)
+    let qm_by = make_qmat(qp_b, false)
+    let qm_bc = make_qmat(qp_b, true)
+    let cw = (w + 1) >> 1
+    let ch = (h + 1) >> 1
+
+    let mut frames: List<YuvFrame> = []
+    let mut fi = 0
+    while fi < nframes {
+      frames = frames.push(parse_frame_yuv(lines, 2 + fi * h, w, h))
+      fi = fi + 1
+    }
+
+    let mut enc = arith_enc_new(512)
+    let prev_anchor = alloc_yuv(w, h)
+    let next_anchor = alloc_yuv(w, h)
+
+    if nframes > 0 {
+      enc = enc_iframe_plane(enc, frames[0].y, prev_anchor.y, w, h, basis, zz, qm_iy, 0)
+      enc = enc_iframe_plane(enc, frames[0].cb, prev_anchor.cb, cw, ch, basis, zz, qm_ic, 0)
+      enc = enc_iframe_plane(enc, frames[0].cr, prev_anchor.cr, cw, ch, basis, zz, qm_ic, 0)
+      deblock_plane(prev_anchor.y, w, h, qp)
+      deblock_plane(prev_anchor.cb, cw, ch, qp)
+      deblock_plane(prev_anchor.cr, cw, ch, qp)
+    }
+
+    let mut anchor_idx = 0
+    while anchor_idx + 1 < nframes {
+      let next_idx = if anchor_idx + 3 < nframes { anchor_idx + 3 } else { nframes - 1 }
+      if (next_idx % 30) == 0 {
+        enc = enc_iframe_plane(enc, frames[next_idx].y, next_anchor.y, w, h, basis, zz, qm_iy, 0)
+        enc = enc_iframe_plane(enc, frames[next_idx].cb, next_anchor.cb, cw, ch, basis, zz, qm_ic, 0)
+        enc = enc_iframe_plane(enc, frames[next_idx].cr, next_anchor.cr, cw, ch, basis, zz, qm_ic, 0)
+        deblock_plane(next_anchor.y, w, h, qp)
+        deblock_plane(next_anchor.cb, cw, ch, qp)
+        deblock_plane(next_anchor.cr, cw, ch, qp)
+      } else {
+        enc = enc_pframe(enc, frames[next_idx], prev_anchor, next_anchor, w, h, qp, basis, zz, qm_py, qm_pc)
+      }
+      let mut bi = anchor_idx + 1
+      while bi < next_idx {
+        enc = enc_bframe(enc, frames[bi], prev_anchor, next_anchor, w, h, qp_b, basis, zz, qm_by, qm_bc)
+        bi = bi + 1
+      }
+      copy_yuv(next_anchor, prev_anchor)
+      anchor_idx = next_idx
+    }
+
+    let body = arith_enc_finish(enc)
+    let mut out: List<int> = [qs]
+    out = push_varint(out, w)
+    out = push_varint(out, h)
+    out = push_varint(out, fps)
+    out = push_varint(out, nframes)
+    out = push_varint(out, body.len())
+    for b in body { out = out.push(b) }
+    return out
+  }
+
+  let npix = w * h
+  let prev_g = Bytes.alloc(npix)
+  let prev_dr = Bytes.alloc(npix)
+  let prev_db = Bytes.alloc(npix)
+  let cur_g = Bytes.alloc(npix)
+  let cur_dr = Bytes.alloc(npix)
+  let cur_db = Bytes.alloc(npix)
+
+  let mut enc = arith_enc_new(400)
+  let mut line_idx = 2
+  let mut f = 0
+  while f < nframes {
+    let mut y = 0
+    while y < h && line_idx < lines.len() {
+      let parts = lines[line_idx].trim().split(" ")
+      let mut x = 0
+      while x < w && x * 3 + 2 < parts.len() {
+        let r = parts[x * 3].to_int() ?? 0
+        let g = parts[x * 3 + 1].to_int() ?? 0
+        let b = parts[x * 3 + 2].to_int() ?? 0
+        let idx = y * w + x
+        cur_g.set(idx, g)
+        cur_dr.set(idx, (r - g) & 255)
+        cur_db.set(idx, (b - g) & 255)
+        x = x + 1
+      }
+      line_idx = line_idx + 1
+      y = y + 1
+    }
+
+    if f == 0 || (f % 15) == 0 {
+      let mut i = 0
+      while i < npix {
+        let x = i % w
+        let ag = if x > 0 { prev_g.get(i - 1) } else { 0 }
+        let bg = if i >= w { prev_g.get(i - w) } else { 0 }
+        let ug = if x > 0 && i >= w { prev_g.get(i - w - 1) } else { 0 }
+        let ar = if x > 0 { prev_dr.get(i - 1) } else { 0 }
+        let br = if i >= w { prev_dr.get(i - w) } else { 0 }
+        let ur = if x > 0 && i >= w { prev_dr.get(i - w - 1) } else { 0 }
+        let ab = if x > 0 { prev_db.get(i - 1) } else { 0 }
+        let bb = if i >= w { prev_db.get(i - w) } else { 0 }
+        let ub = if x > 0 && i >= w { prev_db.get(i - w - 1) } else { 0 }
+
+        let gb = v_grad_b(ag, bg, ug)
+        let g = cur_g.get(i)
+        let dr = cur_dr.get(i)
+        let db = cur_db.get(i)
+
+        let same_l = x > 0 && g == ag && dr == ar && db == ab
+        enc = arith_enc_bit(enc, 350 + gb, if same_l { 1 } else { 0 })
+        if same_l {
+          prev_g.set(i, ag)
+          prev_dr.set(i, ar)
+          prev_db.set(i, ab)
+          i = i + 1
+          continue
+        }
+        let pg = v_med(ag, bg, ug)
+        let pr = v_med(ar, br, ur)
+        let pb = v_med(ab, bb, ub)
+        enc = v_cabac_enc(enc, gb * 24, v_signed8(g - pg))
+        enc = v_cabac_enc(enc, 96 + gb * 24, v_signed8(dr - pr))
+        enc = v_cabac_enc(enc, 192 + gb * 24, v_signed8(db - pb))
+        prev_g.set(i, g)
+        prev_dr.set(i, dr)
+        prev_db.set(i, db)
+        i = i + 1
+      }
+    } else {
+      let next_g = Bytes.alloc(npix)
+      let next_dr = Bytes.alloc(npix)
+      let next_db = Bytes.alloc(npix)
+      let mut prev_dx = 0
+      let mut prev_dy = 0
+      let mut by = 0
+      while by < h {
+        let mut bx = 0
+        while bx < w {
+          let sad0 = block_sad_lossless(cur_g, cur_dr, cur_db, prev_g, prev_dr, prev_db, w, h, bx, by, 0, 0)
+          if sad0 == 0 {
+            enc = arith_enc_bit(enc, 360, 1)
+            let mut yy = 0
+            while yy < 8 && by + yy < h {
+              let mut xx = 0
+              while xx < 8 && bx + xx < w {
+                let ci = (by + yy) * w + (bx + xx)
+                next_g.set(ci, prev_g.get(ci))
+                next_dr.set(ci, prev_dr.get(ci))
+                next_db.set(ci, prev_db.get(ci))
+                xx = xx + 1
+              }
+              yy = yy + 1
+            }
+            bx = bx + 8
+            continue
+          }
+          enc = arith_enc_bit(enc, 360, 0)
+          let mut best_dx = 0
+          let mut best_dy = 0
+          let mut best_sad = sad0
+          let mut dy = -4
+          while dy <= 4 {
+            let mut dx = -4
+            while dx <= 4 {
+              if dx != 0 || dy != 0 {
+                let s = block_sad_lossless(cur_g, cur_dr, cur_db, prev_g, prev_dr, prev_db, w, h, bx, by, dx, dy)
+                if s < best_sad {
+                  best_sad = s
+                  best_dx = dx
+                  best_dy = dy
+                }
+              }
+              dx = dx + 1
+            }
+            dy = dy + 1
+          }
+          enc = v_cabac_enc(enc, 288, best_dx - prev_dx)
+          enc = v_cabac_enc(enc, 312, best_dy - prev_dy)
+          prev_dx = best_dx
+          prev_dy = best_dy
+          let is_exact_mv = best_sad == 0
+          enc = arith_enc_bit(enc, 361, if is_exact_mv { 1 } else { 0 })
+          let mut yy = 0
+          while yy < 8 && by + yy < h {
+            let mut xx = 0
+            while xx < 8 && bx + xx < w {
+              let ci = (by + yy) * w + (bx + xx)
+              let pi = (by + yy + best_dy) * w + (bx + xx + best_dx)
+              let pg = prev_g.get(pi)
+              let pr = prev_dr.get(pi)
+              let pb = prev_db.get(pi)
+              if is_exact_mv {
+                next_g.set(ci, pg)
+                next_dr.set(ci, pr)
+                next_db.set(ci, pb)
+              } else {
+                let eg = v_signed8(cur_g.get(ci) - pg)
+                let er = v_signed8(cur_dr.get(ci) - pr)
+                let eb = v_signed8(cur_db.get(ci) - pb)
+                let is_z = eg == 0 && er == 0 && eb == 0
+                enc = arith_enc_bit(enc, 362, if is_z { 1 } else { 0 })
+                if !is_z {
+                  enc = v_cabac_enc(enc, 0, eg)
+                  enc = v_cabac_enc(enc, 96, er)
+                  enc = v_cabac_enc(enc, 192, eb)
+                }
+                next_g.set(ci, cur_g.get(ci))
+                next_dr.set(ci, cur_dr.get(ci))
+                next_db.set(ci, cur_db.get(ci))
+              }
+              xx = xx + 1
+            }
+            yy = yy + 1
+          }
+          bx = bx + 8
+        }
+        by = by + 8
+      }
+      let mut cp = 0
+      while cp < npix {
+        prev_g.set(cp, next_g.get(cp))
+        prev_dr.set(cp, next_dr.get(cp))
+        prev_db.set(cp, next_db.get(cp))
+        cp = cp + 1
+      }
+    }
+    f = f + 1
+  }
+
+  let body = arith_enc_finish(enc)
+  let mut out: List<int> = [1]
+  out = push_varint(out, w)
+  out = push_varint(out, h)
+  out = push_varint(out, fps)
+  out = push_varint(out, nframes)
+  out = push_varint(out, body.len())
+  for b in body { out = out.push(b) }
+  out
+}
+
+pub fn decode_video_stream(raw_bytes: List<int>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  let b = ints_to_bytes(raw_bytes)
+  let qs = b.get(0)
+  let vw = read_varint(b, 1)
+  let vh = read_varint(b, vw.next_pos)
+  let vfps = read_varint(b, vh.next_pos)
+  let vnf = read_varint(b, vfps.next_pos)
+  let vbl = read_varint(b, vnf.next_pos)
+  let w = vw.val
+  let h = vh.val
+  let fps = vfps.val
+  let nframes = vnf.val
+
+  if qs > 1 {
+    let qp = qs * 4
+    let qp_b = (qp * 3) / 2
+    let basis = make_dct_basis()
+    let zz = make_zigzag()
+    let qm_iy = make_qmat(qp, false)
+    let qm_ic = make_qmat(qp, true)
+    let qm_py = make_qmat(qp, false)
+    let qm_pc = make_qmat(qp, true)
+    let qm_by = make_qmat(qp_b, false)
+    let qm_bc = make_qmat(qp_b, true)
+    let cw = (w + 1) >> 1
+    let ch = (h + 1) >> 1
+
+    let mut dec = arith_dec_new(b, vbl.next_pos, vbl.next_pos + vbl.val, 512)
+    let mut out_lines: List<str> = ["BSV1", "{w} {h} {fps} {nframes}"]
+    let prev_anchor = alloc_yuv(w, h)
+    let next_anchor = alloc_yuv(w, h)
+    let b_recon = alloc_yuv(w, h)
+
+    if nframes > 0 {
+      dec = dec_iframe_plane(dec, prev_anchor.y, w, h, basis, zz, qm_iy, 0)
+      dec = dec_iframe_plane(dec, prev_anchor.cb, cw, ch, basis, zz, qm_ic, 0)
+      dec = dec_iframe_plane(dec, prev_anchor.cr, cw, ch, basis, zz, qm_ic, 0)
+      deblock_plane(prev_anchor.y, w, h, qp)
+      deblock_plane(prev_anchor.cb, cw, ch, qp)
+      deblock_plane(prev_anchor.cr, cw, ch, qp)
+      out_lines = append_yuv_as_rgb_lines(out_lines, prev_anchor, w, h)
+    }
+
+    let mut anchor_idx = 0
+    while anchor_idx + 1 < nframes {
+      let next_idx = if anchor_idx + 3 < nframes { anchor_idx + 3 } else { nframes - 1 }
+      if (next_idx % 30) == 0 {
+        dec = dec_iframe_plane(dec, next_anchor.y, w, h, basis, zz, qm_iy, 0)
+        dec = dec_iframe_plane(dec, next_anchor.cb, cw, ch, basis, zz, qm_ic, 0)
+        dec = dec_iframe_plane(dec, next_anchor.cr, cw, ch, basis, zz, qm_ic, 0)
+        deblock_plane(next_anchor.y, w, h, qp)
+        deblock_plane(next_anchor.cb, cw, ch, qp)
+        deblock_plane(next_anchor.cr, cw, ch, qp)
+      } else {
+        dec = dec_pframe(dec, prev_anchor, next_anchor, w, h, qp, basis, zz, qm_py, qm_pc)
+      }
+      let mut bi = anchor_idx + 1
+      while bi < next_idx {
+        dec = dec_bframe(dec, prev_anchor, next_anchor, b_recon, w, h, qp_b, basis, zz, qm_by, qm_bc)
+        out_lines = append_yuv_as_rgb_lines(out_lines, b_recon, w, h)
+        bi = bi + 1
+      }
+      out_lines = append_yuv_as_rgb_lines(out_lines, next_anchor, w, h)
+      copy_yuv(next_anchor, prev_anchor)
+      anchor_idx = next_idx
+    }
+    return out_lines.join("\n")
+  }
+
+  let npix = w * h
+  let prev_g = Bytes.alloc(npix)
+  let prev_dr = Bytes.alloc(npix)
+  let prev_db = Bytes.alloc(npix)
+  let mut dec = arith_dec_new(b, vbl.next_pos, vbl.next_pos + vbl.val, 400)
+
+  let mut out_lines: List<str> = ["BSV1", "{w} {h} {fps} {nframes}"]
+  let mut f = 0
+  while f < nframes {
+    if f == 0 || (f % 15) == 0 {
+      let mut i = 0
+      while i < npix {
+        let x = i % w
+        let ag = if x > 0 { prev_g.get(i - 1) } else { 0 }
+        let bg = if i >= w { prev_g.get(i - w) } else { 0 }
+        let ug = if x > 0 && i >= w { prev_g.get(i - w - 1) } else { 0 }
+        let ar = if x > 0 { prev_dr.get(i - 1) } else { 0 }
+        let br = if i >= w { prev_dr.get(i - w) } else { 0 }
+        let ur = if x > 0 && i >= w { prev_dr.get(i - w - 1) } else { 0 }
+        let ab = if x > 0 { prev_db.get(i - 1) } else { 0 }
+        let bb = if i >= w { prev_db.get(i - w) } else { 0 }
+        let ub = if x > 0 && i >= w { prev_db.get(i - w - 1) } else { 0 }
+        let gb = v_grad_b(ag, bg, ug)
+        let rl = arith_dec_bit(dec, 350 + gb)
+        dec = rl.dec
+        if rl.bit == 1 {
+          prev_g.set(i, ag)
+          prev_dr.set(i, ar)
+          prev_db.set(i, ab)
+          i = i + 1
+          continue
+        }
+        let rg = v_cabac_dec(dec, gb * 24)
+        let rr = v_cabac_dec(rg.dec, 96 + gb * 24)
+        let rb = v_cabac_dec(rr.dec, 192 + gb * 24)
+        dec = rb.dec
+        prev_g.set(i, (v_med(ag, bg, ug) + rg.err) & 255)
+        prev_dr.set(i, (v_med(ar, br, ur) + rr.err) & 255)
+        prev_db.set(i, (v_med(ab, bb, ub) + rb.err) & 255)
+        i = i + 1
+      }
+    } else {
+      let next_g = Bytes.alloc(npix)
+      let next_dr = Bytes.alloc(npix)
+      let next_db = Bytes.alloc(npix)
+      let mut prev_dx = 0
+      let mut prev_dy = 0
+      let mut by = 0
+      while by < h {
+        let mut bx = 0
+        while bx < w {
+          let rsk = arith_dec_bit(dec, 360)
+          dec = rsk.dec
+          if rsk.bit == 1 {
+            let mut yy = 0
+            while yy < 8 && by + yy < h {
+              let mut xx = 0
+              while xx < 8 && bx + xx < w {
+                let ci = (by + yy) * w + (bx + xx)
+                next_g.set(ci, prev_g.get(ci))
+                next_dr.set(ci, prev_dr.get(ci))
+                next_db.set(ci, prev_db.get(ci))
+                xx = xx + 1
+              }
+              yy = yy + 1
+            }
+            bx = bx + 8
+            continue
+          }
+          let rdx = v_cabac_dec(dec, 288)
+          let rdy = v_cabac_dec(rdx.dec, 312)
+          let rex = arith_dec_bit(rdy.dec, 361)
+          dec = rex.dec
+          let dx = prev_dx + rdx.err
+          let dy = prev_dy + rdy.err
+          prev_dx = dx
+          prev_dy = dy
+          let mut yy = 0
+          while yy < 8 && by + yy < h {
+            let mut xx = 0
+            while xx < 8 && bx + xx < w {
+              let ci = (by + yy) * w + (bx + xx)
+              let pi = (by + yy + dy) * w + (bx + xx + dx)
+              let pg = prev_g.get(pi)
+              let pr = prev_dr.get(pi)
+              let pb = prev_db.get(pi)
+              if rex.bit == 1 {
+                next_g.set(ci, pg)
+                next_dr.set(ci, pr)
+                next_db.set(ci, pb)
+              } else {
+                let rz = arith_dec_bit(dec, 362)
+                dec = rz.dec
+                if rz.bit == 1 {
+                  next_g.set(ci, pg)
+                  next_dr.set(ci, pr)
+                  next_db.set(ci, pb)
+                } else {
+                  let rg = v_cabac_dec(dec, 0)
+                  let rr = v_cabac_dec(rg.dec, 96)
+                  let rb = v_cabac_dec(rr.dec, 192)
+                  dec = rb.dec
+                  next_g.set(ci, (pg + rg.err) & 255)
+                  next_dr.set(ci, (pr + rr.err) & 255)
+                  next_db.set(ci, (pb + rb.err) & 255)
+                }
+              }
+              xx = xx + 1
+            }
+            yy = yy + 1
+          }
+          bx = bx + 8
+        }
+        by = by + 8
+      }
+      let mut cp = 0
+      while cp < npix {
+        prev_g.set(cp, next_g.get(cp))
+        prev_dr.set(cp, next_dr.get(cp))
+        prev_db.set(cp, next_db.get(cp))
+        cp = cp + 1
+      }
+    }
+
+    let mut y = 0
+    while y < h {
+      let mut row_parts: List<str> = []
+      let mut x = 0
+      while x < w {
+        let idx = y * w + x
+        let gv = prev_g.get(idx)
+        let rv = (prev_dr.get(idx) + gv) & 255
+        let bv = (prev_db.get(idx) + gv) & 255
+        row_parts = row_parts.push("{rv} {gv} {bv}")
+        x = x + 1
+      }
+      out_lines = out_lines.push(row_parts.join(" "))
+      y = y + 1
+    }
+    f = f + 1
+  }
+  out_lines.join("\n")
+}
+
+pub fn video_header_test(s: str) -> int {
+  tokenize_video(s).len()
+}
+
+example video_header_test {
+  given "BSV1\n64 64 30 10" -> 6
+}

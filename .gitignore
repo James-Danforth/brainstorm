@@ -1,0 +1,22 @@
+# Brainstorm build & cache artifacts
+.brainstorm/
+dist/
+target/
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.ll
+!bootstrap/*.ll
+*.pdb
+*.lib
+*.exp
+*.bspkg
+*.bsc
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp

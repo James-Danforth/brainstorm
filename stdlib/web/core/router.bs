@@ -1,0 +1,119 @@
+pub type Route {
+  method: str,
+  pattern: str,
+  handler_name: str,
+}
+
+pub type RouteMatch {
+  matched: bool,
+  handler: str,
+  params: Map<str, str>,
+}
+
+fn trim_slashes(path: str) -> str {
+  let mut start = 0
+  let mut end = path.len()
+  while start < end && path.byte_at(start) == 47 {
+    start += 1
+  }
+  while end > start && path.byte_at(end - 1) == 47 {
+    end -= 1
+  }
+  path.slice(start, end)
+}
+
+fn split_segments(path: str) -> List<str> {
+  let trimmed = trim_slashes(path)
+  if trimmed.len() == 0 {
+    return []
+  }
+  trimmed.split("/")
+}
+
+fn match_single(route: Route, method: str, path_segs: List<str>) -> RouteMatch {
+  let no_match = RouteMatch {
+    matched: false,
+    handler: "",
+    params: Map.new(),
+  }
+  if route.method.to_upper() != method.to_upper() && route.method != "*" {
+    return no_match
+  }
+  let pat_segs = split_segments(route.pattern)
+  if pat_segs.len() != path_segs.len() {
+    return no_match
+  }
+  let mut params: Map<str, str> = Map.new()
+  let mut i = 0
+  while i < pat_segs.len() {
+    let p = pat_segs[i]
+    let s = path_segs[i]
+    if p.starts_with(":") {
+      let key = p.slice(1, p.len())
+      if key.len() == 0 || s.len() == 0 {
+        return no_match
+      }
+      params = params.set(key, s)
+    } else {
+      if p != s {
+        return no_match
+      }
+    }
+    i += 1
+  }
+  RouteMatch {
+    matched: true,
+    handler: route.handler_name,
+    params: params,
+  }
+}
+
+pub fn match_route(routes: List<Route>, method: str, path: str) -> RouteMatch {
+  let path_segs = split_segments(path)
+  let mut i = 0
+  while i < routes.len() {
+    let m = match_single(routes[i], method, path_segs)
+    if m.matched {
+      return m
+    }
+    i += 1
+  }
+  RouteMatch {
+    matched: false,
+    handler: "",
+    params: Map.new(),
+  }
+}
+
+pub fn check_router(case_id: int) -> bool {
+  let routes = [
+    Route { method: "GET", pattern: "/health", handler_name: "health" },
+    Route { method: "GET", pattern: "/users/:id", handler_name: "get_user" },
+    Route { method: "POST", pattern: "/orgs/:org/users/:id", handler_name: "org_user" },
+  ]
+  if case_id == 0 {
+    let m = match_route(routes, "GET", "/health")
+    m.matched && m.handler == "health" && m.params.len() == 0
+  } else if case_id == 1 {
+    let m = match_route(routes, "GET", "/users/42")
+    let id = m.params.get("id") ?? ""
+    m.matched && m.handler == "get_user" && id == "42"
+  } else if case_id == 2 {
+    let m = match_route(routes, "POST", "/orgs/acme/users/99")
+    let org = m.params.get("org") ?? ""
+    let id = m.params.get("id") ?? ""
+    m.matched && m.handler == "org_user" && org == "acme" && id == "99"
+  } else {
+    let m1 = match_route(routes, "DELETE", "/users/42")
+    let m2 = match_route(routes, "GET", "/users/42/extra")
+    !m1.matched && !m2.matched
+  }
+}
+
+example check_router {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+}
+

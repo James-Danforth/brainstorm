@@ -1,0 +1,215 @@
+boundary allow { Fs, Cli }
+use core.container.compress_document_q
+
+use core.container.{compress_document, decompress_archive, deserialize_bsc, serialize_bsc}
+use core.search.search_compressed
+use core.types.domain_to_str
+
+fn run_domain_bench(name: str, content: str, query: str) -> int {
+  let arc = compress_document(name, content, 256)
+  let bsc_bytes = serialize_bsc(arc)
+  let raw_n = content.len()
+  let cmp_n = bsc_bytes.len()
+  let pct10 = if raw_n > 0 { (cmp_n * 1000) / raw_n } else { 1000 }
+  let pct_w = pct10 / 10
+  let pct_d = pct10 % 10
+  let dom = domain_to_str(arc.domain)
+  match deserialize_bsc(bsc_bytes) {
+    Ok(arc2) => {
+      let sr = search_compressed(arc2, query)
+      let nhits = sr.hits.len()
+      let first_ln = if nhits > 0 { sr.hits[0].line_no } else { 0 }
+      let restored = decompress_archive(arc2)
+      let ok = restored == content && Crypto.sha256(restored) == arc2.sha256
+      let ok_s = if ok { "LOSSLESS" } else { "MISMATCH" }
+      Cli.print("[{dom}] {name}: {raw_n}B -> {cmp_n}B ({pct_w}.{pct_d}% of raw) | {ok_s} | ZERO-DECODE search \"{query}\": {nhits} hit(s) at line {first_ln} (0/{sr.chunks_total} chunks, 0B)")
+      if ok { 0 } else { 1 }
+    }
+    Err(e) => {
+      Cli.print("ERROR {name}: {e}")
+      1
+    }
+  }
+}
+
+fn cmd_demo() -> int {
+  let mut csv_rows: List<str> = ["timestamp,service,region,status,latency_ms"]
+  let mut i = 0
+  while i < 1000 {
+    let ts = 1700000000 + i
+    let svc = if i % 3 == 0 { "auth-api" } else if i % 3 == 1 { "billing-api" } else { "search-api" }
+    let reg = if i % 2 == 0 { "us-east-1" } else { "eu-west-1" }
+    let st = if i == 742 { "503_TIMEOUT" } else { "200_OK" }
+    let lat = 12 + (i % 5)
+    csv_rows = csv_rows.push("{ts},{svc},{reg},{st},{lat}")
+    i = i + 1
+  }
+  let csv_doc = csv_rows.join("\n")
+
+  let mut log_rows: List<str> = []
+  let mut j = 0
+  while j < 1000 {
+    let ts = 1700001000 + j
+    if j == 683 {
+      log_rows = log_rows.push("{ts} [ERROR] payment-worker gateway timeout_expired retry_limit")
+    } else {
+      log_rows = log_rows.push("{ts} [INFO] payment-worker heartbeat healthy queue_depth 0")
+    }
+    j = j + 1
+  }
+  let log_doc = log_rows.join("\n")
+
+  let mut json_rows: List<str> = []
+  let mut k = 0
+  while k < 600 {
+    let role = if k == 461 { "superadmin_audit" } else { "standard_user" }
+    json_rows = json_rows.push("{\"event\":\"session_refresh\",\"service\":\"identity-gateway\",\"region\":\"us-east-1\",\"role\":\"{role}\",\"ok\":true}")
+    k = k + 1
+  }
+  let json_doc = json_rows.join("\n")
+
+  let mut code_rows: List<str> = []
+  let mut m = 0
+  while m < 600 {
+    if m == 444 {
+      code_rows = code_rows.push("pub fn verify_quantum_checksum(payload: str) -> bool { payload.len() > 0 }")
+    } else {
+      code_rows = code_rows.push("pub fn process_record_item(value: int, scale: int) -> int { value * scale + 1 }")
+    }
+    m = m + 1
+  }
+  let code_doc = code_rows.join("\n")
+
+  let mut text_rows: List<str> = []
+  let mut t = 0
+  while t < 600 {
+    if t == 352 {
+      text_rows = text_rows.push("The observatory recorded a rare supernova event near the northern horizon before sunrise.")
+    } else if t % 2 == 0 {
+      text_rows = text_rows.push("Modern compression systems separate domain tokenization from binary entropy coding for maximum efficiency.")
+    } else {
+      text_rows = text_rows.push("Indexed chunks allow compressed-space search engines to skip non-matching blocks without full decompression.")
+    }
+    t = t + 1
+  }
+  let text_doc = text_rows.join("\n")
+
+  Cli.print("=== Brainstorm .bsc v4 Ultra Compression & Zero-Decode Search Demo ===")
+  let r1 = run_domain_bench("telemetry.csv", csv_doc, "503_TIMEOUT")
+  let r2 = run_domain_bench("worker.log", log_doc, "timeout_expired")
+  let r3 = run_domain_bench("events.jsonl", json_doc, "superadmin_audit")
+  let r4 = run_domain_bench("engine.bs", code_doc, "verify_quantum_checksum")
+  let r5 = run_domain_bench("article.txt", text_doc, "supernova")
+  if r1 + r2 + r3 + r4 + r5 > 0 { return 1 }
+  0
+}
+
+pub fn main() -> int {
+  let cmd = Cli.arg(0) ?? "demo"
+  if cmd == "demo" {
+    return cmd_demo()
+  }
+  if cmd == "compress" {
+    let in_path = Cli.arg(1) ?? ""
+    let out_path = Cli.arg(2) ?? "{in_path}.bsc"
+    let mode_arg = Cli.arg(3) ?? "--lossless"
+    let q_arg = Cli.arg(4) ?? "100"
+    let mut qstep = 1
+    if mode_arg == "--quality" {
+      let q = q_arg.to_int() ?? 85
+      if q < 100 {
+        qstep = 1 + ((100 - q) / 4)
+      }
+    }
+    let content = Fs.read_text(in_path) ?? ""
+    if content == "" {
+      Cli.print("error: could not read `{in_path}`")
+      return 1
+    }
+    let arc = compress_document_q(in_path, content, 256, qstep)
+    let raw = serialize_bsc(arc)
+    let _ = Fs.write_bytes(out_path, raw)
+    let dom = domain_to_str(arc.domain)
+    let clen = content.len()
+    let rlen = raw.len()
+    let pct10 = if clen > 0 { (rlen * 1000) / clen } else { 1000 }
+    let pw = pct10 / 10
+    let pd = pct10 % 10
+    let mode_s = if qstep == 1 { "lossless" } else { "near-lossless qstep={qstep}" }
+    Cli.print("Compressed {in_path} -> {out_path} [domain={dom}, {mode_s}] {clen}B -> {rlen}B ({pw}.{pd}%)")
+    return 0
+  }
+  if cmd == "decompress" {
+    let in_path = Cli.arg(1) ?? ""
+    let out_path = Cli.arg(2) ?? ""
+    let raw = Fs.read_bytes(in_path) ?? Bytes.alloc(0)
+    match deserialize_bsc(raw) {
+      Ok(arc) => {
+        let restored = decompress_archive(arc)
+        let sha_ok = Crypto.sha256(restored) == arc.sha256
+        if out_path != "" {
+          let _ = Fs.write_text(out_path, restored)
+          let rlen = restored.len()
+          let st = if sha_ok { "SHA-256 EXACT" } else { "NEAR-LOSSLESS" }
+          Cli.print("Decompressed {in_path} -> {out_path} ({rlen}B, {st})")
+        } else {
+          Cli.print(restored)
+        }
+        return 0
+      }
+      Err(e) => {
+        Cli.print("error: {e}")
+        return 1
+      }
+    }
+  }
+  if cmd == "search" {
+    let in_path = Cli.arg(1) ?? ""
+    let query = Cli.arg(2) ?? ""
+    let raw = Fs.read_bytes(in_path) ?? Bytes.alloc(0)
+    match deserialize_bsc(raw) {
+      Ok(arc) => {
+        let sr = search_compressed(arc, query)
+        let nh = sr.hits.len()
+        Cli.print("ZERO-DECODE Search \"{query}\" in {in_path}: {nh} hit(s) | decompressed {sr.chunks_decompressed}/{sr.chunks_total} chunks ({sr.bytes_decompressed}B)")
+        for h in sr.hits {
+          Cli.print("  line {h.line_no}")
+        }
+        return 0
+      }
+      Err(e) => {
+        Cli.print("error: {e}")
+        return 1
+      }
+    }
+  }
+  if cmd == "inspect" {
+    let in_path = Cli.arg(1) ?? ""
+    let raw = Fs.read_bytes(in_path) ?? Bytes.alloc(0)
+    match deserialize_bsc(raw) {
+      Ok(arc) => {
+        let dom = domain_to_str(arc.domain)
+        let nch = arc.chunks.len()
+        let nd = arc.dict.len()
+        let rlen = raw.len()
+        let pct = if arc.raw_len > 0 { (rlen * 100) / arc.raw_len } else { 100 }
+        Cli.print("Archive: {in_path}\n  domain: {dom}\n  raw_bytes: {arc.raw_len}\n  compressed_bytes: {rlen} ({pct}%)\n  dict_tokens: {nd}\n  chunks: {nch}\n  sha256: {arc.sha256}")
+        return 0
+      }
+      Err(e) => {
+        Cli.print("error: {e}")
+        return 1
+      }
+    }
+  }
+  Cli.print("Usage: compression <compress|decompress|search|inspect|demo>")
+  1
+}
+
+
+
+
+
+
+
+

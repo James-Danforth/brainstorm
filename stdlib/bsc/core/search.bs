@@ -1,0 +1,106 @@
+use core.types.{BscArchive, SearchHit, SearchResult}
+
+pub fn list_has_int(xs: List<int>, target: int) -> bool {
+  for x in xs {
+    if x == target {
+      return true
+    }
+  }
+  false
+}
+
+fn intersect_ints(a: List<int>, b: List<int>) -> List<int> {
+  let mut out: List<int> = []
+  for x in a {
+    if list_has_int(b, x) && !list_has_int(out, x) {
+      out = out.push(x)
+    }
+  }
+  out
+}
+
+fn union_ints(a: List<int>, b: List<int>) -> List<int> {
+  let mut out = a
+  for x in b {
+    if !list_has_int(out, x) {
+      out = out.push(x)
+    }
+  }
+  out
+}
+
+fn find_matching_lines_for_term(arc: BscArchive, term: str) -> List<int> {
+  let low = term.to_lower()
+  let mut lines: List<int> = []
+  let mut tid = 0
+  while tid < arc.dict.len() {
+    let tok = arc.dict[tid]
+    if tok.to_lower().contains(low) {
+      let key = "{tid}"
+      let ps: List<int> = arc.postings.get(key) ?? []
+      lines = union_ints(lines, ps)
+    }
+    tid = tid + 1
+  }
+  lines
+}
+
+pub fn search_compressed(arc: BscArchive, query: str) -> SearchResult {
+  let raw_terms = query.trim().split(" ")
+  let mut terms: List<str> = []
+  for t in raw_terms {
+    let tr = t.trim()
+    if tr != "" {
+      terms = terms.push(tr)
+    }
+  }
+  let total_chunks = arc.chunks.len()
+  if terms.len() == 0 {
+    return SearchResult {
+      query: query,
+      matched_tokens: [],
+      chunks_total: total_chunks,
+      chunks_decompressed: 0,
+      bytes_decompressed: 0,
+      hits: []
+    }
+  }
+  let mut matched_toks: List<str> = []
+  let mut candidate_lines: List<int> = []
+  let mut first = true
+  for term in terms {
+    let low = term.to_lower()
+    let mut tid = 0
+    while tid < arc.dict.len() {
+      let tok = arc.dict[tid]
+      if tok.to_lower().contains(low) {
+        matched_toks = matched_toks.push(tok)
+      }
+      tid = tid + 1
+    }
+    let term_lines = find_matching_lines_for_term(arc, term)
+    if first {
+      candidate_lines = term_lines
+      first = false
+    } else {
+      candidate_lines = intersect_ints(candidate_lines, term_lines)
+    }
+  }
+  let mut hits: List<SearchHit> = []
+  for gline in candidate_lines {
+    hits = hits.push(SearchHit { chunk_id: 0, line_no: gline, text: "" })
+  }
+  SearchResult {
+    query: query,
+    matched_tokens: matched_toks,
+    chunks_total: total_chunks,
+    chunks_decompressed: 0,
+    bytes_decompressed: 0,
+    hits: hits
+  }
+}
+
+example list_has_int {
+  given ([1, 3, 5], 3) -> true
+  given ([1, 3, 5], 2) -> false
+}

@@ -1,0 +1,278 @@
+pub type VarintRead {
+  val: int
+  next_pos: int
+}
+
+pub fn push_varint(buf: List<int>, n: int) -> List<int> {
+  let mut out = buf
+  let mut v = if n < 0 { 0 } else { n }
+  while v >= 128 {
+    out = out.push((v & 127) | 128)
+    v = v >> 7
+  }
+  out.push(v & 127)
+}
+
+pub fn read_varint(raw: Bytes, pos: int) -> VarintRead {
+  let mut p = pos
+  let mut val = 0
+  let mut shift = 0
+  let n = raw.len()
+  while p < n {
+    let b = raw.get(p)
+    p = p + 1
+    val = val | ((b & 127) << shift)
+    if (b & 128) == 0 {
+      break
+    }
+    shift = shift + 7
+  }
+  VarintRead { val: val, next_pos: p }
+}
+
+pub fn zigzag_enc(v: int) -> int {
+  if v >= 0 { v * 2 } else { (0 - v) * 2 - 1 }
+}
+
+pub fn zigzag_dec(u: int) -> int {
+  if (u & 1) == 0 { u >> 1 } else { 0 - ((u + 1) >> 1) }
+}
+
+fn hex_nibble(b: int) -> int {
+  if b >= 48 && b <= 57 { return b - 48 }
+  if b >= 97 && b <= 102 { return b - 97 + 10 }
+  if b >= 65 && b <= 70 { return b - 65 + 10 }
+  0
+}
+
+fn nibble_hex(n: int) -> str {
+  let h = "0123456789abcdef"
+  h.slice(n & 15, (n & 15) + 1)
+}
+
+pub fn push_hex32(buf: List<int>, hex: str) -> List<int> {
+  let mut out = buf
+  let mut i = 0
+  while i < 64 && i + 1 < hex.len() {
+    let hi = hex_nibble(hex.byte_at(i))
+    let lo = hex_nibble(hex.byte_at(i + 1))
+    out = out.push((hi << 4) | lo)
+    i = i + 2
+  }
+  out
+}
+
+pub fn read_hex32(raw: Bytes, start: int) -> str {
+  let mut parts: List<str> = []
+  let mut i = 0
+  while i < 32 {
+    let b = raw.get(start + i)
+    parts = parts.push(nibble_hex(b >> 4))
+    parts = parts.push(nibble_hex(b & 15))
+    i = i + 1
+  }
+  parts.join("")
+}
+
+pub fn push_str(buf: List<int>, s: str) -> List<int> {
+  let slen = s.len()
+  let mut out = push_varint(buf, slen)
+  let mut i = 0
+  while i < slen {
+    out = out.push(s.byte_at(i))
+    i = i + 1
+  }
+  out
+}
+
+pub fn read_str_slice(raw: Bytes, start: int, slen: int) -> str {
+  if slen <= 0 {
+    return ""
+  }
+  let tmp = Bytes.alloc(slen)
+  let mut i = 0
+  while i < slen {
+    tmp.set(i, raw.get(start + i))
+    i = i + 1
+  }
+  tmp.to_str()
+}
+
+pub fn ints_to_bytes(xs: List<int>) -> Bytes {
+  let n = xs.len()
+  let b = Bytes.alloc(n)
+  let mut i = 0
+  while i < n {
+    b.set(i, xs[i] & 255)
+    i = i + 1
+  }
+  b
+}
+
+pub fn pack_token_stream(ids: List<int>) -> List<int> {
+  let n = ids.len()
+  let mut out: List<int> = []
+  let mut head: Map<str, int> = Map.new()
+  let mut i = 0
+  while i < n {
+    let mut best_len = 0
+    let mut best_dist = 0
+    if i + 2 < n {
+      let a = ids[i]
+      let b = ids[i + 1]
+      let key = "{a},{b}"
+      let prev = head.get(key) ?? -1
+      head = head.set(key, i)
+      if prev >= 0 && i - prev <= 8191 {
+        let d = i - prev
+        let mut l = 2
+        while i + l < n && ids[prev + l] == ids[i + l] {
+          l = l + 1
+        }
+        if l >= 3 {
+          best_len = l
+          best_dist = d
+        }
+      }
+    }
+    if best_len < 16 {
+      let max_d = if i < 64 { i } else { 64 }
+      let mut d = 1
+      while d <= max_d {
+        if ids[i - d] == ids[i] {
+          let mut l = 1
+          while i + l < n && ids[i - d + l] == ids[i + l] {
+            l = l + 1
+          }
+          if l > best_len {
+            best_len = l
+            best_dist = d
+          }
+        }
+        d = d + 1
+      }
+    }
+    if best_len >= 3 && best_dist <= 255 && best_len <= 32 {
+      out = out.push(224 + (best_len - 3))
+      out = out.push(best_dist)
+      i = i + best_len
+      continue
+    }
+    if best_len >= 4 {
+      out = out.push(254)
+      out = push_varint(out, best_len - 3)
+      out = push_varint(out, best_dist)
+      i = i + best_len
+      continue
+    }
+    let cur = ids[i]
+    let mut run = 1
+    while run < 34 && i + run < n && ids[i + run] == cur {
+      run = run + 1
+    }
+    if run >= 3 {
+      out = out.push(192 | (run - 3))
+      out = push_varint(out, cur)
+      i = i + run
+      continue
+    }
+    if cur >= 0 && cur < 128 {
+      out = out.push(cur)
+    } else if cur >= 128 && cur < 16384 {
+      out = out.push(128 | (cur >> 8))
+      out = out.push(cur & 255)
+    } else {
+      out = out.push(255)
+      out = push_varint(out, cur)
+    }
+    i = i + 1
+  }
+  out
+}
+
+pub fn unpack_token_stream(raw: Bytes, start: int, end: int) -> List<int> {
+  let mut out: List<int> = []
+  let mut p = start
+  while p < end {
+    let b = raw.get(p)
+    p = p + 1
+    if b < 128 {
+      out = out.push(b)
+    } else if b < 192 {
+      let b1 = raw.get(p)
+      p = p + 1
+      out = out.push(((b & 63) << 8) | b1)
+    } else if b < 224 {
+      let run = (b & 31) + 3
+      let vr = read_varint(raw, p)
+      p = vr.next_pos
+      let mut k = 0
+      while k < run {
+        out = out.push(vr.val)
+        k = k + 1
+      }
+    } else if b < 254 {
+      let mlen = (b - 224) + 3
+      let dist = raw.get(p)
+      p = p + 1
+      let base = out.len() - dist
+      let mut k = 0
+      while k < mlen {
+        out = out.push(out[base + k])
+        k = k + 1
+      }
+    } else if b == 254 {
+      let vlen = read_varint(raw, p)
+      let mlen = vlen.val + 3
+      let vdist = read_varint(raw, vlen.next_pos)
+      p = vdist.next_pos
+      let base = out.len() - vdist.val
+      let mut k = 0
+      while k < mlen {
+        out = out.push(out[base + k])
+        k = k + 1
+      }
+    } else {
+      let vr = read_varint(raw, p)
+      p = vr.next_pos
+      out = out.push(vr.val)
+    }
+  }
+  out
+}
+
+pub fn pack_delta_ints(nums: List<int>) -> List<int> {
+  let mut deltas: List<int> = []
+  let mut prev = 0
+  let mut i = 0
+  while i < nums.len() {
+    let v = nums[i]
+    let d = if i == 0 { v } else { v - prev }
+    deltas = deltas.push(zigzag_enc(d))
+    prev = v
+    i = i + 1
+  }
+  pack_token_stream(deltas)
+}
+
+pub fn unpack_delta_ints(raw: Bytes, start: int, end: int) -> List<int> {
+  let enc = unpack_token_stream(raw, start, end)
+  let mut out: List<int> = []
+  let mut prev = 0
+  let mut i = 0
+  while i < enc.len() {
+    let d = zigzag_dec(enc[i])
+    let v = if i == 0 { d } else { prev + d }
+    out = out.push(v)
+    prev = v
+    i = i + 1
+  }
+  out
+}
+
+example zigzag_dec {
+  given 0 -> 0
+  given 1 -> -1
+  given 2 -> 1
+  given 3 -> -2
+}

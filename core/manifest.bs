@@ -1,0 +1,95 @@
+pub type ManifestInfo {
+  name: str
+  entry: str
+  cli: bool
+  clock: bool
+  net: bool
+  fs_read: List<str>
+  fs_write: List<str>
+  env_vars: List<str>
+  http_hosts: List<str>
+  proc_cmds: List<str>
+}
+
+fn parse_str_array(raw: str) -> List<str> {
+  let mut out: List<str> = []
+  let n = raw.len()
+  let mut i = 0
+  while i < n {
+    if raw.byte_at(i) == 34 {
+      i = i + 1
+      let start = i
+      while i < n {
+        let b = raw.byte_at(i)
+        if b == 92 && i + 1 < n {
+          i = i + 2
+          continue
+        }
+        if b == 34 {
+          break
+        }
+        i = i + 1
+      }
+      let item = raw.slice(start, i).replace("\\\\", "\\")
+      out = out.push(item)
+    }
+    i = i + 1
+  }
+  out
+}
+
+pub fn parse_manifest(toml_text: str) -> ManifestInfo {
+  let mut name = "app"
+  let mut entry = "boundaries/main.bs"
+  let mut cli = false
+  let mut clock = false
+  let mut net = false
+  let mut fs_read: List<str> = []
+  let mut fs_write: List<str> = []
+  let mut env_vars: List<str> = []
+  let mut http_hosts: List<str> = []
+  let mut proc_cmds: List<str> = []
+  let mut section = ""
+  for raw in toml_text.lines() {
+    let line = raw.trim()
+    if line.starts_with("[") && line.ends_with("]") {
+      section = line
+      continue
+    }
+    if line.starts_with("name = ") {
+      name = line.replace("name = ", "").replace("\"", "").trim()
+    } else if line.starts_with("entry = ") {
+      entry = line.replace("entry = ", "").replace("\"", "").trim()
+    } else if line == "cli = true" {
+      cli = true
+    } else if line == "clock = true" {
+      clock = true
+    } else if line == "net = true" {
+      net = true
+    } else if section == "[capabilities.fs]" && line.starts_with("read =") {
+      fs_read = parse_str_array(line)
+    } else if section == "[capabilities.fs]" && line.starts_with("write =") {
+      fs_write = parse_str_array(line)
+    } else if line.starts_with("env =") {
+      env_vars = parse_str_array(line)
+    } else if line.starts_with("http =") {
+      http_hosts = parse_str_array(line)
+    } else if line.starts_with("proc =") {
+      proc_cmds = parse_str_array(line)
+    }
+  }
+  ManifestInfo { name: name, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds }
+}
+
+pub fn manifest_allows(m: ManifestInfo, cap: str) -> bool {
+  match cap {
+    "Cli" => m.cli
+    "Clock" => m.clock
+    "Net" => m.net
+    "Fs" => m.fs_read.len() > 0 || m.fs_write.len() > 0
+    "Http" => m.http_hosts.len() > 0
+    "Env" => m.env_vars.len() > 0
+    "Proc" => m.proc_cmds.len() > 0
+    _ => false
+  }
+}

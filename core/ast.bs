@@ -1,0 +1,102 @@
+pub type SymSummary {
+  kind: str
+  is_pub: bool
+  name: str
+  signature: str
+  is_todo: bool
+  calls: List<str>
+}
+
+pub type ModuleSummary {
+  rel_path: str
+  is_pure: bool
+  caps: List<str>
+  imports: List<str>
+  symbols: List<SymSummary>
+  hash: str
+}
+
+pub type FieldDecl {
+  name: str
+  ty: str
+}
+
+pub type TypeDef {
+  is_pub: bool
+  name: str
+  fields: List<FieldDecl>
+}
+
+pub type VariantDecl {
+  name: str
+  payload: List<str>
+}
+
+pub type EnumDef {
+  is_pub: bool
+  name: str
+  variants: List<VariantDecl>
+}
+
+pub type ParamDecl {
+  name: str
+  ty: str
+}
+
+pub enum Expr {
+  EInt(int)
+  EFloat(str)
+  EBool(bool)
+  EStr(str)
+  EUnit
+  EIdent(str)
+  EUnary(str, Expr)
+  EBinary(str, Expr, Expr)
+  ECall(Expr, List<Expr>)
+  EField(Expr, str)
+  EIndex(Expr, Expr)
+  EList(List<Expr>)
+  ERecord(str, List<str>, List<Expr>)
+  EWith(Expr, List<str>, List<Expr>)
+  ECoalesce(Expr, Expr)
+  ETry(Expr)
+  EPipe(Expr, Expr)
+  ELambda(str, Expr)
+  EIf(Expr, List<Stmt>, List<Stmt>)
+  EMatch(Expr, List<str>, List<Expr>)
+}
+
+pub enum Stmt {
+  SLet(bool, str, str, Expr)
+  SAssign(str, Expr)
+  SReturn(Expr)
+  SWhile(Expr, List<Stmt>)
+  SFor(str, Expr, List<Stmt>)
+  SBreak
+  SContinue
+  SExpr(Expr)
+}
+
+pub type FnDef {
+  is_pub: bool
+  name: str
+  params: List<ParamDecl>
+  ret_ty: str
+  body: List<Stmt>
+}
+
+pub type ImportDef {
+  mod_path: str
+  names: List<str>
+}
+
+pub type ModuleAst {
+  rel_path: str
+  is_pure: bool
+  caps: List<str>
+  imports: List<ImportDef>
+  types: List<TypeDef>
+  enums: List<EnumDef>
+  fns: List<FnDef>
+  hash: str
+}

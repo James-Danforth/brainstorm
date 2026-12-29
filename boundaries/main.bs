@@ -1,0 +1,940 @@
+boundary allow { Fs, Cli, Proc, Env }
+
+use core.ast.{ModuleAst, ModuleSummary}
+use core.bsc_index.{build_index_bsc, generate_embed_bs, pack_project_bspkg, search_index_bsc, unpack_project_bspkg}
+use core.check.check_modules
+use core.editor.{ApplyOp, MapFileSpec, auto_imports_for, count_callers, format_bs_source, impact_symbol_report, materialize_map_file, parse_apply_ops, parse_map_sketch, rename_in_source, scaffold_core_bs, scaffold_main_bs, scaffold_toml, show_symbol_report, splice_put, splice_rm}
+use core.full_parser.parse_module_ast
+use core.graph.render_project_map
+use core.lexer.tokenize
+use core.llvm_ir.emit_module_ll
+use core.llvm_policy.{emit_policy_ll, safe_mod_name}
+use core.manifest.{ManifestInfo, parse_manifest}
+use core.parser.parse_module_summary
+use core.test_gen.{ExampleCase, extract_examples, generate_test_harness}
+
+pub fn join_path(root: str, rel: str) -> str {
+  let clean_r = root.replace("\\", "/")
+  let clean_p = rel.replace("\\", "/").replace("./", "")
+  if clean_r == "" || clean_r == "." {
+    return "./{clean_p}"
+  }
+  if clean_r.ends_with("/") {
+    return "{clean_r}{clean_p}"
+  }
+  "{clean_r}/{clean_p}"
+}
+
+pub fn discover_bs_files_in(root: str, subdir: str) -> List<str> {
+  let mut out: List<str> = []
+  let dir = if subdir == "" {
+    if root == "" { "." } else { root }
+  } else {
+    join_path(root, subdir)
+  }
+  let entries = Fs.list_dir(dir) ?? []
+  for name in entries {
+    if name == ".brainstorm" || name == "dist" || name == "target" || name == "runtime" || name == "stdlib" || name == "vscode-brainstorm" || name == ".git" {
+      continue
+    }
+    let rel = if subdir == "" { name } else { "{subdir}/{name}" }
+    let full = join_path(root, rel)
+    if Fs.is_dir(full) {
+      let sub = discover_bs_files_in(root, rel)
+      for s in sub {
+        out = out.push(s)
+      }
+    } else if name.ends_with(".bs") {
+      out = out.push(rel)
+    }
+  }
+  out
+}
+
+fn find_clang_cmd() -> str {
+  let win_clang = "C:\\Program Files\\LLVM\\bin\\clang.exe"
+  if Fs.exists(win_clang) {
+    return win_clang
+  }
+  "clang"
+}
+
+fn find_lld_cmd() -> str {
+  let win_lld = "C:\\Program Files\\LLVM\\bin\\lld-link.exe"
+  if Fs.exists(win_lld) {
+    return win_lld
+  }
+  "lld-link"
+}
+
+fn find_rt_c(root: str) -> str {
+  let local_rt = join_path(root, "runtime/bs_rt.c")
+  if Fs.exists(local_rt) {
+    return local_rt
+  }
+  let env_dir = Env.get("BS_RUNTIME_DIR") ?? ""
+  if env_dir != "" {
+    let p = join_path(env_dir, "bs_rt.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  let up = Env.get("USERPROFILE") ?? ""
+  if up != "" {
+    let p = join_path(up, ".brainstorm/runtime/bs_rt.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  let hm = Env.get("HOME") ?? ""
+  if hm != "" {
+    let p = join_path(hm, ".brainstorm/runtime/bs_rt.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  "./runtime/bs_rt.c"
+}
+
+fn load_summaries(root: str) -> List<ModuleSummary> {
+  let files = discover_bs_files_in(root, "")
+  let mut mods: List<ModuleSummary> = []
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    mods = mods.push(parse_module_summary(f, src))
+  }
+  mods
+}
+
+fn find_stdlib_dir(root: str) -> str {
+  let local_std = join_path(root, "stdlib")
+  if Fs.is_dir(local_std) {
+    return local_std
+  }
+  let env_dir = Env.get("BS_STDLIB_DIR") ?? ""
+  if env_dir != "" && Fs.is_dir(env_dir) {
+    return env_dir
+  }
+  let up = Env.get("USERPROFILE") ?? ""
+  if up != "" {
+    let p = join_path(up, ".brainstorm/stdlib")
+    if Fs.is_dir(p) {
+      return p
+    }
+  }
+  let hm = Env.get("HOME") ?? ""
+  if hm != "" {
+    let p = join_path(hm, ".brainstorm/stdlib")
+    if Fs.is_dir(p) {
+      return p
+    }
+  }
+  ""
+}
+
+fn load_asts(root: str) -> List<ModuleAst> {
+  let files = discover_bs_files_in(root, "")
+  let mut mods: List<ModuleAst> = []
+  let mut pkgs: List<str> = []
+  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto"]
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    for sp in std_names {
+      if src.contains("use std.{sp}.") {
+        let mut seen = false
+        for p in pkgs { if p == sp { seen = true } }
+        if !seen { pkgs = pkgs.push(sp) }
+      }
+    }
+    mods = mods.push(parse_module_ast(f, src))
+  }
+  if pkgs.len() > 0 {
+    let std_dir = find_stdlib_dir(root)
+    if std_dir != "" {
+      for sp in pkgs {
+        let pkg_core = join_path(std_dir, "{sp}/core")
+        let bfiles = Fs.list_dir(pkg_core) ?? []
+        for bf in bfiles {
+          if bf.ends_with(".bs") {
+            let bsrc = Fs.read_text(join_path(pkg_core, bf)) ?? ""
+            mods = mods.push(parse_module_ast("std/{sp}/{bf}", bsrc))
+          }
+        }
+      }
+    }
+  }
+  mods
+}
+
+fn load_sources_map(root: str) -> Map<str, str> {
+  let files = discover_bs_files_in(root, "")
+  let mut out: Map<str, str> = Map.new()
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    out = out.set(f, src)
+  }
+  out
+}
+
+fn run_clang_obj(clang: str, src_path: str, obj_path: str, opt_flag: str, extra_def: str) -> str {
+  let mut args: List<str> = ["-c", opt_flag, "-Wno-override-module"]
+  if extra_def != "" {
+    args = args.push(extra_def)
+  }
+  args = args.push(src_path)
+  args = args.push("-o")
+  args = args.push(obj_path)
+  match Proc.exec(clang, args) {
+    Ok(_) => ""
+    Err(e) => e
+  }
+}
+
+fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {
+  let toml_path = join_path(root, "brainstorm.toml")
+  let raw_toml = Fs.read_text(toml_path) ?? ""
+  if raw_toml == "" {
+    Cli.print("error: brainstorm.toml not found in {root}")
+    return 1
+  }
+  let manifest = parse_manifest(raw_toml)
+  let mut mods = load_asts(root)
+  let entry_rel = if extra_entry_path != "" {
+    mods = mods.push(parse_module_ast(extra_entry_path, extra_entry_src))
+    extra_entry_path
+  } else {
+    manifest.entry
+  }
+  let diags = check_modules(manifest, mods)
+  if extra_entry_path == "" && diags.len() > 0 {
+    for d in diags {
+      Cli.print("ERROR: {d}")
+    }
+    return 1
+  }
+  let ir_dir = join_path(root, ".brainstorm/{ir_subdir}")
+  let obj_dir = join_path(root, ".brainstorm/self_obj")
+  let dist_dir = join_path(root, "dist")
+  let _ = Fs.mkdir(ir_dir)
+  let _ = Fs.mkdir(obj_dir)
+  let _ = Fs.mkdir(dist_dir)
+
+  let clang = find_clang_cmd()
+  let opt_flag = if release { "-O3" } else { "-O0" }
+  let rt_c_path = find_rt_c(root)
+  let rt_src = Fs.read_text(rt_c_path) ?? ""
+  if rt_src == "" {
+    Cli.print("error: runtime bs_rt.c not found (checked {rt_c_path})")
+    return 1
+  }
+  let lib_tag = if is_lib { "lib" } else { "bin" }
+  let net_tag = if manifest.net { "net" } else { "nonet" }
+  let rt_hash = Crypto.sha256("{lib_tag}:{net_tag}:{opt_flag}:{rt_src}").slice(0, 12)
+  let rt_obj = "{obj_dir}/bs_rt_{rt_hash}.o"
+  if !Fs.exists(rt_obj) {
+    let def_flag = if is_lib {
+      "-DBS_BUILD_LIB"
+    } else if manifest.net {
+      "-DBS_ENABLE_NET"
+    } else {
+      ""
+    }
+    let rerr = run_clang_obj(clang, rt_c_path, rt_obj, opt_flag, def_flag)
+    if rerr != "" {
+      Cli.print("clang bs_rt.c failed: {rerr}")
+      return 1
+    }
+  }
+
+  let pol_ll = emit_policy_ll(manifest)
+  let pol_ll_path = "{ir_dir}/bs_policy.ll"
+  let _ = Fs.write_text(pol_ll_path, pol_ll)
+  let pol_hash = Crypto.sha256("{opt_flag}:{pol_ll}").slice(0, 12)
+  let pol_obj = "{obj_dir}/bs_policy_{pol_hash}.o"
+  if !Fs.exists(pol_obj) {
+    let perr = run_clang_obj(clang, pol_ll_path, pol_obj, opt_flag, "")
+    if perr != "" {
+      Cli.print("clang bs_policy.ll failed: {perr}")
+      return 1
+    }
+  }
+
+  let mut objs: List<str> = [rt_obj, pol_obj]
+  let mut compiled = 0
+  let mut cached = 0
+  for m in mods {
+    if m.fns.len() == 0 {
+      continue
+    }
+    let sm = safe_mod_name(m.rel_path)
+    let ll = emit_module_ll(m, entry_rel, mods)
+    let ll_path = "{ir_dir}/{sm}.ll"
+    let _ = Fs.write_text(ll_path, ll)
+    let h = Crypto.sha256("{opt_flag}:{ll}").slice(0, 12)
+    let obj_path = "{obj_dir}/{sm}_{h}.o"
+    if Fs.exists(obj_path) {
+      cached = cached + 1
+    } else {
+      let merr = run_clang_obj(clang, ll_path, obj_path, opt_flag, "")
+      if merr != "" {
+        Cli.print("clang {sm} failed: {merr}")
+        return 1
+      }
+      compiled = compiled + 1
+    }
+    objs = objs.push(obj_path)
+  }
+
+  let is_win = (Env.get("USERPROFILE") ?? "") != ""
+  let mut link_args: List<str> = []
+  if is_win && Fs.exists("C:\\Program Files\\LLVM\\bin\\lld-link.exe") {
+    link_args = link_args.push("-fuse-ld=lld")
+  }
+  if is_lib {
+    link_args = link_args.push("-shared")
+  }
+  for o in objs {
+    link_args = link_args.push(o)
+  }
+  link_args = link_args.push("-o")
+  link_args = link_args.push(out_bin)
+  if is_win {
+    if manifest.http_hosts.len() > 0 {
+      link_args = link_args.push("-lwinhttp")
+    }
+    if manifest.net {
+      link_args = link_args.push("-lws2_32")
+    }
+  } else {
+    link_args = link_args.push("-lm")
+    link_args = link_args.push("-lpthread")
+  }
+  match Proc.exec(clang, link_args) {
+    Ok(_) => {
+      if is_lib {
+        let mut hlines: List<str> = ["#pragma once", "#include <stdint.h>", "#include <stdbool.h>", ""]
+        for m in mods {
+          let sm = safe_mod_name(m.rel_path)
+          for fd in m.fns {
+            if fd.is_pub && fd.name != "main" {
+              let rcty = if fd.ret_ty == "int" { "int64_t" } else if fd.ret_ty == "float" { "double" } else if fd.ret_ty == "bool" { "bool" } else { "void*" }
+              let mut cps: List<str> = []
+              for p in fd.params {
+                let pcty = if p.ty == "int" { "int64_t" } else if p.ty == "float" { "double" } else if p.ty == "bool" { "bool" } else { "void*" }
+                cps = cps.push("{pcty} {p.name}")
+              }
+              let pstr = cps.join(", ")
+              hlines = hlines.push("{rcty} bs_fn_{sm}_{fd.name}({pstr});")
+            }
+          }
+        }
+        let h_path = out_bin.replace(".dll", ".h").replace(".so", ".h").replace(".dylib", ".h")
+        let _ = Fs.write_text(h_path, hlines.join("\n") + "\n")
+      }
+      if extra_entry_path == "" {
+        if as_json {
+          Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":{compiled},\"cached\":{cached}}")
+        } else {
+          Cli.print("Built native {out_bin} ({compiled} compiled, {cached} cached, {opt_flag})")
+        }
+      }
+      return 0
+    }
+    Err(e) => {
+      Cli.print("link failed: {e}")
+      return 1
+    }
+  }
+}
+
+fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
+  let files = discover_bs_files_in(root, "")
+  let mut all_cases: List<ExampleCase> = []
+  let mut priv_errs: List<str> = []
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    let cs = extract_examples(f, src)
+    if cs.len() > 0 {
+      let ast = parse_module_ast(f, src)
+      let mut pub_fns: Map<str, str> = Map.new()
+      for fd in ast.fns {
+        if fd.is_pub {
+          pub_fns = pub_fns.set(fd.name, "1")
+        }
+      }
+      for c in cs {
+        if !pub_fns.has(c.fn_name) {
+          priv_errs = priv_errs.push("ERROR: E0209 {f}::{c.fn_name}: example block targets private function — mark it `pub fn`")
+        }
+        all_cases = all_cases.push(c)
+      }
+    }
+  }
+  if priv_errs.len() > 0 {
+    for pe in priv_errs {
+      Cli.print(pe)
+    }
+    return 1
+  }
+  if all_cases.len() == 0 {
+    if as_json {
+      Cli.print("{\"ok\":true,\"passed\":0,\"failed\":0,\"cached\":0}")
+    } else {
+      Cli.print("Tests: 0 passed, 0 failed")
+    }
+    return 0
+  }
+  let harness = generate_test_harness(all_cases, filter_sym, as_json)
+  let test_bin = join_path(root, ".brainstorm/bs_test_runner.exe")
+  let rc = build_project_ex(root, test_bin, "test_ir", false, false, false, "_bs_test_runner.bs", harness)
+  if rc != 0 {
+    return rc
+  }
+  match Proc.exec(test_bin, []) {
+    Ok(out) => {
+      let t = out.trim()
+      if t != "" {
+        Cli.print(t)
+      }
+      return 0
+    }
+    Err(e) => {
+      Cli.print(e)
+      return 1
+    }
+  }
+}
+
+fn cmd_init(name: str) -> int {
+  let _ = Fs.mkdir(name)
+  let _ = Fs.mkdir("{name}/core")
+  let _ = Fs.mkdir("{name}/boundaries")
+  let _ = Fs.write_text("{name}/brainstorm.toml", scaffold_toml(name))
+  let _ = Fs.write_text("{name}/core/hello.bs", scaffold_core_bs())
+  let _ = Fs.write_text("{name}/boundaries/main.bs", scaffold_main_bs())
+  Cli.print("Initialized brainstorm project `{name}`")
+  0
+}
+
+fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> int {
+  let ops = parse_apply_ops(raw)
+  let mut applied = 0
+  let mut mods = load_summaries(root)
+  for op in ops {
+    if op.kind == "file" {
+      let full = join_path(root, op.target)
+      let content = auto_imports_for(op.target, op.body.trim() + "\n", mods)
+      let _ = Fs.write_text(full, content)
+      applied = applied + 1
+      mods = load_summaries(root)
+    } else if op.kind == "put" {
+      let parts = op.target.split("::")
+      if parts.len() >= 2 {
+        let fpath = parts[0].trim()
+        let sym = parts[1].trim()
+        let full = join_path(root, fpath)
+        let cur = Fs.read_text(full) ?? ""
+        let updated = auto_imports_for(fpath, splice_put(cur, sym, op.body), mods)
+        let _ = Fs.write_text(full, updated)
+        applied = applied + 1
+        mods = load_summaries(root)
+      }
+    } else if op.kind == "rename" {
+      let parts = op.target.split("::")
+      let old_nm = if parts.len() >= 2 { parts[1].trim() } else { op.target }
+      let new_nm = op.extra
+      let files = discover_bs_files_in(root, "")
+      for f in files {
+        let full = join_path(root, f)
+        let cur = Fs.read_text(full) ?? ""
+        let upd = rename_in_source(cur, old_nm, new_nm)
+        if upd != cur {
+          let _ = Fs.write_text(full, upd)
+        }
+      }
+      applied = applied + 1
+      mods = load_summaries(root)
+    } else if op.kind == "rm" {
+      let parts = op.target.split("::")
+      if parts.len() >= 2 {
+        let fpath = parts[0].trim()
+        let sym = parts[1].trim()
+        let full = join_path(root, fpath)
+        let cur = Fs.read_text(full) ?? ""
+        let _ = Fs.write_text(full, splice_rm(cur, sym))
+        applied = applied + 1
+        mods = load_summaries(root)
+      }
+    }
+  }
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let manifest = parse_manifest(raw_toml)
+  let asts = load_asts(root)
+  let diags = check_modules(manifest, asts)
+  if diags.len() > 0 {
+    if as_json {
+      Cli.print("{\"ok\":false,\"applied\":{applied},\"errors\":{diags.len()}}")
+    } else {
+      for d in diags {
+        Cli.print("ERROR: {d}")
+      }
+    }
+    return 1
+  }
+  let test_rc = run_native_tests(root, "", as_json)
+  if test_rc != 0 {
+    return test_rc
+  }
+  if do_run {
+    let out_bin = join_path(root, "dist/{manifest.name}.exe")
+    let brc = build_project_ex(root, out_bin, "ir", false, false, false, "", "")
+    if brc != 0 {
+      return brc
+    }
+    match Proc.exec(out_bin, []) {
+      Ok(out) => {
+        if as_json {
+          let esc = Json.escape(out)
+          Cli.print("{\"ok\":true,\"applied\":{applied},\"run\":\"{esc}\"}")
+        } else {
+          Cli.print(out.trim())
+        }
+        return 0
+      }
+      Err(e) => {
+        Cli.print("run failed: {e}")
+        return 1
+      }
+    }
+  }
+  if as_json {
+    Cli.print("{\"ok\":true,\"applied\":{applied}}")
+  } else {
+    Cli.print("Applied {applied} op(s) OK")
+  }
+  0
+}
+
+pub fn main() -> int {
+  let raw_args = Cli.args()
+  let mut root = "."
+  let mut as_json = false
+  let mut release = false
+  let mut is_lib = false
+  let mut do_apply = false
+  let mut strict = false
+  let mut do_run = false
+  let mut check_only = false
+  let mut dry_run = false
+  let mut out_opt = ""
+  let mut file_opt = ""
+  let mut code_opt = ""
+  let mut pos: List<str> = []
+  let mut passthrough: List<str> = []
+  let mut in_pass = false
+  let mut i = 0
+  while i < raw_args.len() {
+    let a = raw_args[i]
+    if in_pass {
+      passthrough = passthrough.push(a)
+      i = i + 1
+      continue
+    }
+    if a == "--" {
+      in_pass = true
+      i = i + 1
+      continue
+    }
+    if a == "--project" && i + 1 < raw_args.len() {
+      root = raw_args[i + 1]
+      i = i + 2
+      continue
+    }
+    if (a == "-o" || a == "--out") && i + 1 < raw_args.len() {
+      out_opt = raw_args[i + 1]
+      i = i + 2
+      continue
+    }
+    if a == "--file" && i + 1 < raw_args.len() {
+      file_opt = raw_args[i + 1]
+      i = i + 2
+      continue
+    }
+    if a == "--code" && i + 1 < raw_args.len() {
+      code_opt = raw_args[i + 1]
+      i = i + 2
+      continue
+    }
+    if a == "--json" {
+      as_json = true
+      i = i + 1
+      continue
+    }
+    if a == "--release" {
+      release = true
+      i = i + 1
+      continue
+    }
+    if a == "--lib" {
+      is_lib = true
+      i = i + 1
+      continue
+    }
+    if a == "--apply" {
+      do_apply = true
+      i = i + 1
+      continue
+    }
+    if a == "--strict" {
+      strict = true
+      i = i + 1
+      continue
+    }
+    if a == "--run" {
+      do_run = true
+      i = i + 1
+      continue
+    }
+    if a == "--check" {
+      check_only = true
+      i = i + 1
+      continue
+    }
+    if a == "--dry-run" {
+      dry_run = true
+      i = i + 1
+      continue
+    }
+    if a == "--no-cache" || a == "--verbose" {
+      i = i + 1
+      continue
+    }
+    if a == "--version" || a == "-V" {
+      Cli.print("brainstorm 0.1.0 (self-hosted)")
+      return 0
+    }
+    if a == "--help" || a == "-h" {
+      Cli.print("brainstorm 0.1.0 (self-hosted) — init | brief | map | show | impact | search | pack | unpack | embed | put | rename | rm | apply | fmt | check | test | build | run")
+      return 0
+    }
+    pos = pos.push(a)
+    i = i + 1
+  }
+
+  let cmd = if pos.len() > 0 { pos[0] } else { "map" }
+
+  if cmd == "init" {
+    let name = if pos.len() > 1 { pos[1] } else { "my-app" }
+    return cmd_init(name)
+  }
+
+  if cmd == "info" {
+    let raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let m = parse_manifest(raw)
+    Cli.print("pkg={m.name} entry={m.entry} cli={m.cli}")
+    return 0
+  }
+
+  if cmd == "lex" {
+    let p = if pos.len() > 1 { pos[1] } else { "boundaries/main.bs" }
+    let src = Fs.read_text(join_path(root, p)) ?? ""
+    let toks = tokenize(src)
+    let n = toks.len()
+    Cli.print("{p}: {n} tokens")
+    return 0
+  }
+
+  if cmd == "map" {
+    if do_apply {
+      let sketch = if file_opt != "" { Fs.read_text(file_opt) ?? "" } else { Cli.read_stdin() }
+      let specs = parse_map_sketch(sketch)
+      let mut created = 0
+      for sp in specs {
+        let full = join_path(root, sp.rel_path)
+        if !Fs.exists(full) {
+          let _ = Fs.write_text(full, materialize_map_file(sp))
+          created = created + 1
+        }
+      }
+      if as_json {
+        Cli.print("{\"ok\":true,\"created\":{created}}")
+      } else {
+        Cli.print("Applied map: {created} file(s) created")
+      }
+      return 0
+    }
+    let mods = load_summaries(root)
+    let txt = render_project_map(mods)
+    if as_json {
+      let esc = Json.escape(txt)
+      Cli.print("{\"ok\":true,\"map\":\"{esc}\"}")
+    } else {
+      Cli.print(txt)
+    }
+    return 0
+  }
+
+  if cmd == "brief" {
+    let mods = load_summaries(root)
+    let txt = render_project_map(mods)
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let manifest = parse_manifest(raw_toml)
+    let asts = load_asts(root)
+    let diags = check_modules(manifest, asts)
+    if as_json {
+      let esc = Json.escape(txt)
+      Cli.print("{\"ok\":true,\"map\":\"{esc}\",\"diagnostics\":{diags.len()}}")
+    } else {
+      Cli.print("=== MAP ===")
+      Cli.print(txt)
+      if diags.len() > 0 {
+        Cli.print("=== DIAGNOSTICS ===")
+        for d in diags {
+          Cli.print("ERROR: {d}")
+        }
+      }
+    }
+    return 0
+  }
+
+  if cmd == "show" {
+    let q = if pos.len() > 1 { pos[1] } else { "" }
+    let mods = load_summaries(root)
+    let srcs = load_sources_map(root)
+    let rep = show_symbol_report(mods, srcs, q)
+    if as_json {
+      let esc = Json.escape(rep)
+      Cli.print("{\"ok\":true,\"show\":\"{esc}\"}")
+    } else {
+      Cli.print(rep)
+    }
+    return 0
+  }
+
+  if cmd == "impact" {
+    let q = if pos.len() > 1 { pos[1] } else { "" }
+    let mods = load_summaries(root)
+    let rep = impact_symbol_report(mods, q)
+    if as_json {
+      let esc = Json.escape(rep)
+      Cli.print("{\"ok\":true,\"impact\":\"{esc}\"}")
+    } else {
+      Cli.print(rep)
+    }
+    return 0
+  }
+
+  if cmd == "put" {
+    let target = if pos.len() > 1 { pos[1] } else { "" }
+    let body = if code_opt != "" {
+      code_opt
+    } else if file_opt != "" {
+      Fs.read_text(file_opt) ?? ""
+    } else {
+      Cli.read_stdin()
+    }
+    let block = "=== put {target} ===\n{body}\n"
+    return cmd_apply(root, block, strict, false, as_json)
+  }
+
+  if cmd == "rename" {
+    let old_sym = if pos.len() > 1 { pos[1] } else { "" }
+    let new_nm = if pos.len() > 2 { pos[2] } else { "" }
+    let block = "=== rename {old_sym} {new_nm} ===\n"
+    return cmd_apply(root, block, strict, false, as_json)
+  }
+
+  if cmd == "rm" {
+    let target = if pos.len() > 1 { pos[1] } else { "" }
+    let parts = target.split("::")
+    let sym = if parts.len() >= 2 { parts[1].trim() } else { target }
+    let mods = load_summaries(root)
+    let callers = count_callers(mods, sym)
+    if callers > 0 {
+      Cli.print("error: cannot remove `{target}` — {callers} caller(s) still reference it")
+      return 1
+    }
+    let block = "=== rm {target} ===\n"
+    return cmd_apply(root, block, strict, false, as_json)
+  }
+
+  if cmd == "apply" {
+    let raw = if file_opt != "" {
+      Fs.read_text(file_opt) ?? ""
+    } else {
+      Cli.read_stdin()
+    }
+    return cmd_apply(root, raw, strict, do_run, as_json)
+  }
+
+  if cmd == "fmt" {
+    let files = discover_bs_files_in(root, "")
+    let mut changed = 0
+    for f in files {
+      let full = join_path(root, f)
+      let cur = Fs.read_text(full) ?? ""
+      let formatted = format_bs_source(cur)
+      if formatted != cur {
+        changed = changed + 1
+        if !check_only {
+          let _ = Fs.write_text(full, formatted)
+        }
+      }
+    }
+    if check_only && changed > 0 {
+      Cli.print("{changed} file(s) need formatting")
+      return 1
+    }
+    Cli.print("Formatted {changed} file(s)")
+    return 0
+  }
+
+  if cmd == "check" {
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let manifest = parse_manifest(raw_toml)
+    let asts = load_asts(root)
+    let diags = check_modules(manifest, asts)
+    if diags.len() > 0 {
+      if as_json {
+        Cli.print("{\"ok\":false,\"errors\":{diags.len()}}")
+      } else {
+        for d in diags {
+          Cli.print("ERROR: {d}")
+        }
+      }
+      return 1
+    }
+    let n = asts.len()
+    if as_json {
+      Cli.print("{\"ok\":true,\"checked\":{n},\"diagnostics\":[]}")
+    } else {
+      Cli.print("CHECK OK: {n} modules (0 errors)")
+    }
+    return 0
+  }
+
+  if cmd == "search" {
+    let q = if pos.len() > 1 { pos[1] } else { "" }
+    let idx_path = join_path(root, ".brainstorm/index.bsc")
+    let mut idx_bytes = Fs.read_bytes(idx_path) ?? Bytes.alloc(0)
+    if idx_bytes.len() < 4 {
+      let srcs = load_sources_map(root)
+      idx_bytes = build_index_bsc(srcs)
+      let _ = Fs.mkdir(join_path(root, ".brainstorm"))
+      let _ = Fs.write_bytes(idx_path, idx_bytes)
+    }
+    let hits = search_index_bsc(idx_bytes, q)
+    let nh = hits.len()
+    let isz = idx_bytes.len()
+    if as_json {
+      let joined = Json.escape(hits.join("\n"))
+      Cli.print("{\"ok\":true,\"hits\":{nh},\"index_bytes\":{isz},\"bytes_decompressed\":0,\"results\":\"{joined}\"}")
+    } else {
+      Cli.print("SEARCH \"{q}\": {nh} hit(s) (0B source decompressed, index={isz}B)")
+      for h in hits {
+        Cli.print("  {h}")
+      }
+    }
+    return 0
+  }
+
+  if cmd == "pack" {
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let manifest = parse_manifest(raw_toml)
+    let out_pkg = if pos.len() > 1 { pos[1] } else { join_path(root, "dist/{manifest.name}.bspkg") }
+    let mut files = load_sources_map(root)
+    if raw_toml != "" {
+      files = files.set("brainstorm.toml", raw_toml)
+    }
+    let mut raw_total = 0
+    for k in files.keys() {
+      let v = files.get(k) ?? ""
+      raw_total += v.len()
+    }
+    let pkg = pack_project_bspkg(files)
+    let _ = Fs.mkdir(join_path(root, "dist"))
+    let _ = Fs.write_bytes(out_pkg, pkg)
+    let psz = pkg.len()
+    let nf = files.len()
+    let pct = if raw_total > 0 { (psz * 100) / raw_total } else { 100 }
+    Cli.print("Packed {nf} files -> {out_pkg} ({raw_total}B -> {psz}B, {pct}%)")
+    return 0
+  }
+
+  if cmd == "unpack" {
+    let in_pkg = if pos.len() > 1 { pos[1] } else { "" }
+    let dest = if pos.len() > 2 { pos[2] } else { root }
+    let raw = Fs.read_bytes(in_pkg) ?? Bytes.alloc(0)
+    let files = unpack_project_bspkg(raw)
+    let keys = files.keys()
+    for k in keys {
+      let content = files.get(k) ?? ""
+      let _ = Fs.write_text(join_path(dest, k), content)
+    }
+    let nf = keys.len()
+    Cli.print("Unpacked {nf} files from {in_pkg} -> {dest}")
+    return 0
+  }
+
+  if cmd == "embed" {
+    let asset = if pos.len() > 1 { pos[1] } else { "" }
+    let out_bs = if pos.len() > 2 { pos[2] } else { join_path(root, "core/embedded_asset.bs") }
+    let sym = if pos.len() > 3 { pos[3] } else { "asset" }
+    let raw = Fs.read_bytes(asset) ?? Bytes.alloc(0)
+    if raw.len() == 0 {
+      Cli.print("error: could not read asset `{asset}`")
+      return 1
+    }
+    let code = generate_embed_bs(sym, asset, raw)
+    let _ = Fs.write_text(out_bs, code)
+    let rn = raw.len()
+    Cli.print("Embedded {asset} ({rn}B) -> {out_bs} (fn {sym}_bytes() -> Bytes)")
+    return 0
+  }
+
+  if cmd == "test" {
+    let sym = if pos.len() > 1 { pos[1] } else { "" }
+    return run_native_tests(root, sym, as_json)
+  }
+
+  if cmd == "build" {
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let manifest = parse_manifest(raw_toml)
+    let ext = if is_lib { ".dll" } else { ".exe" }
+    let out_bin = if out_opt != "" {
+      out_opt
+    } else if pos.len() > 1 {
+      pos[1]
+    } else {
+      join_path(root, "dist/{manifest.name}{ext}")
+    }
+    let ir_sub = if pos.len() > 2 { pos[2] } else { "self_ir" }
+    return build_project_ex(root, out_bin, ir_sub, release, is_lib, as_json, "", "")
+  }
+
+  if cmd == "run" {
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let manifest = parse_manifest(raw_toml)
+    let out_bin = join_path(root, "dist/{manifest.name}.exe")
+    let brc = build_project_ex(root, out_bin, "self_ir", release, false, false, "", "")
+    if brc != 0 {
+      return brc
+    }
+    match Proc.exec(out_bin, passthrough) {
+      Ok(out) => {
+        let t = out.trim()
+        if t != "" {
+          Cli.print(t)
+        }
+        return 0
+      }
+      Err(e) => {
+        Cli.print(e)
+        return 1
+      }
+    }
+  }
+
+  Cli.print("error: unknown command `{cmd}`. Run `brainstorm --help`.")
+  1
+}

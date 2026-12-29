@@ -1,0 +1,234 @@
+use core.binpack.ints_to_bytes
+
+pub type ArithEnc {
+  low: int
+  high: int
+  pending: int
+  buf: ByteBuf
+  cur_b: int
+  bit_cnt: int
+  probs_lo: Bytes
+  probs_hi: Bytes
+}
+
+pub type ArithDec {
+  low: int
+  high: int
+  code: int
+  raw: Bytes
+  pos: int
+  end: int
+  bit_idx: int
+  probs_lo: Bytes
+  probs_hi: Bytes
+}
+
+pub type DecBit {
+  dec: ArithDec
+  bit: int
+}
+
+pub fn arith_enc_new(n_ctx: int) -> ArithEnc {
+  let plo = Bytes.alloc(n_ctx)
+  let phi = Bytes.alloc(n_ctx)
+  let mut i = 0
+  while i < n_ctx {
+    plo.set(i, 0)
+    phi.set(i, 8)
+    i += 1
+  }
+  ArithEnc {
+    low: 0,
+    high: 4294967295,
+    pending: 0,
+    buf: ByteBuf.new(),
+    cur_b: 0,
+    bit_cnt: 0,
+    probs_lo: plo,
+    probs_hi: phi
+  }
+}
+
+fn ae_put_bit(e: ArithEnc, b: int) -> ArithEnc {
+  let nb = (e.cur_b << 1) | (b & 1)
+  let nc = e.bit_cnt + 1
+  if nc == 8 {
+    e.buf.push(nb)
+    return e with { cur_b: 0, bit_cnt: 0 }
+  }
+  e with { cur_b: nb, bit_cnt: nc }
+}
+
+fn ae_emit(e: ArithEnc, b: int) -> ArithEnc {
+  let mut st = ae_put_bit(e, b)
+  let opp = 1 - b
+  let mut p = st.pending
+  while p > 0 {
+    st = ae_put_bit(st, opp)
+    p -= 1
+  }
+  st with { pending: 0 }
+}
+
+pub fn arith_enc_bit(e: ArithEnc, ctx: int, bit: int) -> ArithEnc {
+  let prob = (e.probs_hi.get(ctx) << 8) | e.probs_lo.get(ctx)
+  let rng = e.high - e.low + 1
+  let mid = e.low + ((rng * prob) >> 12) - 1
+  let mut lo = e.low
+  let mut hi = e.high
+  if bit == 0 {
+    hi = mid
+  } else {
+    lo = mid + 1
+  }
+  let mut np = if bit == 0 {
+    prob + ((4096 - prob) >> 5)
+  } else {
+    prob - (prob >> 5)
+  }
+  if np < 1 { np = 1 }
+  if np > 4095 { np = 4095 }
+  e.probs_lo.set(ctx, np & 255)
+  e.probs_hi.set(ctx, (np >> 8) & 255)
+
+  let mut st = e with { low: lo, high: hi }
+  while true {
+    if st.high < 2147483648 {
+      st = ae_emit(st, 0)
+    } else if st.low >= 2147483648 {
+      st = ae_emit(st, 1)
+      st = st with { low: st.low - 2147483648, high: st.high - 2147483648 }
+    } else if st.low >= 1073741824 && st.high < 3221225472 {
+      st = st with { pending: st.pending + 1, low: st.low - 1073741824, high: st.high - 1073741824 }
+    } else {
+      break
+    }
+    let nlo = (st.low << 1) & 4294967295
+    let nhi = ((st.high << 1) | 1) & 4294967295
+    st = st with { low: nlo, high: nhi }
+  }
+  st
+}
+
+pub fn arith_enc_finish(e: ArithEnc) -> List<int> {
+  let mut st = e with { pending: e.pending + 1 }
+  if st.low < 1073741824 {
+    st = ae_emit(st, 0)
+  } else {
+    st = ae_emit(st, 1)
+  }
+  if st.bit_cnt > 0 {
+    st.buf.push(st.cur_b << (8 - st.bit_cnt))
+  }
+  st.buf.to_list()
+}
+
+fn ad_next_bit(d: ArithDec) -> DecBit {
+  if d.pos >= d.end {
+    return DecBit { dec: d, bit: 0 }
+  }
+  let b = (d.raw.get(d.pos) >> d.bit_idx) & 1
+  if d.bit_idx == 0 {
+    return DecBit { dec: d with { pos: d.pos + 1, bit_idx: 7 }, bit: b }
+  }
+  DecBit { dec: d with { bit_idx: d.bit_idx - 1 }, bit: b }
+}
+
+pub fn arith_dec_new(raw: Bytes, start: int, end: int, n_ctx: int) -> ArithDec {
+  let plo = Bytes.alloc(n_ctx)
+  let phi = Bytes.alloc(n_ctx)
+  let mut i = 0
+  while i < n_ctx {
+    plo.set(i, 0)
+    phi.set(i, 8)
+    i += 1
+  }
+  let mut d = ArithDec {
+    low: 0,
+    high: 4294967295,
+    code: 0,
+    raw: raw,
+    pos: start,
+    end: end,
+    bit_idx: 7,
+    probs_lo: plo,
+    probs_hi: phi
+  }
+  let mut k = 0
+  while k < 32 {
+    let r = ad_next_bit(d)
+    d = r.dec with { code: ((r.dec.code << 1) | r.bit) & 4294967295 }
+    k += 1
+  }
+  d
+}
+
+pub fn arith_dec_bit(d: ArithDec, ctx: int) -> DecBit {
+  let prob = (d.probs_hi.get(ctx) << 8) | d.probs_lo.get(ctx)
+  let rng = d.high - d.low + 1
+  let mid = d.low + ((rng * prob) >> 12) - 1
+  let bit = if d.code <= mid { 0 } else { 1 }
+  let mut lo = d.low
+  let mut hi = d.high
+  if bit == 0 {
+    hi = mid
+  } else {
+    lo = mid + 1
+  }
+  let mut np = if bit == 0 {
+    prob + ((4096 - prob) >> 5)
+  } else {
+    prob - (prob >> 5)
+  }
+  if np < 1 { np = 1 }
+  if np > 4095 { np = 4095 }
+  d.probs_lo.set(ctx, np & 255)
+  d.probs_hi.set(ctx, (np >> 8) & 255)
+
+  let mut st = d with { low: lo, high: hi }
+  while true {
+    if st.high < 2147483648 {
+      st = st
+    } else if st.low >= 2147483648 {
+      st = st with { low: st.low - 2147483648, high: st.high - 2147483648, code: st.code - 2147483648 }
+    } else if st.low >= 1073741824 && st.high < 3221225472 {
+      st = st with { low: st.low - 1073741824, high: st.high - 1073741824, code: st.code - 1073741824 }
+    } else {
+      break
+    }
+    let nb = ad_next_bit(st)
+    let nlo = (nb.dec.low << 1) & 4294967295
+    let nhi = ((nb.dec.high << 1) | 1) & 4294967295
+    let ncd = ((nb.dec.code << 1) | nb.bit) & 4294967295
+    st = nb.dec with { low: nlo, high: nhi, code: ncd }
+  }
+  DecBit { dec: st, bit: bit }
+}
+
+pub fn arith_roundtrip_ok(n: int) -> bool {
+  let mut enc = arith_enc_new(4)
+  let mut i = 0
+  while i < n {
+    let b = if (i % 7) == 0 { 1 } else { 0 }
+    enc = arith_enc_bit(enc, i % 4, b)
+    i += 1
+  }
+  let out = arith_enc_finish(enc)
+  let raw = ints_to_bytes(out)
+  let mut dec = arith_dec_new(raw, 0, raw.len(), 4)
+  let mut j = 0
+  while j < n {
+    let r = arith_dec_bit(dec, j % 4)
+    dec = r.dec
+    let exp = if (j % 7) == 0 { 1 } else { 0 }
+    if r.bit != exp {
+      return false
+    }
+    j += 1
+  }
+  true
+}
+
+example arith_roundtrip_ok {
+  given 100 -> true
+}

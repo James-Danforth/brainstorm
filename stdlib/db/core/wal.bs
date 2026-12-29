@@ -1,0 +1,148 @@
+use core.types.{TableSchema, WalEntry, escape_field, unescape_field, decode_row_values, db_put_raw, db_del_raw}
+pub type WalReplayResult {
+  entries: List<WalEntry>
+  valid_count: int
+  corrupted_count: int
+  last_lsn: int
+}
+
+pub fn encode_wal_put(lsn: int, key: str, value: str) -> str {
+  let ek = escape_field(key)
+  let ev = escape_field(value)
+  let payload = "{lsn}|PUT|{ek}|v:{ev}"
+  let chk = Crypto.sha256(payload)
+  "{payload}|{chk}\n"
+}
+
+pub fn encode_wal_del(lsn: int, key: str) -> str {
+  let ek = escape_field(key)
+  let payload = "{lsn}|DEL|{ek}|-"
+  let chk = Crypto.sha256(payload)
+  "{payload}|{chk}\n"
+}
+
+pub fn replay_wal_text(wal_text: str) -> WalReplayResult {
+  let lines = wal_text.lines()
+  let mut entries: List<WalEntry> = []
+  let mut valid_count = 0
+  let mut corrupted_count = 0
+  let mut last_lsn = 0
+  for raw_line in lines {
+    let line = raw_line.trim()
+    if line.len() == 0 {
+      continue
+    }
+    let parts = line.split("|")
+    if parts.len() != 5 {
+      corrupted_count += 1
+      continue
+    }
+    let lsn_str = parts[0]
+    let op = parts[1]
+    let ek = parts[2]
+    let ev_raw = parts[3]
+    let stored_chk = parts[4]
+    if op != "PUT" && op != "DEL" {
+      corrupted_count += 1
+      continue
+    }
+    let payload = "{lsn_str}|{op}|{ek}|{ev_raw}"
+    let expected_chk = Crypto.sha256(payload)
+    if stored_chk != expected_chk {
+      corrupted_count += 1
+      continue
+    }
+    let mut val = ""
+    if op == "PUT" {
+      if ev_raw.starts_with("v:") {
+        val = unescape_field(ev_raw.slice(2, ev_raw.len()))
+      } else {
+        val = unescape_field(ev_raw)
+      }
+    }
+    match lsn_str.to_int() {
+      Some(lsn_val) => {
+        let entry = WalEntry {
+          lsn: lsn_val,
+          op: op,
+          key: unescape_field(ek),
+          value: val
+        }
+        entries = entries.push(entry)
+        valid_count += 1
+        if lsn_val > last_lsn {
+          last_lsn = lsn_val
+        }
+      }
+      None => {
+        corrupted_count += 1
+      }
+    }
+  }
+  WalReplayResult {
+    entries: entries,
+    valid_count: valid_count,
+    corrupted_count: corrupted_count,
+    last_lsn: last_lsn
+  }
+}
+
+pub fn hydrate_meta_key(db: DbState, key: str, value: str) -> DbState {
+  if key.starts_with("__schema__:") {
+    let tbl = key.slice(11, key.len())
+    let cols = decode_row_values(value)
+    let schema = TableSchema { name: tbl, columns: cols }
+    return db with { schemas: db.schemas.set(tbl, schema) }
+  }
+  if key.starts_with("row:") {
+    let rest = key.slice(4, key.len())
+    let parts = rest.split(":")
+    if parts.len() == 2 {
+      let tbl = parts[0]
+      match parts[1].to_int() {
+        Some(row_id) => {
+          let cur_next = db.next_id.get(tbl) ?? 1
+          if row_id >= cur_next {
+            return db with { next_id: db.next_id.set(tbl, row_id + 1) }
+          }
+        }
+        None => {}
+      }
+    }
+  }
+  db
+}
+
+pub fn apply_wal_entries(db: DbState, entries: List<WalEntry>) -> DbState {
+  let mut state = db
+  for e in entries {
+    if e.op == "PUT" {
+      state = db_put_raw(state, e.key, e.value)
+      state = hydrate_meta_key(state, e.key, e.value)
+    } else if e.op == "DEL" {
+      state = db_del_raw(state, e.key)
+    }
+    if e.lsn > state.lsn {
+      state = state with { lsn: e.lsn }
+    }
+  }
+  state
+}
+
+pub fn wal_roundtrip_check(k: str, v: str) -> int {
+  let r1 = encode_wal_put(1, k, v)
+  let r2 = encode_wal_del(2, k)
+  let corrupt = "3|PUT|bad|v:data|0000deadbeef\n"
+  let res = replay_wal_text("{r1}{r2}{corrupt}")
+  if res.valid_count == 2 && res.corrupted_count == 1 && res.last_lsn == 2 {
+    if res.entries[0].key == k && res.entries[0].value == v && res.entries[1].op == "DEL" {
+      return 1
+    }
+  }
+  0
+}
+
+example wal_roundtrip_check {
+  given ("row:users:000001", "alice|eng") -> 1
+  given ("k1", "v1") -> 1
+}

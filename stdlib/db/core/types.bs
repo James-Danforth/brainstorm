@@ -1,0 +1,303 @@
+pub type DbRow {
+  key: str
+  values: List<str>
+}
+
+pub type TableSchema {
+  name: str
+  columns: List<str>
+}
+
+pub type WalEntry {
+  lsn: int
+  op: str
+  key: str
+  value: str
+}
+
+pub enum QueryAst {
+  CreateTable(str, List<str>)
+  Insert(str, List<str>)
+  Select(str, str, str, int)
+  Update(str, str, str, str, str)
+  Delete(str, str, str)
+  Invalid(str)
+}
+
+pub type QueryResult {
+  ok: bool
+  message: str
+  columns: List<str>
+  rows: List<DbRow>
+  affected: int
+}
+
+pub type DbState {
+  memtable: Map<str, str>
+  tombstones: Map<str, int>
+  sorted_keys: List<str>
+  schemas: Map<str, TableSchema>
+  next_id: Map<str, int>
+  lsn: int
+  sstable_data: str
+}
+
+pub fn db_new() -> DbState {
+  DbState {
+    memtable: Map.new(),
+    tombstones: Map.new(),
+    sorted_keys: [],
+    schemas: Map.new(),
+    next_id: Map.new(),
+    lsn: 0,
+    sstable_data: ""
+  }
+}
+
+pub fn str_cmp(a: str, b: str) -> int {
+  let la = a.len()
+  let lb = b.len()
+  let mut min_len = la
+  if lb < min_len {
+    min_len = lb
+  }
+  let mut i = 0
+  while i < min_len {
+    let ba = a.byte_at(i)
+    let bb = b.byte_at(i)
+    if ba < bb {
+      return -1
+    }
+    if ba > bb {
+      return 1
+    }
+    i += 1
+  }
+  if la < lb {
+    return -1
+  }
+  if la > lb {
+    return 1
+  }
+  0
+}
+
+pub fn escape_field(s: str) -> str {
+  let buf = ByteBuf.new()
+  let n = s.len()
+  let mut i = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b == 92 {
+      buf.push(92)
+      buf.push(92)
+    } else if b == 124 {
+      buf.push(92)
+      buf.push(112)
+    } else if b == 10 {
+      buf.push(92)
+      buf.push(110)
+    } else if b == 13 {
+      buf.push(92)
+      buf.push(114)
+    } else if b == 9 {
+      buf.push(92)
+      buf.push(116)
+    } else {
+      buf.push(b)
+    }
+    i += 1
+  }
+  buf.to_bytes().to_str()
+}
+
+pub fn unescape_field(s: str) -> str {
+  let buf = ByteBuf.new()
+  let n = s.len()
+  let mut i = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b == 92 && i + 1 < n {
+      let nxt = s.byte_at(i + 1)
+      if nxt == 92 {
+        buf.push(92)
+      } else if nxt == 112 {
+        buf.push(124)
+      } else if nxt == 110 {
+        buf.push(10)
+      } else if nxt == 114 {
+        buf.push(13)
+      } else if nxt == 116 {
+        buf.push(9)
+      } else {
+        buf.push(nxt)
+      }
+      i += 2
+    } else {
+      buf.push(b)
+      i += 1
+    }
+  }
+  buf.to_bytes().to_str()
+}
+
+pub fn encode_row_values(vals: List<str>) -> str {
+  let mut parts: List<str> = []
+  for v in vals {
+    parts = parts.push(escape_field(v))
+  }
+  parts.join("\t")
+}
+
+pub fn decode_row_values(raw: str) -> List<str> {
+  if raw.len() == 0 {
+    return []
+  }
+  let parts = raw.split("\t")
+  let mut out: List<str> = []
+  for p in parts {
+    out = out.push(unescape_field(p))
+  }
+  out
+}
+
+pub fn pad_id(id: int) -> str {
+  let s = "{id}"
+  let mut out = s
+  while out.len() < 6 {
+    out = "0{out}"
+  }
+  out
+}
+
+pub fn sorted_insert_key(keys: List<str>, key: str) -> List<str> {
+  let n = keys.len()
+  if n == 0 {
+    return [key]
+  }
+  let last_cmp = str_cmp(keys[n - 1], key)
+  if last_cmp < 0 {
+    return keys.push(key)
+  }
+  if last_cmp == 0 {
+    return keys
+  }
+  let mut out: List<str> = []
+  let mut inserted = false
+  let mut i = 0
+  while i < n {
+    let cur = keys[i]
+    if !inserted {
+      let c = str_cmp(cur, key)
+      if c == 0 {
+        return keys
+      }
+      if c > 0 {
+        out = out.push(key)
+        inserted = true
+      }
+    }
+    out = out.push(cur)
+    i += 1
+  }
+  if !inserted {
+    out = out.push(key)
+  }
+  out
+}
+
+pub fn sorted_remove_key(keys: List<str>, key: str) -> List<str> {
+  let mut out: List<str> = []
+  for k in keys {
+    if k != key {
+      out = out.push(k)
+    }
+  }
+  out
+}
+
+pub fn db_put_raw(db: DbState, key: str, val: str) -> DbState {
+  let next_mem = db.memtable.set(key, val)
+  let next_tomb = db.tombstones.remove(key)
+  let next_keys = sorted_insert_key(db.sorted_keys, key)
+  db with {
+    memtable: next_mem,
+    tombstones: next_tomb,
+    sorted_keys: next_keys
+  }
+}
+
+pub fn db_del_raw(db: DbState, key: str) -> DbState {
+  let next_mem = db.memtable.remove(key)
+  let next_tomb = db.tombstones.set(key, 1)
+  let next_keys = sorted_remove_key(db.sorted_keys, key)
+  db with {
+    memtable: next_mem,
+    tombstones: next_tomb,
+    sorted_keys: next_keys
+  }
+}
+
+pub fn is_tombstoned(db: DbState, key: str) -> bool {
+  db.tombstones.has(key)
+}
+
+pub fn db_mem_get(db: DbState, key: str) -> Option<str> {
+  if is_tombstoned(db, key) {
+    return Option.None
+  }
+  db.memtable.get(key)
+}
+
+pub fn sorted_insert_join(keys: List<str>, key: str) -> str {
+  sorted_insert_key(keys, key).join(",")
+}
+
+pub fn memtable_delete_check(dummy: int) -> int {
+  let mut d = db_new()
+  d = db_put_raw(d, "k1", "v1")
+  d = db_put_raw(d, "k2", "v2")
+  d = db_del_raw(d, "k1")
+  let has_k1 = d.memtable.has("k1")
+  let tomb_k1 = is_tombstoned(d, "k1")
+  let v2 = db_mem_get(d, "k2") ?? ""
+  d = db_put_raw(d, "k1", "v1_revived")
+  let revived_tomb = is_tombstoned(d, "k1")
+  let v1 = db_mem_get(d, "k1") ?? ""
+  if !has_k1 && tomb_k1 && v2 == "v2" && !revived_tomb && v1 == "v1_revived" && dummy >= 0 {
+    return 1
+  }
+  0
+}
+
+example str_cmp {
+  given ("alpha", "beta") -> -1
+  given ("beta", "alpha") -> 1
+  given ("same", "same") -> 0
+  given ("a", "ab") -> -1
+}
+
+example escape_field {
+  given "a|b\\c" -> "a\\pb\\\\c"
+  given "plain" -> "plain"
+}
+
+example unescape_field {
+  given "a\\pb\\\\c" -> "a|b\\c"
+  given "plain" -> "plain"
+}
+
+example pad_id {
+  given 1 -> "000001"
+  given 500 -> "000500"
+}
+
+example sorted_insert_join {
+  given (["a", "c"], "b") -> "a,b,c"
+  given (["a", "b"], "c") -> "a,b,c"
+  given (["a", "b"], "b") -> "a,b"
+}
+
+example memtable_delete_check {
+  given 1 -> 1
+}

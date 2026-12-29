@@ -1,0 +1,77 @@
+use core.types.{Domain, domain_to_str}
+pub fn detect_domain_name(filename: str, content: str) -> str {
+  domain_to_str(detect_domain(filename, content))
+}
+
+pub fn detect_domain(filename: str, content: str) -> Domain {
+  let low = filename.to_lower()
+  if low.ends_with(".bsv") || low.ends_with(".y4m") {
+    return Domain.Video
+  }
+  if low.ends_with(".bsa") || low.ends_with(".pcm") {
+    return Domain.Audio
+  }
+  if low.ends_with(".bin") || low.ends_with(".dat") || low.ends_with(".wasm") || low.ends_with(".hex") {
+    return Domain.Binary
+  }
+  if low.ends_with(".ppm") || low.ends_with(".pgm") || low.ends_with(".pbm") {
+    return Domain.Image
+  }
+  if low.ends_with(".bs") || low.ends_with(".rs") || low.ends_with(".py") || low.ends_with(".c") || low.ends_with(".h") || low.ends_with(".js") || low.ends_with(".ts") || low.ends_with(".go") {
+    return Domain.Code
+  }
+  if low.ends_with(".json") || low.ends_with(".jsonl") || low.ends_with(".ndjson") {
+    return Domain.Json
+  }
+  if low.ends_with(".csv") || low.ends_with(".tsv") {
+    return Domain.Csv
+  }
+  if low.ends_with(".log") {
+    return Domain.Log
+  }
+  if low.ends_with(".txt") || low.ends_with(".md") {
+    return Domain.Text
+  }
+  let trimmed = content.trim()
+  if trimmed.starts_with("BSV1") {
+    return Domain.Video
+  }
+  if trimmed.starts_with("BSA1") {
+    return Domain.Audio
+  }
+  if trimmed.starts_with("P3") {
+    return Domain.Image
+  }
+  if trimmed.starts_with("{") || trimmed.starts_with("[") {
+    return Domain.Json
+  }
+  if trimmed.starts_with("pub fn ") || trimmed.starts_with("fn ") || trimmed.starts_with("boundary ") || trimmed.starts_with("use ") {
+    return Domain.Code
+  }
+  let lines = content.lines()
+  if lines.len() >= 2 {
+    let l0 = lines[0].trim()
+    if l0.contains("[INFO]") || l0.contains("[WARN]") || l0.contains("[ERROR]") || l0.contains("[DEBUG]") {
+      return Domain.Log
+    }
+    if !l0.contains("{") && !l0.contains("fn ") && l0.contains(",") && lines[1].contains(",") {
+      let c0 = l0.split(",").len()
+      let c1 = lines[1].split(",").len()
+      if c0 >= 2 && c0 == c1 {
+        return Domain.Csv
+      }
+    }
+  }
+  Domain.Text
+}
+
+example detect_domain_name {
+  given ("metrics.csv", "a,b\n1,2") -> "csv"
+  given ("events.jsonl", "{\"k\":1}") -> "json"
+  given ("server.log", "1700000001 [INFO] started") -> "log"
+  given ("main.bs", "let x = 42") -> "code"
+  given ("notes.txt", "The quick brown fox.") -> "text"
+  given ("icon.ppm", "P3\n2 2\n255\n0 0 0") -> "image"
+  given ("track.bsa", "BSA1\n44100 2 4\n0 0 1 1 2 2 3 3") -> "audio"
+  given ("weights.bin", "ABCD") -> "binary"
+}

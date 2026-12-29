@@ -1,0 +1,22 @@
+; Brainstorm self-hosted baked capability policy
+@BS_POLICY_CLI = constant i64 1
+@BS_POLICY_CLOCK = constant i64 1
+@BS_POLICY_NET = constant i64 0
+@BS_POLICY_FS_READ_0 = private constant [3 x i8] c"**\00"
+@BS_POLICY_FS_READ = constant [1 x ptr] [ptr @BS_POLICY_FS_READ_0]
+@BS_POLICY_FS_READ_LEN = constant i64 1
+@BS_POLICY_FS_WRITE_0 = private constant [3 x i8] c"**\00"
+@BS_POLICY_FS_WRITE = constant [1 x ptr] [ptr @BS_POLICY_FS_WRITE_0]
+@BS_POLICY_FS_WRITE_LEN = constant i64 1
+@BS_POLICY_ENV_0 = private constant [12 x i8] c"USERPROFILE\00"
+@BS_POLICY_ENV_1 = private constant [5 x i8] c"HOME\00"
+@BS_POLICY_ENV_2 = private constant [5 x i8] c"PATH\00"
+@BS_POLICY_ENV_3 = private constant [15 x i8] c"BS_RUNTIME_DIR\00"
+@BS_POLICY_ENV_4 = private constant [14 x i8] c"BS_STDLIB_DIR\00"
+@BS_POLICY_ENV = constant [5 x ptr] [ptr @BS_POLICY_ENV_0, ptr @BS_POLICY_ENV_1, ptr @BS_POLICY_ENV_2, ptr @BS_POLICY_ENV_3, ptr @BS_POLICY_ENV_4]
+@BS_POLICY_ENV_LEN = constant i64 5
+@BS_POLICY_HTTP = constant [1 x ptr] [ptr null]
+@BS_POLICY_HTTP_LEN = constant i64 0
+@BS_POLICY_PROC_0 = private constant [3 x i8] c"**\00"
+@BS_POLICY_PROC = constant [1 x ptr] [ptr @BS_POLICY_PROC_0]
+@BS_POLICY_PROC_LEN = constant i64 1

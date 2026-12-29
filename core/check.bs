@@ -1,0 +1,604 @@
+use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ModuleAst, ParamDecl, Stmt, TypeDef}
+use core.manifest.{ManifestInfo, manifest_allows}
+
+type CheckCtx {
+  rel_path: str
+  fn_name: str
+  is_pure: bool
+  caps: List<str>
+  ret_ty: str
+  locals: Map<str, str>
+  muts: Map<str, str>
+  fn_params: Map<str, List<ParamDecl>>
+  fn_rets: Map<str, str>
+  types: Map<str, List<FieldDecl>>
+  variants: Map<str, str>
+  enum_variants: Map<str, List<str>>
+  diags: List<str>
+}
+
+type ExprCheck {
+  ctx: CheckCtx
+  ty: str
+}
+
+fn suggest_similar(needle: str, candidates: List<str>) -> str {
+  let nl = needle.to_lower()
+  for c in candidates {
+    let cl = c.to_lower()
+    if cl == nl || cl.starts_with(nl) || nl.starts_with(cl) {
+      return " (did you mean `{c}`?)"
+    }
+  }
+  if nl.len() >= 3 {
+    let pref = nl.slice(0, 3)
+    for c in candidates {
+      if c.to_lower().starts_with(pref) {
+        return " (did you mean `{c}`?)"
+      }
+    }
+  }
+  ""
+}
+
+fn types_compatible(expected: str, actual: str) -> bool {
+  if expected == "" || actual == "" || expected == "Any" || actual == "Any" {
+    return true
+  }
+  if expected == actual {
+    return true
+  }
+  if expected == "Unit" && actual == "()" {
+    return true
+  }
+  if expected == "()" && actual == "Unit" {
+    return true
+  }
+  if expected.starts_with("List<") && actual == "List<Any>" {
+    return true
+  }
+  if expected.starts_with("Map<") && actual.starts_with("Map<") {
+    return true
+  }
+  if expected.starts_with("Option<") && actual.starts_with("Option<") {
+    return true
+  }
+  if expected.starts_with("Result<") && actual.starts_with("Result<") {
+    return true
+  }
+  false
+}
+
+fn list_elem_ty(ty: str) -> str {
+  if ty.starts_with("List<") && ty.ends_with(">") {
+    return ty.slice(5, ty.len() - 1)
+  }
+  "Any"
+}
+
+fn opt_res_inner(ty: str) -> str {
+  if ty.starts_with("Option<") && ty.ends_with(">") {
+    return ty.slice(7, ty.len() - 1)
+  }
+  if ty.starts_with("Result<") && ty.ends_with(">") {
+    let inner = ty.slice(7, ty.len() - 1)
+    let parts = inner.split(",")
+    if parts.len() >= 1 {
+      return parts[0].trim()
+    }
+  }
+  "Any"
+}
+
+fn is_capability_ns(ns: str) -> bool {
+  ns == "Fs" || ns == "Cli" || ns == "Env" || ns == "Clock" || ns == "Http" || ns == "Proc" || ns == "Net"
+}
+
+fn has_cap(caps: List<str>, cap: str) -> bool {
+  for c in caps {
+    if c == cap {
+      return true
+    }
+  }
+  false
+}
+
+fn push_diag(ctx: CheckCtx, msg: str) -> CheckCtx {
+  ctx with { diags: ctx.diags.push(msg) }
+}
+
+fn check_expr(ctx: CheckCtx, e: Expr) -> ExprCheck {
+  let mut c = ctx
+  match e {
+    Expr.EInt(_) => ExprCheck { ctx: c, ty: "int" }
+    Expr.EFloat(_) => ExprCheck { ctx: c, ty: "float" }
+    Expr.EBool(_) => ExprCheck { ctx: c, ty: "bool" }
+    Expr.EStr(_) => ExprCheck { ctx: c, ty: "str" }
+    Expr.EUnit => ExprCheck { ctx: c, ty: "Unit" }
+    Expr.EIdent(name) => {
+      if c.locals.has(name) {
+        return ExprCheck { ctx: c, ty: c.locals.get(name) ?? "Any" }
+      }
+      if c.variants.has(name) {
+        return ExprCheck { ctx: c, ty: c.variants.get(name) ?? "Any" }
+      }
+      if c.fn_rets.has(name) {
+        return ExprCheck { ctx: c, ty: "Any" }
+      }
+      if is_capability_ns(name) || name == "Json" || name == "Math" || name == "Crypto" || name == "Map" || name == "Bytes" || name == "IntBuf" || name == "FloatBuf" || name == "todo" {
+        return ExprCheck { ctx: c, ty: "Any" }
+      }
+      if c.types.has(name) {
+        return ExprCheck { ctx: c, ty: name }
+      }
+      ExprCheck { ctx: c, ty: "Any" }
+    }
+    Expr.EUnary(op, sub) => {
+      let se = check_expr(c, sub)
+      if op == "!" {
+        return ExprCheck { ctx: se.ctx, ty: "bool" }
+      }
+      ExprCheck { ctx: se.ctx, ty: se.ty }
+    }
+    Expr.EBinary(op, left, right) => {
+      let le = check_expr(c, left)
+      let re = check_expr(le.ctx, right)
+      if op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=" || op == "&&" || op == "||" {
+        return ExprCheck { ctx: re.ctx, ty: "bool" }
+      }
+      if op == "+" && (le.ty == "str" || re.ty == "str") {
+        return ExprCheck { ctx: re.ctx, ty: "str" }
+      }
+      ExprCheck { ctx: re.ctx, ty: le.ty }
+    }
+    Expr.EField(target, field) => {
+      match target {
+        Expr.EIdent(en) => {
+          let qual = "{en}.{field}"
+          if c.variants.has(qual) {
+            return ExprCheck { ctx: c, ty: c.variants.get(qual) ?? en }
+          }
+        }
+        _ => {
+        }
+      }
+      let te = check_expr(c, target)
+      c = te.ctx
+      if c.types.has(te.ty) {
+        let flds: List<FieldDecl> = c.types.get(te.ty) ?? []
+        let mut fnames: List<str> = []
+        for fd in flds {
+          if fd.name == field {
+            return ExprCheck { ctx: c, ty: fd.ty }
+          }
+          fnames = fnames.push(fd.name)
+        }
+        let hint = suggest_similar(field, fnames)
+        c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: type `{te.ty}` has no field `{field}`{hint}")
+      }
+      ExprCheck { ctx: c, ty: "Any" }
+    }
+    Expr.EIndex(target, index) => {
+      let te = check_expr(c, target)
+      let ie = check_expr(te.ctx, index)
+      ExprCheck { ctx: ie.ctx, ty: list_elem_ty(te.ty) }
+    }
+    Expr.EList(items) => {
+      let mut ety = "Any"
+      let mut i = 0
+      while i < items.len() {
+        let ie = check_expr(c, items[i])
+        c = ie.ctx
+        if i == 0 && ie.ty != "" {
+          ety = ie.ty
+        }
+        i = i + 1
+      }
+      ExprCheck { ctx: c, ty: "List<{ety}>" }
+    }
+    Expr.ERecord(tname, fnames, fvals) => {
+      for fv in fvals {
+        let fe = check_expr(c, fv)
+        c = fe.ctx
+      }
+      if !c.types.has(tname) {
+        let hint = suggest_similar(tname, c.types.keys())
+        c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: unknown record type `{tname}`{hint}")
+        return ExprCheck { ctx: c, ty: tname }
+      }
+      let flds: List<FieldDecl> = c.types.get(tname) ?? []
+      let mut valid: List<str> = []
+      for fd in flds {
+        valid = valid.push(fd.name)
+      }
+      for fnm in fnames {
+        let mut found = false
+        for v in valid {
+          if v == fnm {
+            found = true
+            break
+          }
+        }
+        if !found {
+          let hint = suggest_similar(fnm, valid)
+          c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: type `{tname}` has no field `{fnm}`{hint}")
+        }
+      }
+      ExprCheck { ctx: c, ty: tname }
+    }
+    Expr.EWith(base, fnames, fvals) => {
+      let be = check_expr(c, base)
+      c = be.ctx
+      for fv in fvals {
+        let fe = check_expr(c, fv)
+        c = fe.ctx
+      }
+      if c.types.has(be.ty) {
+        let flds: List<FieldDecl> = c.types.get(be.ty) ?? []
+        let mut valid: List<str> = []
+        for fd in flds {
+          valid = valid.push(fd.name)
+        }
+        for fnm in fnames {
+          let mut found = false
+          for v in valid {
+            if v == fnm {
+              found = true
+              break
+            }
+          }
+          if !found {
+            let hint = suggest_similar(fnm, valid)
+            c = push_diag(c, "E0206 {c.rel_path}::{c.fn_name}: type `{be.ty}` has no field `{fnm}`{hint}")
+          }
+        }
+      }
+      ExprCheck { ctx: c, ty: be.ty }
+    }
+    Expr.ECoalesce(left, right) => {
+      let le = check_expr(c, left)
+      let re = check_expr(le.ctx, right)
+      let inner = opt_res_inner(le.ty)
+      let out = if inner != "Any" { inner } else { re.ty }
+      ExprCheck { ctx: re.ctx, ty: out }
+    }
+    Expr.ETry(sub) => {
+      let se = check_expr(c, sub)
+      ExprCheck { ctx: se.ctx, ty: opt_res_inner(se.ty) }
+    }
+    Expr.EPipe(left, right) => {
+      let le = check_expr(c, left)
+      c = le.ctx
+      match right {
+        Expr.EIdent(fname) => {
+          if c.fn_rets.has(fname) {
+            return ExprCheck { ctx: c, ty: c.fn_rets.get(fname) ?? "Any" }
+          }
+          ExprCheck { ctx: c, ty: "Any" }
+        }
+        Expr.ECall(callee, args) => {
+          let mut full: List<Expr> = [left]
+          for a in args {
+            full = full.push(a)
+          }
+          check_call(c, callee, full)
+        }
+        _ => check_expr(c, right)
+      }
+    }
+    Expr.ELambda(pname, body) => {
+      let saved = c.locals
+      c = c with { locals: c.locals.set(pname, "Any") }
+      let be = check_expr(c, body)
+      ExprCheck { ctx: be.ctx with { locals: saved }, ty: be.ty }
+    }
+    Expr.ECall(callee, args) => check_call(c, callee, args)
+    Expr.EIf(cond, then_s, else_s) => {
+      let ce = check_expr(c, cond)
+      let te = check_block(ce.ctx, then_s)
+      let ee = check_block(te.ctx, else_s)
+      let out = if te.ty != "" && te.ty != "Unit" { te.ty } else { ee.ty }
+      ExprCheck { ctx: ee.ctx, ty: out }
+    }
+    Expr.EMatch(subj, pats, arms) => {
+      let se = check_expr(c, subj)
+      c = se.ctx
+      if c.enum_variants.has(se.ty) {
+        let req_vars: List<str> = c.enum_variants.get(se.ty) ?? []
+        let mut has_wild = false
+        for p in pats {
+          let pt = p.trim()
+          if pt == "_" {
+            has_wild = true
+            break
+          }
+        }
+        if !has_wild {
+          for rv in req_vars {
+            let mut covered = false
+            for p in pats {
+              let pt = p.trim()
+              if pt == rv || pt == "{se.ty}.{rv}" || pt.starts_with("{rv}(") || pt.starts_with("{se.ty}.{rv}(") {
+                covered = true
+                break
+              }
+            }
+            if !covered {
+              c = push_diag(c, "E0208 {c.rel_path}::{c.fn_name}: non-exhaustive match on `{se.ty}` — missing variant `{se.ty}.{rv}`")
+            }
+          }
+        }
+      }
+      let mut out_ty = "Any"
+      let mut i = 0
+      while i < arms.len() {
+        let ae = check_expr(c, arms[i])
+        c = ae.ctx
+        if i == 0 && ae.ty != "" {
+          out_ty = ae.ty
+        }
+        i = i + 1
+      }
+      ExprCheck { ctx: c, ty: out_ty }
+    }
+  }
+}
+
+fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
+  let mut c = ctx
+  match callee {
+    Expr.EField(target, method) => {
+      match target {
+        Expr.EIdent(ns) => {
+          if is_capability_ns(ns) {
+            if c.is_pure || !has_cap(c.caps, ns) {
+              c = push_diag(c, "E0304 {c.rel_path}::{c.fn_name}: uses capability `{ns}.{method}` without `boundary allow { {ns} }`")
+            }
+          }
+          for a in args {
+            let ae = check_expr(c, a)
+            c = ae.ctx
+          }
+          if ns == "Fs" && method == "read_text" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
+          if ns == "Fs" && method == "list_dir" { return ExprCheck { ctx: c, ty: "Result<List<str>, str>" } }
+          if ns == "Fs" && (method == "exists" || method == "is_dir") { return ExprCheck { ctx: c, ty: "bool" } }
+          if ns == "Cli" && method == "arg" { return ExprCheck { ctx: c, ty: "Option<str>" } }
+          if ns == "Cli" && method == "args" { return ExprCheck { ctx: c, ty: "List<str>" } }
+          if ns == "Cli" && method == "read_stdin" { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Env" && method == "get" { return ExprCheck { ctx: c, ty: "Option<str>" } }
+          if ns == "Clock" && (method == "now_unix" || method == "now_ms") { return ExprCheck { ctx: c, ty: "int" } }
+          if ns == "Proc" && method == "exec" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
+          if ns == "Http" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
+          if ns == "Crypto" && (method == "sha256" || method == "hmac_sha256" || method == "random_hex") { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Net" && (method == "listen" || method == "listen_addr" || method == "accept") { return ExprCheck { ctx: c, ty: "Result<int, str>" } }
+          if ns == "Net" && method == "read" { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
+          if ns == "Net" && method == "write" { return ExprCheck { ctx: c, ty: "Result<Unit, str>" } }
+          if ns == "Net" && method == "close" { return ExprCheck { ctx: c, ty: "Unit" } }
+          if ns == "Fs" && method == "append_text" { return ExprCheck { ctx: c, ty: "Result<Unit, str>" } }
+          if ns == "Simd" && (method == "dot_f64" || method == "l2_f64") { return ExprCheck { ctx: c, ty: "float" } }
+          if ns == "Json" && method == "escape" { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Json" && method == "is_valid" { return ExprCheck { ctx: c, ty: "bool" } }
+          if ns == "Json" && method == "get_str" { return ExprCheck { ctx: c, ty: "Option<str>" } }
+          if ns == "Json" && method == "get_int" { return ExprCheck { ctx: c, ty: "Option<int>" } }
+          if ns == "Json" && method == "get_bool" { return ExprCheck { ctx: c, ty: "Option<bool>" } }
+          if ns == "Json" && method == "get_list" { return ExprCheck { ctx: c, ty: "Option<List<str>>" } }
+          if ns == "Map" && method == "new" { return ExprCheck { ctx: c, ty: "Map<str, Any>" } }
+          if ns == "IntMap" && method == "new" { return ExprCheck { ctx: c, ty: "IntMap" } }
+          if ns == "Par" && method == "map_int" { return ExprCheck { ctx: c, ty: "List<int>" } }
+          if ns == "Bytes" { return ExprCheck { ctx: c, ty: "Bytes" } }
+          if ns == "IntBuf" { return ExprCheck { ctx: c, ty: "IntBuf" } }
+          if ns == "FloatBuf" { return ExprCheck { ctx: c, ty: "FloatBuf" } }
+          if ns == "ByteBuf" { return ExprCheck { ctx: c, ty: "ByteBuf" } }
+          if ns == "Par" && method == "num_cpus" { return ExprCheck { ctx: c, ty: "int" } }
+          if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
+          if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }
+          if ns == "Fs" && method == "read_bytes" { return ExprCheck { ctx: c, ty: "Result<Bytes, str>" } }
+          if ns == "Math" { return ExprCheck { ctx: c, ty: "float" } }
+          let qual = "{ns}.{method}"
+          if c.variants.has(qual) {
+            return ExprCheck { ctx: c, ty: c.variants.get(qual) ?? ns }
+          }
+        }
+        _ => {
+        }
+      }
+      let te = check_expr(c, target)
+      c = te.ctx
+      for a in args {
+        let ae = check_expr(c, a)
+        c = ae.ctx
+      }
+      if method == "len" || method == "byte_at" || method == "read_i32" || method == "index_of" || method == "last_index_of" { return ExprCheck { ctx: c, ty: "int" } }
+      if method == "get" && te.ty == "IntMap" { return ExprCheck { ctx: c, ty: "Option<int>" } }
+      if method == "keys" && te.ty == "IntMap" { return ExprCheck { ctx: c, ty: "List<int>" } }
+      if method == "get" && (te.ty == "Bytes" || te.ty == "IntBuf") { return ExprCheck { ctx: c, ty: "int" } }
+      if method == "get" && te.ty == "FloatBuf" { return ExprCheck { ctx: c, ty: "float" } }
+      if method == "set" && (te.ty == "Bytes" || te.ty == "IntBuf" || te.ty == "FloatBuf") { return ExprCheck { ctx: c, ty: "Unit" } }
+      if method == "write_i32" || method == "push_bytes" { return ExprCheck { ctx: c, ty: "Unit" } }
+      if method == "to_bytes" || (method == "slice" && te.ty == "Bytes") || (method == "append" && te.ty == "Bytes") { return ExprCheck { ctx: c, ty: "Bytes" } }
+      if method == "to_list" && te.ty == "ByteBuf" { return ExprCheck { ctx: c, ty: "List<int>" } }
+      if method == "push" && te.ty == "ByteBuf" { return ExprCheck { ctx: c, ty: "Unit" } }
+      if method == "trim" || method == "to_upper" || method == "to_lower" || method == "replace" || method == "slice" || method == "join" || method == "to_str" { return ExprCheck { ctx: c, ty: "str" } }
+      if method == "contains" || method == "starts_with" || method == "ends_with" || method == "has" { return ExprCheck { ctx: c, ty: "bool" } }
+      if method == "split" || method == "lines" || method == "keys" { return ExprCheck { ctx: c, ty: "List<str>" } }
+      if method == "push" || method == "set" || method == "remove" || method == "filter" { return ExprCheck { ctx: c, ty: te.ty } }
+      if method == "map" { return ExprCheck { ctx: c, ty: "List<Any>" } }
+      return ExprCheck { ctx: c, ty: "Any" }
+    }
+    Expr.EIdent(name) => {
+      let mut arg_tys: List<str> = []
+      for a in args {
+        let ae = check_expr(c, a)
+        c = ae.ctx
+        arg_tys = arg_tys.push(ae.ty)
+      }
+      if name == "todo" || name == "map" || name == "filter" {
+        return ExprCheck { ctx: c, ty: "Any" }
+      }
+      if c.variants.has(name) {
+        return ExprCheck { ctx: c, ty: c.variants.get(name) ?? "Any" }
+      }
+      if c.fn_params.has(name) {
+        let ps: List<ParamDecl> = c.fn_params.get(name) ?? []
+        if args.len() != ps.len() {
+          let exp_n = ps.len()
+          let got_n = args.len()
+          c = push_diag(c, "E0202 {c.rel_path}::{c.fn_name}: `{name}` expects {exp_n} arg(s), got {got_n}")
+        } else {
+          let mut i = 0
+          while i < ps.len() {
+            if !types_compatible(ps[i].ty, arg_tys[i]) {
+              let pnm = ps[i].name
+              let pty = ps[i].ty
+              let aty = arg_tys[i]
+              c = push_diag(c, "E0203 {c.rel_path}::{c.fn_name}: arg `{pnm}` of `{name}` expects `{pty}`, got `{aty}`")
+            }
+            i = i + 1
+          }
+        }
+        return ExprCheck { ctx: c, ty: c.fn_rets.get(name) ?? "Any" }
+      }
+      let hint = suggest_similar(name, c.fn_rets.keys())
+      c = push_diag(c, "E0201 {c.rel_path}::{c.fn_name}: unknown function `{name}`{hint}")
+      ExprCheck { ctx: c, ty: "Any" }
+    }
+    _ => {
+      for a in args {
+        let ae = check_expr(c, a)
+        c = ae.ctx
+      }
+      ExprCheck { ctx: c, ty: "Any" }
+    }
+  }
+}
+
+fn check_stmt(ctx: CheckCtx, st: Stmt) -> ExprCheck {
+  let mut c = ctx
+  match st {
+    Stmt.SLet(is_mut, name, ty_hint, val) => {
+      let ve = check_expr(c, val)
+      c = ve.ctx
+      if ty_hint != "" && !types_compatible(ty_hint, ve.ty) {
+        c = push_diag(c, "E0205 {c.rel_path}::{c.fn_name}: `let {name}: {ty_hint}` got `{ve.ty}`")
+      }
+      let fty = if ty_hint != "" { ty_hint } else { ve.ty }
+      c = c with { locals: c.locals.set(name, fty) }
+      if is_mut {
+        c = c with { muts: c.muts.set(name, "1") }
+      }
+      ExprCheck { ctx: c, ty: "Unit" }
+    }
+    Stmt.SAssign(name, val) => {
+      let ve = check_expr(c, val)
+      c = ve.ctx
+      if c.locals.has(name) && !c.muts.has(name) {
+        c = push_diag(c, "E0207 {c.rel_path}::{c.fn_name}: cannot assign to immutable variable `{name}` (use `let mut {name}`)")
+      }
+      ExprCheck { ctx: c, ty: "Unit" }
+    }
+    Stmt.SReturn(val) => {
+      let ve = check_expr(c, val)
+      c = ve.ctx
+      if c.ret_ty != "" && c.ret_ty != "Unit" && !types_compatible(c.ret_ty, ve.ty) {
+        c = push_diag(c, "E0204 {c.rel_path}::{c.fn_name}: return expects `{c.ret_ty}`, got `{ve.ty}`")
+      }
+      ExprCheck { ctx: c, ty: ve.ty }
+    }
+    Stmt.SWhile(cond, body) => {
+      let ce = check_expr(c, cond)
+      let be = check_block(ce.ctx, body)
+      ExprCheck { ctx: be.ctx, ty: "Unit" }
+    }
+    Stmt.SFor(var, iter, body) => {
+      let ie = check_expr(c, iter)
+      let saved_l = ie.ctx.locals
+      let saved_m = ie.ctx.muts
+      let ety = list_elem_ty(ie.ty)
+      let c2 = ie.ctx with { locals: saved_l.set(var, ety) }
+      let be = check_block(c2, body)
+      ExprCheck { ctx: be.ctx with { locals: saved_l, muts: saved_m }, ty: "Unit" }
+    }
+    Stmt.SBreak => ExprCheck { ctx: c, ty: "Unit" }
+    Stmt.SContinue => ExprCheck { ctx: c, ty: "Unit" }
+    Stmt.SExpr(e) => check_expr(c, e)
+  }
+}
+
+fn check_block(ctx: CheckCtx, stmts: List<Stmt>) -> ExprCheck {
+  let mut c = ctx
+  let mut last_ty = "Unit"
+  for st in stmts {
+    let r = check_stmt(c, st)
+    c = r.ctx
+    last_ty = r.ty
+  }
+  ExprCheck { ctx: c, ty: last_ty }
+}
+
+pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str> {
+  let mut diags: List<str> = []
+  let mut boundary_mods: Map<str, str> = Map.new()
+  let mut all_types: Map<str, List<FieldDecl>> = Map.new()
+  let mut all_variants: Map<str, str> = Map.new().set("Some", "Option<Any>").set("None", "Option<Any>").set("Ok", "Result<Any, Any>").set("Err", "Result<Any, Any>").set("Option.Some", "Option<Any>").set("Option.None", "Option<Any>").set("Result.Ok", "Result<Any, Any>").set("Result.Err", "Result<Any, Any>")
+  let mut all_enum_variants: Map<str, List<str>> = Map.new()
+  let mut pub_fn_params: Map<str, List<ParamDecl>> = Map.new()
+  let mut pub_fn_rets: Map<str, str> = Map.new()
+
+  for m in mods {
+    if !m.is_pure {
+      let dot = m.rel_path.replace(".bs", "").replace("/", ".")
+      boundary_mods = boundary_mods.set(dot, "1")
+      if m.rel_path.starts_with("core/") {
+        diags = diags.push("E0301 {m.rel_path}: core/ module cannot declare boundary capabilities")
+      }
+      for cap in m.caps {
+        if !manifest_allows(manifest, cap) {
+          diags = diags.push("E0303 {m.rel_path}: capability `{cap}` not allowed by brainstorm.toml")
+        }
+      }
+    }
+    for td in m.types {
+      all_types = all_types.set(td.name, td.fields)
+    }
+    for ed in m.enums {
+      let mut vnames: List<str> = []
+      for v in ed.variants {
+        vnames = vnames.push(v.name)
+        all_variants = all_variants.set(v.name, ed.name).set("{ed.name}.{v.name}", ed.name)
+      }
+      all_enum_variants = all_enum_variants.set(ed.name, vnames)
+    }
+    for fd in m.fns {
+      if fd.is_pub {
+        pub_fn_params = pub_fn_params.set(fd.name, fd.params)
+        pub_fn_rets = pub_fn_rets.set(fd.name, fd.ret_ty)
+      }
+    }
+  }
+
+  for m in mods {
+    if m.is_pure {
+      for imp in m.imports {
+        if boundary_mods.has(imp.mod_path) {
+          diags = diags.push("E0302 {m.rel_path}: pure module cannot import boundary module `{imp.mod_path}`")
+        }
+      }
+    }
+    let mut mod_fn_params = pub_fn_params
+    let mut mod_fn_rets = pub_fn_rets
+    for fd in m.fns {
+      mod_fn_params = mod_fn_params.set(fd.name, fd.params)
+      mod_fn_rets = mod_fn_rets.set(fd.name, fd.ret_ty)
+    }
+    for fd in m.fns {
+      let mut locals: Map<str, str> = Map.new()
+      for p in fd.params {
+        locals = locals.set(p.name, p.ty)
+      }
+      let ctx = CheckCtx { rel_path: m.rel_path, fn_name: fd.name, is_pure: m.is_pure, caps: m.caps, ret_ty: fd.ret_ty, locals: locals, muts: Map.new(), fn_params: mod_fn_params, fn_rets: mod_fn_rets, types: all_types, variants: all_variants, enum_variants: all_enum_variants, diags: diags }
+      let res = check_block(ctx, fd.body)
+      diags = res.ctx.diags
+    }
+  }
+  diags
+}

@@ -1,0 +1,193 @@
+fn d_clamp(v: int, lo: int, hi: int) -> int {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  v
+}
+
+fn d_abs(x: int) -> int {
+  if x < 0 { 0 - x } else { x }
+}
+
+fn d_div_round(num: int, den: int) -> int {
+  if num >= 0 { (num + (den >> 1)) / den } else { 0 - ((0 - num + (den >> 1)) / den) }
+}
+
+pub fn make_dct_basis() -> IntBuf {
+  IntBuf.from([
+    362, 362, 362, 362, 362, 362, 362, 362,
+    502, 426, 284, 100, -100, -284, -426, -502,
+    473, 196, -196, -473, -473, -196, 196, 473,
+    426, -100, -502, -284, 284, 502, 100, -426,
+    362, -362, -362, 362, 362, -362, -362, 362,
+    284, -502, 100, 426, -426, -100, 502, -284,
+    196, -473, 473, -196, -196, 473, -473, 196,
+    100, -284, 426, -502, 502, -426, 284, -100
+  ])
+}
+
+pub fn make_zigzag() -> IntBuf {
+  IntBuf.from([
+    0, 1, 8, 16, 9, 2, 3, 10,
+    17, 24, 32, 25, 18, 11, 4, 5,
+    12, 19, 26, 33, 40, 48, 41, 34,
+    27, 20, 13, 6, 7, 14, 21, 28,
+    35, 42, 49, 56, 57, 50, 43, 36,
+    29, 22, 15, 23, 30, 37, 44, 51,
+    58, 59, 52, 45, 38, 31, 39, 46,
+    53, 60, 61, 54, 47, 55, 62, 63
+  ])
+}
+
+pub fn make_qmat(qp: int, is_chroma: bool) -> IntBuf {
+  let qm = IntBuf.alloc(64)
+  let base = if is_chroma { (qp * 5) / 4 } else { qp }
+  let mut v = 0
+  while v < 8 {
+    let mut u = 0
+    while u < 8 {
+      let freq = u + v
+      let w = if freq == 0 { 8 } else { 8 + freq * 3 }
+      let mut step = (base * w) / 8
+      if step < 4 { step = 4 }
+      qm.set(v * 8 + u, step)
+      u += 1
+    }
+    v += 1
+  }
+  qm
+}
+
+pub fn fdct8x8(basis: IntBuf, inp: IntBuf, tmp: IntBuf, out: IntBuf) -> Unit {
+  let mut r = 0
+  while r < 8 {
+    let r8 = r * 8
+    let mut u = 0
+    while u < 8 {
+      let s = Simd.dot_i64(inp, basis, r8, u * 8, 8)
+      tmp.set(r8 + u, d_div_round(s, 256))
+      u += 1
+    }
+    r += 1
+  }
+  let mut u = 0
+  while u < 8 {
+    let mut v = 0
+    while v < 8 {
+      let v8 = v * 8
+      let mut s = 0
+      let mut rr = 0
+      while rr < 8 {
+        s += tmp.get(rr * 8 + u) * basis.get(v8 + rr)
+        rr += 1
+      }
+      out.set(v8 + u, d_div_round(s, 4096))
+      v += 1
+    }
+    u += 1
+  }
+}
+
+pub fn idct8x8(basis: IntBuf, coeff: IntBuf, tmp: IntBuf, out: IntBuf) -> Unit {
+  let mut v = 0
+  while v < 8 {
+    let v8 = v * 8
+    let mut n = 0
+    while n < 8 {
+      let mut s = 0
+      let mut u = 0
+      while u < 8 {
+        s += coeff.get(v8 + u) * basis.get(u * 8 + n)
+        u += 1
+      }
+      tmp.set(v8 + n, d_div_round(s, 256))
+      n += 1
+    }
+    v += 1
+  }
+  let mut n = 0
+  while n < 8 {
+    let mut r = 0
+    while r < 8 {
+      let mut s = 0
+      let mut vv = 0
+      while vv < 8 {
+        s += tmp.get(vv * 8 + n) * basis.get(vv * 8 + r)
+        vv += 1
+      }
+      out.set(r * 8 + n, d_div_round(s, 4096))
+      r += 1
+    }
+    n += 1
+  }
+}
+
+pub fn deblock_plane(plane: Bytes, w: int, h: int, qp: int) -> Unit {
+  let alpha = d_clamp(qp / 2 + 4, 6, 36)
+  let beta = d_clamp(qp / 4 + 2, 3, 14)
+  let tc = d_clamp(qp / 8 + 1, 1, 6)
+  let mut x = 8
+  while x < w - 1 {
+    let mut y = 0
+    while y < h {
+      let idx = y * w + x
+      let p1 = plane.get(idx - 2)
+      let p0 = plane.get(idx - 1)
+      let q0 = plane.get(idx)
+      let q1 = plane.get(idx + 1)
+      if d_abs(p0 - q0) < alpha && d_abs(p1 - p0) < beta && d_abs(q1 - q0) < beta {
+        let raw_d = (4 * (q0 - p0) + (p1 - q1) + 4) / 8
+        let delta = d_clamp(raw_d, 0 - tc, tc)
+        plane.set(idx - 1, d_clamp(p0 + delta, 0, 255))
+        plane.set(idx, d_clamp(q0 - delta, 0, 255))
+      }
+      y += 1
+    }
+    x += 8
+  }
+  let mut y = 8
+  while y < h - 1 {
+    let mut xx = 0
+    while xx < w {
+      let idx = y * w + xx
+      let p1 = plane.get(idx - 2 * w)
+      let p0 = plane.get(idx - w)
+      let q0 = plane.get(idx)
+      let q1 = plane.get(idx + w)
+      if d_abs(p0 - q0) < alpha && d_abs(p1 - p0) < beta && d_abs(q1 - q0) < beta {
+        let raw_d = (4 * (q0 - p0) + (p1 - q1) + 4) / 8
+        let delta = d_clamp(raw_d, 0 - tc, tc)
+        plane.set(idx - w, d_clamp(p0 + delta, 0, 255))
+        plane.set(idx, d_clamp(q0 - delta, 0, 255))
+      }
+      xx += 1
+    }
+    y += 8
+  }
+}
+
+pub fn dct_roundtrip_max_err(seed: int) -> int {
+  let basis = make_dct_basis()
+  let inp = IntBuf.alloc(64)
+  let tmp = IntBuf.alloc(64)
+  let coef = IntBuf.alloc(64)
+  let out = IntBuf.alloc(64)
+  let mut i = 0
+  while i < 64 {
+    inp.set(i, ((i * 17 + seed * 31) % 200) - 100)
+    i += 1
+  }
+  fdct8x8(basis, inp, tmp, coef)
+  idct8x8(basis, coef, tmp, out)
+  let mut max_e = 0
+  let mut j = 0
+  while j < 64 {
+    let e = d_abs(inp.get(j) - out.get(j))
+    if e > max_e { max_e = e }
+    j += 1
+  }
+  max_e
+}
+
+example dct_roundtrip_max_err {
+  given 7 -> 1
+}

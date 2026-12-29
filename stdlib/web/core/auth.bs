@@ -1,0 +1,112 @@
+fn rfind_byte(s: str, target: int) -> int {
+  let mut i = s.len() - 1
+  while i >= 0 {
+    if s.byte_at(i) == target {
+      return i
+    }
+    i -= 1
+  }
+  -1
+}
+
+fn ct_eq(a: str, b: str) -> bool {
+  if a.len() != b.len() {
+    return false
+  }
+  let mut diff = 0
+  let mut i = 0
+  while i < a.len() {
+    diff = diff | (a.byte_at(i) ^ b.byte_at(i))
+    i += 1
+  }
+  diff == 0
+}
+
+pub fn sign_token(secret: str, payload: str) -> str {
+  let sig = Crypto.hmac_sha256(secret, payload)
+  "{payload}.{sig}"
+}
+
+pub fn verify_token(secret: str, token: str) -> Option<str> {
+  let dot = rfind_byte(token, 46)
+  if dot <= 0 || dot >= token.len() - 1 {
+    return Option.None
+  }
+  let payload = token.slice(0, dot)
+  let sig = token.slice(dot + 1, token.len())
+  let expected = Crypto.hmac_sha256(secret, payload)
+  if ct_eq(sig, expected) {
+    Option.Some(payload)
+  } else {
+    Option.None
+  }
+}
+
+pub fn extract_bearer(headers: Map<str, str>) -> Option<str> {
+  let raw_opt = match headers.get("authorization") {
+    Option.Some(v) => Option.Some(v),
+    Option.None => headers.get("Authorization"),
+  }
+  match raw_opt {
+    Option.None => Option.None,
+    Option.Some(val) => {
+      let trimmed = val.trim()
+      if trimmed.len() > 7 {
+        let prefix = trimmed.slice(0, 7).to_lower()
+        if prefix == "bearer " {
+          let tok = trimmed.slice(7, trimmed.len()).trim()
+          if tok.len() > 0 {
+            return Option.Some(tok)
+          }
+        }
+      }
+      Option.None
+    },
+  }
+}
+
+pub fn generate_session_id() -> str {
+  Crypto.random_hex(16)
+}
+
+pub fn check_auth(case_id: int) -> bool {
+  let secret = "super-secret-key"
+  if case_id == 0 {
+    let tok = sign_token(secret, "user:42:admin")
+    match verify_token(secret, tok) {
+      Option.Some(p) => p == "user:42:admin",
+      Option.None => false,
+    }
+  } else if case_id == 1 {
+    let tok = sign_token(secret, "user:42")
+    let tampered = "user:99" + tok.slice(7, tok.len())
+    match verify_token(secret, tampered) {
+      Option.Some(_) => false,
+      Option.None => true,
+    }
+  } else if case_id == 2 {
+    let tok = sign_token(secret, "user:42")
+    match verify_token("wrong-secret", tok) {
+      Option.Some(_) => false,
+      Option.None => true,
+    }
+  } else if case_id == 3 {
+    let mut hdrs: Map<str, str> = Map.new()
+    hdrs = hdrs.set("authorization", "Bearer abc.def")
+    match extract_bearer(hdrs) {
+      Option.Some(t) => t == "abc.def",
+      Option.None => false,
+    }
+  } else {
+    let sid = generate_session_id()
+    sid.len() == 32
+  }
+}
+
+example check_auth {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+  given 3 -> true
+  given 4 -> true
+}

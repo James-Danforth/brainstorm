@@ -1,0 +1,780 @@
+use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ImportDef, ModuleAst, ParamDecl, Stmt, TypeDef, VariantDecl}
+use core.lexer.tokenize
+use core.tokens.{Token, TokenKind}
+
+type ExprRes {
+  expr: Expr
+  pos: int
+}
+
+type StmtRes {
+  stmt: Stmt
+  pos: int
+}
+
+type BlockRes {
+  stmts: List<Stmt>
+  pos: int
+}
+
+type StrRes {
+  val: str
+  pos: int
+}
+
+fn skip_nl(toks: List<Token>, pos: int) -> int {
+  let n = toks.len()
+  let mut i = pos
+  while i < n && (toks[i].text == "\n" || toks[i].text == ";") {
+    i = i + 1
+  }
+  i
+}
+
+fn unescape_str_lit(raw: str) -> str {
+  let n = raw.len()
+  if n < 2 {
+    return ""
+  }
+  let inner = raw.slice(1, n - 1)
+  let m = inner.len()
+  let mut parts: List<str> = []
+  let mut i = 0
+  while i < m {
+    if inner.byte_at(i) == 92 && i + 1 < m {
+      let nx = inner.byte_at(i + 1)
+      if nx == 110 {
+        parts = parts.push("\n")
+      } else if nx == 114 {
+        parts = parts.push("\r")
+      } else if nx == 116 {
+        parts = parts.push("\t")
+      } else if nx == 34 {
+        parts = parts.push("\"")
+      } else if nx == 92 {
+        parts = parts.push("\\")
+      } else {
+        parts = parts.push(inner.slice(i + 1, i + 2))
+      }
+      i = i + 2
+      continue
+    }
+    parts = parts.push(inner.slice(i, i + 1))
+    i = i + 1
+  }
+  parts.join("")
+}
+
+fn parse_type_str(toks: List<Token>, pos: int) -> StrRes {
+  let n = toks.len()
+  let mut i = skip_nl(toks, pos)
+  if i >= n {
+    return StrRes { val: "Unit", pos: i }
+  }
+  if toks[i].text == "(" && i + 1 < n && toks[i + 1].text == ")" {
+    return StrRes { val: "Unit", pos: i + 2 }
+  }
+  let mut parts: List<str> = []
+  parts = parts.push(toks[i].text)
+  i = i + 1
+  if i < n && toks[i].text == "<" {
+    let mut depth = 0
+    while i < n {
+      let t = toks[i].text
+      if t == "<" {
+        depth = depth + 1
+      }
+      if t == ">" {
+        depth = depth - 1
+      }
+      if t == ">>" {
+        depth = depth - 2
+      }
+      parts = parts.push(t)
+      i = i + 1
+      if depth <= 0 {
+        break
+      }
+    }
+  }
+  StrRes { val: parts.join(""), pos: i }
+}
+
+fn is_upper_ident(s: str) -> bool {
+  if s.len() == 0 {
+    return false
+  }
+  let b = s.byte_at(0)
+  b >= 65 && b <= 90
+}
+
+fn parse_primary(toks: List<Token>, pos: int) -> ExprRes {
+  let n = toks.len()
+  let mut i = skip_nl(toks, pos)
+  if i >= n {
+    return ExprRes { expr: Expr.EUnit, pos: i }
+  }
+  let tok = toks[i]
+  let t = tok.text
+  if t == "true" {
+    return ExprRes { expr: Expr.EBool(true), pos: i + 1 }
+  }
+  if t == "false" {
+    return ExprRes { expr: Expr.EBool(false), pos: i + 1 }
+  }
+  match tok.kind {
+    TokenKind.IntLit => {
+      let v = t.to_int() ?? 0
+      return ExprRes { expr: Expr.EInt(v), pos: i + 1 }
+    }
+    TokenKind.FloatLit => {
+      return ExprRes { expr: Expr.EFloat(t), pos: i + 1 }
+    }
+    TokenKind.StrLit => {
+      return ExprRes { expr: Expr.EStr(unescape_str_lit(t)), pos: i + 1 }
+    }
+    _ => {
+    }
+  }
+  if t == "|" && i + 2 < n && toks[i + 2].text == "|" {
+    let pname = toks[i + 1].text
+    let body = parse_expr(toks, i + 3)
+    return ExprRes { expr: Expr.ELambda(pname, body.expr), pos: body.pos }
+  }
+  if t == "(" {
+    i = skip_nl(toks, i + 1)
+    if i < n && toks[i].text == ")" {
+      return ExprRes { expr: Expr.EUnit, pos: i + 1 }
+    }
+    let inner = parse_expr(toks, i)
+    let mut j = skip_nl(toks, inner.pos)
+    if j < n && toks[j].text == ")" {
+      j = j + 1
+    }
+    return ExprRes { expr: inner.expr, pos: j }
+  }
+  if t == "[" {
+    i = skip_nl(toks, i + 1)
+    let mut items: List<Expr> = []
+    while i < n && toks[i].text != "]" {
+      let er = parse_expr(toks, i)
+      items = items.push(er.expr)
+      i = skip_nl(toks, er.pos)
+      if i < n && toks[i].text == "," {
+        i = skip_nl(toks, i + 1)
+      } else {
+        break
+      }
+    }
+    if i < n && toks[i].text == "]" {
+      i = i + 1
+    }
+    return ExprRes { expr: Expr.EList(items), pos: i }
+  }
+  if t == "if" {
+    let cr = parse_expr(toks, i + 1)
+    let tb = parse_block(toks, cr.pos)
+    let mut j = skip_nl(toks, tb.pos)
+    let mut eb: List<Stmt> = []
+    if j < n && toks[j].text == "else" {
+      j = skip_nl(toks, j + 1)
+      if j < n && toks[j].text == "if" {
+        let elif_r = parse_primary(toks, j)
+        eb = eb.push(Stmt.SExpr(elif_r.expr))
+        j = elif_r.pos
+      } else {
+        let eb_r = parse_block(toks, j)
+        eb = eb_r.stmts
+        j = eb_r.pos
+      }
+    }
+    return ExprRes { expr: Expr.EIf(cr.expr, tb.stmts, eb), pos: j }
+  }
+  if t == "match" {
+    let sr = parse_expr(toks, i + 1)
+    let mut j = skip_nl(toks, sr.pos)
+    if j < n && toks[j].text == "{" {
+      j = j + 1
+    }
+    let mut pats: List<str> = []
+    let mut arms: List<Expr> = []
+    while j < n {
+      j = skip_nl(toks, j)
+      if j >= n || toks[j].text == "}" {
+        break
+      }
+      let mut pparts: List<str> = []
+      while j < n && toks[j].text != "=>" && toks[j].text != "}" {
+        pparts = pparts.push(toks[j].text)
+        j = j + 1
+      }
+      if j < n && toks[j].text == "=>" {
+        j = j + 1
+      }
+      j = skip_nl(toks, j)
+      let arm_r = if j < n && toks[j].text == "{" {
+        let blk = parse_block(toks, j)
+        ExprRes { expr: Expr.EIf(Expr.EBool(true), blk.stmts, []), pos: blk.pos }
+      } else if j < n && (toks[j].text == "return" || toks[j].text == "break" || toks[j].text == "continue") {
+        let st = parse_stmt(toks, j)
+        ExprRes { expr: Expr.EIf(Expr.EBool(true), [st.stmt], []), pos: st.pos }
+      } else {
+        parse_expr(toks, j)
+      }
+      pats = pats.push(pparts.join(""))
+      arms = arms.push(arm_r.expr)
+      j = skip_nl(toks, arm_r.pos)
+      if j < n && toks[j].text == "," {
+        j = j + 1
+      }
+    }
+    if j < n && toks[j].text == "}" {
+      j = j + 1
+    }
+    return ExprRes { expr: Expr.EMatch(sr.expr, pats, arms), pos: j }
+  }
+  if is_upper_ident(t) && i + 1 < n && toks[i + 1].text == "{" {
+    let mut j = skip_nl(toks, i + 2)
+    let mut fnames: List<str> = []
+    let mut fvals: List<Expr> = []
+    while j < n && toks[j].text != "}" {
+      let fnm = toks[j].text
+      j = j + 1
+      if j < n && toks[j].text == ":" {
+        let vr = parse_expr(toks, j + 1)
+        fnames = fnames.push(fnm)
+        fvals = fvals.push(vr.expr)
+        j = skip_nl(toks, vr.pos)
+      } else {
+        fnames = fnames.push(fnm)
+        fvals = fvals.push(Expr.EIdent(fnm))
+        j = skip_nl(toks, j)
+      }
+      if j < n && toks[j].text == "," {
+        j = skip_nl(toks, j + 1)
+      } else {
+        break
+      }
+    }
+    if j < n && toks[j].text == "}" {
+      j = j + 1
+    }
+    return ExprRes { expr: Expr.ERecord(t, fnames, fvals), pos: j }
+  }
+  ExprRes { expr: Expr.EIdent(t), pos: i + 1 }
+}
+
+fn parse_postfix(toks: List<Token>, pos: int) -> ExprRes {
+  let n = toks.len()
+  let mut cur = parse_primary(toks, pos)
+  while cur.pos < n {
+    let t = toks[cur.pos].text
+    if t == "." && cur.pos + 1 < n {
+      let fld = toks[cur.pos + 1].text
+      cur = ExprRes { expr: Expr.EField(cur.expr, fld), pos: cur.pos + 2 }
+      continue
+    }
+    if t == "(" {
+      let mut j = skip_nl(toks, cur.pos + 1)
+      let mut args: List<Expr> = []
+      while j < n && toks[j].text != ")" {
+        let ar = parse_expr(toks, j)
+        args = args.push(ar.expr)
+        j = skip_nl(toks, ar.pos)
+        if j < n && toks[j].text == "," {
+          j = skip_nl(toks, j + 1)
+        } else {
+          break
+        }
+      }
+      if j < n && toks[j].text == ")" {
+        j = j + 1
+      }
+      cur = ExprRes { expr: Expr.ECall(cur.expr, args), pos: j }
+      continue
+    }
+    if t == "[" {
+      let ir = parse_expr(toks, cur.pos + 1)
+      let mut j = skip_nl(toks, ir.pos)
+      if j < n && toks[j].text == "]" {
+        j = j + 1
+      }
+      cur = ExprRes { expr: Expr.EIndex(cur.expr, ir.expr), pos: j }
+      continue
+    }
+    if t == "with" && cur.pos + 1 < n && toks[cur.pos + 1].text == "{" {
+      let mut j = skip_nl(toks, cur.pos + 2)
+      let mut fnames: List<str> = []
+      let mut fvals: List<Expr> = []
+      while j < n && toks[j].text != "}" {
+        let fnm = toks[j].text
+        j = j + 1
+        if j < n && toks[j].text == ":" {
+          let vr = parse_expr(toks, j + 1)
+          fnames = fnames.push(fnm)
+          fvals = fvals.push(vr.expr)
+          j = skip_nl(toks, vr.pos)
+        } else {
+          fnames = fnames.push(fnm)
+          fvals = fvals.push(Expr.EIdent(fnm))
+          j = skip_nl(toks, j)
+        }
+        if j < n && toks[j].text == "," {
+          j = skip_nl(toks, j + 1)
+        } else {
+          break
+        }
+      }
+      if j < n && toks[j].text == "}" {
+        j = j + 1
+      }
+      cur = ExprRes { expr: Expr.EWith(cur.expr, fnames, fvals), pos: j }
+      continue
+    }
+    if t == "?" {
+      cur = ExprRes { expr: Expr.ETry(cur.expr), pos: cur.pos + 1 }
+      continue
+    }
+    break
+  }
+  cur
+}
+
+fn parse_unary(toks: List<Token>, pos: int) -> ExprRes {
+  let i = skip_nl(toks, pos)
+  if i < toks.len() && toks[i].text == "!" || toks[i].text == "-" {
+    let op = toks[i].text
+    let sub = parse_unary(toks, i + 1)
+    return ExprRes { expr: Expr.EUnary(op, sub.expr), pos: sub.pos }
+  }
+  parse_postfix(toks, i)
+}
+
+fn parse_mul(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_unary(toks, pos)
+  while cur.pos < toks.len() {
+    let op = toks[cur.pos].text
+    if op == "*" || op == "/" || op == "%" {
+      let rhs = parse_unary(toks, cur.pos + 1)
+      cur = ExprRes { expr: Expr.EBinary(op, cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_add(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_mul(toks, pos)
+  while cur.pos < toks.len() {
+    let op = toks[cur.pos].text
+    if op == "+" || op == "-" {
+      let rhs = parse_mul(toks, cur.pos + 1)
+      cur = ExprRes { expr: Expr.EBinary(op, cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_bit(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_add(toks, pos)
+  while cur.pos < toks.len() {
+    let op = toks[cur.pos].text
+    if op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>" {
+      let rhs = parse_add(toks, cur.pos + 1)
+      cur = ExprRes { expr: Expr.EBinary(op, cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_cmp(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_bit(toks, pos)
+  while cur.pos < toks.len() {
+    let op = toks[cur.pos].text
+    if op == "<" || op == "<=" || op == ">" || op == ">=" {
+      let rhs = parse_bit(toks, cur.pos + 1)
+      cur = ExprRes { expr: Expr.EBinary(op, cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_eq(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_cmp(toks, pos)
+  while cur.pos < toks.len() {
+    let op = toks[cur.pos].text
+    if op == "==" || op == "!=" {
+      let rhs = parse_cmp(toks, cur.pos + 1)
+      cur = ExprRes { expr: Expr.EBinary(op, cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_and(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_eq(toks, pos)
+  while cur.pos < toks.len() && toks[cur.pos].text == "&&" {
+    let rhs = parse_eq(toks, cur.pos + 1)
+    cur = ExprRes { expr: Expr.EBinary("&&", cur.expr, rhs.expr), pos: rhs.pos }
+  }
+  cur
+}
+
+fn parse_or(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_and(toks, pos)
+  while cur.pos < toks.len() && toks[cur.pos].text == "||" {
+    let rhs = parse_and(toks, cur.pos + 1)
+    cur = ExprRes { expr: Expr.EBinary("||", cur.expr, rhs.expr), pos: rhs.pos }
+  }
+  cur
+}
+
+fn parse_coalesce(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_or(toks, pos)
+  while cur.pos < toks.len() && toks[cur.pos].text == "??" {
+    let rhs = parse_or(toks, cur.pos + 1)
+    cur = ExprRes { expr: Expr.ECoalesce(cur.expr, rhs.expr), pos: rhs.pos }
+  }
+  cur
+}
+
+fn parse_expr(toks: List<Token>, pos: int) -> ExprRes {
+  let mut cur = parse_coalesce(toks, pos)
+  while cur.pos < toks.len() {
+    let j = skip_nl(toks, cur.pos)
+    if j < toks.len() && toks[j].text == "|>" {
+      let rhs = parse_coalesce(toks, j + 1)
+      cur = ExprRes { expr: Expr.EPipe(cur.expr, rhs.expr), pos: rhs.pos }
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+fn parse_stmt(toks: List<Token>, pos: int) -> StmtRes {
+  let n = toks.len()
+  let mut i = skip_nl(toks, pos)
+  if i >= n {
+    return StmtRes { stmt: Stmt.SExpr(Expr.EUnit), pos: i }
+  }
+  let t = toks[i].text
+  if t == "let" {
+    i = i + 1
+    let mut is_mut = false
+    if i < n && toks[i].text == "mut" {
+      is_mut = true
+      i = i + 1
+    }
+    let nm = toks[i].text
+    i = i + 1
+    let mut ty_s = ""
+    if i < n && toks[i].text == ":" {
+      let tr = parse_type_str(toks, i + 1)
+      ty_s = tr.val
+      i = tr.pos
+    }
+    if i < n && toks[i].text == "=" {
+      i = i + 1
+    }
+    let vr = parse_expr(toks, i)
+    return StmtRes { stmt: Stmt.SLet(is_mut, nm, ty_s, vr.expr), pos: vr.pos }
+  }
+  if t == "return" {
+    let j = i + 1
+    if j >= n || toks[j].text == "\n" || toks[j].text == "}" {
+      return StmtRes { stmt: Stmt.SReturn(Expr.EUnit), pos: j }
+    }
+    let vr = parse_expr(toks, j)
+    return StmtRes { stmt: Stmt.SReturn(vr.expr), pos: vr.pos }
+  }
+  if t == "break" {
+    return StmtRes { stmt: Stmt.SBreak, pos: i + 1 }
+  }
+  if t == "continue" {
+    return StmtRes { stmt: Stmt.SContinue, pos: i + 1 }
+  }
+  if t == "while" {
+    let cr = parse_expr(toks, i + 1)
+    let br = parse_block(toks, cr.pos)
+    return StmtRes { stmt: Stmt.SWhile(cr.expr, br.stmts), pos: br.pos }
+  }
+  if t == "for" && i + 2 < n {
+    let vname = toks[i + 1].text
+    let ir = parse_expr(toks, i + 3)
+    if ir.pos < n && toks[ir.pos].text == ".." {
+      let er = parse_expr(toks, ir.pos + 1)
+      let br = parse_block(toks, er.pos)
+      return StmtRes { stmt: Stmt.SFor(vname, Expr.EBinary("..", ir.expr, er.expr), br.stmts), pos: br.pos }
+    }
+    let br = parse_block(toks, ir.pos)
+    return StmtRes { stmt: Stmt.SFor(vname, ir.expr, br.stmts), pos: br.pos }
+  }
+  if i + 1 < n && toks[i + 1].text == "=" {
+    let vr = parse_expr(toks, i + 2)
+    return StmtRes { stmt: Stmt.SAssign(t, vr.expr), pos: vr.pos }
+  }
+  if i + 1 < n && (toks[i + 1].text == "+=" || toks[i + 1].text == "-=" || toks[i + 1].text == "*=") {
+    let op = toks[i + 1].text.slice(0, 1)
+    let vr = parse_expr(toks, i + 2)
+    return StmtRes { stmt: Stmt.SAssign(t, Expr.EBinary(op, Expr.EIdent(t), vr.expr)), pos: vr.pos }
+  }
+  let er = parse_expr(toks, i)
+  StmtRes { stmt: Stmt.SExpr(er.expr), pos: er.pos }
+}
+
+fn parse_block(toks: List<Token>, pos: int) -> BlockRes {
+  let n = toks.len()
+  let mut i = skip_nl(toks, pos)
+  if i < n && toks[i].text == "{" {
+    i = i + 1
+  }
+  let mut stmts: List<Stmt> = []
+  while i < n {
+    i = skip_nl(toks, i)
+    if i >= n || toks[i].text == "}" {
+      break
+    }
+    let sr = parse_stmt(toks, i)
+    stmts = stmts.push(sr.stmt)
+    if sr.pos <= i {
+      i = i + 1
+    } else {
+      i = sr.pos
+    }
+  }
+  if i < n && toks[i].text == "}" {
+    i = i + 1
+  }
+  BlockRes { stmts: stmts, pos: i }
+}
+
+pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
+  let toks = tokenize(src)
+  let n = toks.len()
+  let mut is_pure = true
+  let mut caps: List<str> = []
+  let mut imports: List<ImportDef> = []
+  let mut types: List<TypeDef> = []
+  let mut enums: List<EnumDef> = []
+  let mut fns: List<FnDef> = []
+  let mut i = 0
+  while i < n {
+    i = skip_nl(toks, i)
+    if i >= n || toks[i].text == "" {
+      break
+    }
+    let t = toks[i].text
+    if t == "boundary" && i + 1 < n && toks[i + 1].text == "allow" {
+      is_pure = false
+      i = i + 2
+      while i < n && toks[i].text != "}" {
+        let ct = toks[i].text
+        if ct != "{" && ct != "," && ct != "\n" {
+          caps = caps.push(ct)
+        }
+        i = i + 1
+      }
+      if i < n {
+        i = i + 1
+      }
+      continue
+    }
+    if t == "use" {
+      i = i + 1
+      let mut segs: List<str> = []
+      let mut names: List<str> = []
+      while i < n && toks[i].text != "\n" && toks[i].text != "" {
+        if toks[i].text == "{" {
+          i = i + 1
+          while i < n && toks[i].text != "}" {
+            if toks[i].text != "," && toks[i].text != "\n" {
+              names = names.push(toks[i].text)
+            }
+            i = i + 1
+          }
+          if i < n {
+            i = i + 1
+          }
+          break
+        }
+        if toks[i].text != "." {
+          segs = segs.push(toks[i].text)
+        }
+        i = i + 1
+      }
+      if names.len() == 0 && segs.len() >= 2 {
+        let last_idx = segs.len() - 1
+        names = names.push(segs[last_idx])
+        let mut pfx: List<str> = []
+        let mut k = 0
+        while k < last_idx {
+          pfx = pfx.push(segs[k])
+          k = k + 1
+        }
+        imports = imports.push(ImportDef { mod_path: pfx.join("."), names: names })
+      } else {
+        imports = imports.push(ImportDef { mod_path: segs.join("."), names: names })
+      }
+      continue
+    }
+    if t == "example" {
+      i = i + 1
+      let mut depth = 0
+      while i < n {
+        if toks[i].text == "{" {
+          depth = depth + 1
+        }
+        if toks[i].text == "}" {
+          depth = depth - 1
+          if depth <= 0 {
+            i = i + 1
+            break
+          }
+        }
+        i = i + 1
+      }
+      continue
+    }
+    let mut is_pub = false
+    if t == "pub" {
+      is_pub = true
+      i = i + 1
+      if i >= n {
+        break
+      }
+    }
+    let kw = toks[i].text
+    if kw == "type" && i + 1 < n {
+      let tname = toks[i + 1].text
+      i = skip_nl(toks, i + 2)
+      if i < n && toks[i].text == "{" {
+        i = i + 1
+      }
+      let mut flds: List<FieldDecl> = []
+      while i < n {
+        i = skip_nl(toks, i)
+        if i >= n || toks[i].text == "}" {
+          break
+        }
+        let fnm = toks[i].text
+        i = i + 1
+        if i < n && toks[i].text == ":" {
+          i = i + 1
+        }
+        let tr = parse_type_str(toks, i)
+        flds = flds.push(FieldDecl { name: fnm, ty: tr.val })
+        i = skip_nl(toks, tr.pos)
+        if i < n && toks[i].text == "," {
+          i = i + 1
+        }
+      }
+      if i < n && toks[i].text == "}" {
+        i = i + 1
+      }
+      types = types.push(TypeDef { is_pub: is_pub, name: tname, fields: flds })
+      continue
+    }
+    if kw == "enum" && i + 1 < n {
+      let ename = toks[i + 1].text
+      i = skip_nl(toks, i + 2)
+      if i < n && toks[i].text == "{" {
+        i = i + 1
+      }
+      let mut vars: List<VariantDecl> = []
+      while i < n {
+        i = skip_nl(toks, i)
+        if i >= n || toks[i].text == "}" {
+          break
+        }
+        let vnm = toks[i].text
+        i = i + 1
+        let mut plys: List<str> = []
+        if i < n && toks[i].text == "(" {
+          i = skip_nl(toks, i + 1)
+          while i < n && toks[i].text != ")" {
+            let tr = parse_type_str(toks, i)
+            plys = plys.push(tr.val)
+            i = skip_nl(toks, tr.pos)
+            if i < n && toks[i].text == "," {
+              i = skip_nl(toks, i + 1)
+            } else {
+              break
+            }
+          }
+          if i < n && toks[i].text == ")" {
+            i = i + 1
+          }
+        }
+        vars = vars.push(VariantDecl { name: vnm, payload: plys })
+        i = skip_nl(toks, i)
+        if i < n && toks[i].text == "," {
+          i = i + 1
+        }
+      }
+      if i < n && toks[i].text == "}" {
+        i = i + 1
+      }
+      enums = enums.push(EnumDef { is_pub: is_pub, name: ename, variants: vars })
+      continue
+    }
+    if kw == "fn" && i + 1 < n {
+      let fname = toks[i + 1].text
+      i = skip_nl(toks, i + 2)
+      if i < n && toks[i].text == "(" {
+        i = i + 1
+      }
+      let mut params: List<ParamDecl> = []
+      while i < n {
+        i = skip_nl(toks, i)
+        if i >= n || toks[i].text == ")" {
+          break
+        }
+        let pnm = toks[i].text
+        i = i + 1
+        if i < n && toks[i].text == ":" {
+          i = i + 1
+        }
+        let tr = parse_type_str(toks, i)
+        params = params.push(ParamDecl { name: pnm, ty: tr.val })
+        i = skip_nl(toks, tr.pos)
+        if i < n && toks[i].text == "," {
+          i = i + 1
+        }
+      }
+      if i < n && toks[i].text == ")" {
+        i = i + 1
+      }
+      let mut rty = "Unit"
+      i = skip_nl(toks, i)
+      if i < n && toks[i].text == "->" {
+        let tr = parse_type_str(toks, i + 1)
+        rty = tr.val
+        i = tr.pos
+      }
+      let br = parse_block(toks, i)
+      fns = fns.push(FnDef { is_pub: is_pub, name: fname, params: params, ret_ty: rty, body: br.stmts })
+      i = br.pos
+      continue
+    }
+    i = i + 1
+  }
+  ModuleAst { rel_path: rel_path, is_pure: is_pure, caps: caps, imports: imports, types: types, enums: enums, fns: fns, hash: Crypto.sha256(src) }
+}
+
+pub fn count_parsed_fns(src: str) -> int {
+  parse_module_ast("test.bs", src).fns.len()
+}
+
+example count_parsed_fns {
+  given "pub fn a(x: int) -> int { x + 1 }\nfn b() -> int { a(2) }" -> 2
+}

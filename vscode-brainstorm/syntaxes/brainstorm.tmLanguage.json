@@ -1,0 +1,191 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Brainstorm",
+  "scopeName": "source.brainstorm",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#boundary-decl" },
+    { "include": "#fn-decl" },
+    { "include": "#type-decl" },
+    { "include": "#example-decl" },
+    { "include": "#keywords" },
+    { "include": "#capabilities" },
+    { "include": "#builtin-types" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#function-calls" },
+    { "include": "#user-types" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.brainstorm",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.brainstorm",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.brainstorm",
+              "match": "\\\\."
+            },
+            {
+              "name": "meta.embedded.line.brainstorm",
+              "begin": "\\{(?=[a-zA-Z_][a-zA-Z0-9_.]*\\})",
+              "beginCaptures": {
+                "0": { "name": "punctuation.section.embedded.begin.brainstorm" }
+              },
+              "end": "\\}",
+              "endCaptures": {
+                "0": { "name": "punctuation.section.embedded.end.brainstorm" }
+              },
+              "patterns": [
+                {
+                  "name": "variable.other.interpolated.brainstorm",
+                  "match": "[a-zA-Z_][a-zA-Z0-9_]*"
+                },
+                {
+                  "name": "punctuation.accessor.brainstorm",
+                  "match": "\\."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "boundary-decl": {
+      "match": "\\b(boundary)\\s+(allow)\\b",
+      "captures": {
+        "1": { "name": "keyword.control.boundary.brainstorm" },
+        "2": { "name": "keyword.control.allow.brainstorm" }
+      }
+    },
+    "fn-decl": {
+      "match": "\\b(?:(pub)\\s+)?(fn)\\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+      "captures": {
+        "1": { "name": "storage.modifier.pub.brainstorm" },
+        "2": { "name": "storage.type.function.brainstorm" },
+        "3": { "name": "entity.name.function.brainstorm" }
+      }
+    },
+    "type-decl": {
+      "match": "\\b(?:(pub)\\s+)?(type|enum)\\s+([A-Z][a-zA-Z0-9_]*)",
+      "captures": {
+        "1": { "name": "storage.modifier.pub.brainstorm" },
+        "2": { "name": "storage.type.brainstorm" },
+        "3": { "name": "entity.name.type.brainstorm" }
+      }
+    },
+    "example-decl": {
+      "match": "\\b(example)\\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.control.example.brainstorm" },
+        "2": { "name": "entity.name.function.brainstorm" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.brainstorm",
+          "match": "\\b(if|else|match|for|in|while|return|break|continue|given|example|use|boundary|allow)\\b"
+        },
+        {
+          "name": "storage.type.brainstorm",
+          "match": "\\b(let|mut|pub|fn|type|enum|with)\\b"
+        },
+        {
+          "name": "invalid.deprecated.todo.brainstorm",
+          "match": "\\btodo\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "capabilities": {
+      "patterns": [
+        {
+          "name": "support.class.capability.brainstorm",
+          "match": "\\b(Fs|Cli|Env|Clock|Http|Proc|Json|Math|Crypto)\\b"
+        }
+      ]
+    },
+    "builtin-types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.brainstorm",
+          "match": "\\b(int|float|bool|str|Unit|List|Map|Option|Result|Bytes|IntBuf|FloatBuf)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.brainstorm",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.enum.brainstorm",
+          "match": "\\b(Some|None|Ok|Err)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.brainstorm",
+          "match": "\\b[0-9]+\\.[0-9]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.brainstorm",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.brainstorm",
+          "match": "->|=>|\\|>"
+        },
+        {
+          "name": "keyword.operator.logical.brainstorm",
+          "match": "&&|\\|\\||\\?\\?|!"
+        },
+        {
+          "name": "keyword.operator.comparison.brainstorm",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.arithmetic.brainstorm",
+          "match": "<<|>>|[+\\-*/%&|^=?]"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "match": "\\b([a-z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.call.brainstorm" }
+          }
+        }
+      ]
+    },
+    "user-types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.brainstorm",
+          "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
+        }
+      ]
+    }
+  }
+}

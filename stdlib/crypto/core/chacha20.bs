@@ -1,0 +1,181 @@
+// Pure Brainstorm RFC 8439 ChaCha20 stream cipher & hex codec.
+
+fn hex_nibble(c: int) -> int {
+  if c >= 48 && c <= 57 { return c - 48 }
+  if c >= 97 && c <= 102 { return c - 87 }
+  if c >= 65 && c <= 70 { return c - 55 }
+  0
+}
+
+fn nibble_to_ascii(v: int) -> int {
+  let n = v & 15
+  if n < 10 { return 48 + n }
+  87 + n
+}
+
+pub fn hex_to_bytes(hex: str) -> Bytes {
+  let n = hex.len() / 2
+  let out = Bytes.alloc(n)
+  let mut i = 0
+  while i < n {
+    let hi = hex_nibble(hex.byte_at(i * 2))
+    let lo = hex_nibble(hex.byte_at(i * 2 + 1))
+    out.set(i, (hi << 4) | lo)
+    i += 1
+  }
+  out
+}
+
+pub fn bytes_to_hex(b: Bytes) -> str {
+  let n = b.len()
+  let out = Bytes.alloc(n * 2)
+  let mut i = 0
+  while i < n {
+    let v = b.get(i) & 255
+    out.set(i * 2, nibble_to_ascii(v >> 4))
+    out.set(i * 2 + 1, nibble_to_ascii(v & 15))
+    i += 1
+  }
+  out.to_str()
+}
+
+fn rotl32(v: int, n: int) -> int {
+  let u = v & 4294967295
+  ((u << n) | (u >> (32 - n))) & 4294967295
+}
+
+fn quarter_round(s: IntBuf, a: int, b: int, c: int, d: int) -> Unit {
+  let mut sa = s.get(a)
+  let mut sb = s.get(b)
+  let mut sc = s.get(c)
+  let mut sd = s.get(d)
+  sa = (sa + sb) & 4294967295
+  sd = rotl32(sd ^ sa, 16)
+  sc = (sc + sd) & 4294967295
+  sb = rotl32(sb ^ sc, 12)
+  sa = (sa + sb) & 4294967295
+  sd = rotl32(sd ^ sa, 8)
+  sc = (sc + sd) & 4294967295
+  sb = rotl32(sb ^ sc, 7)
+  s.set(a, sa)
+  s.set(b, sb)
+  s.set(c, sc)
+  s.set(d, sd)
+}
+
+pub fn chacha20_block(key: Bytes, counter: int, nonce: Bytes) -> Bytes {
+  let init = IntBuf.alloc(16)
+  let work = IntBuf.alloc(16)
+
+  // "expand 32-byte k" in little-endian 32-bit words
+  init.set(0, 1634760805)
+  init.set(1, 857760878)
+  init.set(2, 2036477234)
+  init.set(3, 1797285236)
+
+  let mut i = 0
+  while i < 8 {
+    init.set(4 + i, key.read_i32(i * 4) & 4294967295)
+    i += 1
+  }
+
+  init.set(12, counter & 4294967295)
+
+  i = 0
+  while i < 3 {
+    init.set(13 + i, nonce.read_i32(i * 4) & 4294967295)
+    i += 1
+  }
+
+  i = 0
+  while i < 16 {
+    work.set(i, init.get(i))
+    i += 1
+  }
+
+  // 20 rounds = 10 double rounds (column + diagonal)
+  let mut r = 0
+  while r < 10 {
+    quarter_round(work, 0, 4, 8, 12)
+    quarter_round(work, 1, 5, 9, 13)
+    quarter_round(work, 2, 6, 10, 14)
+    quarter_round(work, 3, 7, 11, 15)
+    quarter_round(work, 0, 5, 10, 15)
+    quarter_round(work, 1, 6, 11, 12)
+    quarter_round(work, 2, 7, 8, 13)
+    quarter_round(work, 3, 4, 9, 14)
+    r += 1
+  }
+
+  let out = Bytes.alloc(64)
+  i = 0
+  while i < 16 {
+    let w = (work.get(i) + init.get(i)) & 4294967295
+    out.write_i32(i * 4, w)
+    i += 1
+  }
+  out
+}
+
+pub fn chacha20_xor(key: Bytes, counter: int, nonce: Bytes, data: Bytes) -> Bytes {
+  let total = data.len()
+  let out = Bytes.alloc(total)
+  let mut offset = 0
+  let mut blk_counter = counter
+  while offset < total {
+    let ks = chacha20_block(key, blk_counter, nonce)
+    let mut chunk = total - offset
+    if chunk > 64 { chunk = 64 }
+    let full_words = chunk / 4
+    let mut w = 0
+    while w < full_words {
+      let boff = w * 4
+      let x = (data.read_i32(offset + boff) ^ ks.read_i32(boff)) & 4294967295
+      out.write_i32(offset + boff, x)
+      w += 1
+    }
+    let mut rem = full_words * 4
+    while rem < chunk {
+      out.set(offset + rem, (data.get(offset + rem) ^ ks.get(rem)) & 255)
+      rem += 1
+    }
+    offset += chunk
+    blk_counter += 1
+  }
+  out
+}
+
+pub fn hex_codec_check(_x: int) -> int {
+  let orig = "000102030405060708090a0b0c0d0e0fdeadbeef"
+  if bytes_to_hex(hex_to_bytes(orig)) == orig { 1 } else { 0 }
+}
+
+example hex_codec_check {
+  given 1 -> 1
+}
+
+pub fn rfc8439_block_check(_x: int) -> int {
+  let key = hex_to_bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+  let nonce = hex_to_bytes("000000090000004a00000000")
+  let blk = chacha20_block(key, 1, nonce)
+  let expected = "10f1e7e4d13b5915500fdd1fa32071c4c7d1f4c733c068030422aa9ac3d46c4ed2826446079faa0914c2d705d98b02a2b5129cd1de164eb9cbd083e8a2503c4e"
+  if bytes_to_hex(blk) == expected { 1 } else { 0 }
+}
+
+example rfc8439_block_check {
+  given 1 -> 1
+}
+
+pub fn rfc8439_encrypt_check(_x: int) -> int {
+  let key = hex_to_bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+  let nonce = hex_to_bytes("000000000000004a00000000")
+  let pt = Bytes.from_str("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.")
+  let ct = chacha20_xor(key, 1, nonce, pt)
+  let expected = "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a35be6b40b8eedf2785e42874d"
+  let rt = chacha20_xor(key, 1, nonce, ct)
+  if bytes_to_hex(ct) == expected && rt.to_str() == pt.to_str() { 1 } else { 0 }
+}
+
+example rfc8439_encrypt_check {
+  given 1 -> 1
+}
