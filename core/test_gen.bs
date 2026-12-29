@@ -18,41 +18,73 @@ pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
       let rest = t.slice(8, t.len() - 1).trim()
       let fn_name = rest
       i = i + 1
-      while i < n {
+      let mut depth = 1
+      let mut cur_parts: List<str> = []
+      while i < n && depth > 0 {
         let lt = lines[i].trim()
-        if lt == "}" {
+        if depth == 1 && lt == "}" {
+          depth = 0
           i = i + 1
           break
         }
-        if lt.contains("->") {
-          let parts = lt.split("->")
-          if parts.len() >= 2 {
-            let mut lhs = parts[0].trim()
-            if lhs.starts_with("given ") {
-              lhs = lhs.slice(6, lhs.len()).trim()
-            }
-            let mut rhs_parts: List<str> = []
-            let mut k = 1
-            while k < parts.len() {
-              rhs_parts = rhs_parts.push(parts[k])
-              k = k + 1
-            }
-            let rhs = rhs_parts.join("->").trim()
-            let args = if lhs.starts_with("(") && lhs.ends_with(")") {
-              lhs.slice(1, lhs.len() - 1)
-            } else {
-              lhs
-            }
-            out = out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: args, exp_src: rhs })
+        if depth == 1 && lt.starts_with("given ") && cur_parts.len() > 0 {
+          let clause = cur_parts.join(" ")
+          out = push_example_clause(out, rel_path, fn_name, clause)
+          cur_parts = []
+        }
+        if lt != "" && !lt.starts_with("//") {
+          cur_parts = cur_parts.push(lt)
+        }
+        let mut ci = 0
+        let mut in_str = false
+        while ci < lt.len() {
+          let b = lt.byte_at(ci)
+          if b == 34 && (ci == 0 || lt.byte_at(ci - 1) != 92) {
+            in_str = !in_str
+          } else if !in_str {
+            if b == 123 { depth = depth + 1 }
+            if b == 125 { depth = depth - 1 }
           }
+          ci = ci + 1
         }
         i = i + 1
+      }
+      if cur_parts.len() > 0 {
+        let clause = cur_parts.join(" ")
+        out = push_example_clause(out, rel_path, fn_name, clause)
       }
       continue
     }
     i = i + 1
   }
   out
+}
+
+fn push_example_clause(out: List<ExampleCase>, rel_path: str, fn_name: str, clause: str) -> List<ExampleCase> {
+  if !clause.contains("->") {
+    return out
+  }
+  let parts = clause.split("->")
+  if parts.len() < 2 {
+    return out
+  }
+  let mut lhs = parts[0].trim()
+  if lhs.starts_with("given ") {
+    lhs = lhs.slice(6, lhs.len()).trim()
+  }
+  let mut rhs_parts: List<str> = []
+  let mut k = 1
+  while k < parts.len() {
+    rhs_parts = rhs_parts.push(parts[k])
+    k = k + 1
+  }
+  let rhs = rhs_parts.join("->").trim()
+  let args = if lhs.starts_with("(") && lhs.ends_with(")") {
+    lhs.slice(1, lhs.len() - 1)
+  } else {
+    lhs
+  }
+  out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: args, exp_src: rhs })
 }
 
 pub fn generate_test_harness(cases: List<ExampleCase>, filter_sym: str, as_json: bool) -> str {
