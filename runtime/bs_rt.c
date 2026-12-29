@@ -1,4 +1,9 @@
 // Brainstorm v2 Native Runtime (C99) — Perceus ARC + Flat Buffers + Stdlib + Capability Sandbox
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
 #include <ctype.h>
 #include <math.h>
 #include <stdbool.h>
@@ -22,11 +27,13 @@
 #else
 #include <dirent.h>
 #include <pthread.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #ifdef BS_ENABLE_NET
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #endif
@@ -60,7 +67,7 @@
 #ifdef _WIN32
 #define BS_TLS __declspec(thread)
 #else
-#define BS_TLS _Thread_local
+#define BS_TLS __thread
 #endif
 
 #define BS_ENUM_POOL_MAX 256
