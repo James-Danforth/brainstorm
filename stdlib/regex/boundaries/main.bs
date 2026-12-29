@@ -1,0 +1,63 @@
+boundary allow { Cli, Clock }
+use core.nfa.{regex_is_match, regex_find, regex_find_all, regex_replace_all}
+
+fn make_a_string(n: int) -> str {
+  let buf = ByteBuf.new()
+  let mut i = 0
+  while i < n {
+    buf.push(97)
+    i += 1
+  }
+  buf.to_bytes().to_str()
+}
+
+pub fn main() -> int {
+  Cli.print("=== Brainstorm std.regex (Linear-Time Thompson NFA) ===")
+
+  // 1. Email extraction
+  let text_emails = "Contact alice.smith@example.com, bob_42@sub.domain.org, or invalid@no-tld."
+  let email_pat = "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"
+  let emails = regex_find_all(email_pat, text_emails)
+  Cli.print("Emails found ({emails.len()}): {emails.join(\", \")}")
+
+  // 2. URL extraction
+  let text_urls = "Docs at https://brainstorm-lang.org/docs/regex and http://localhost:8080/api/v1?ok=1!"
+  let url_pat = "https?://[a-zA-Z0-9._:/?=&-]+"
+  let urls = regex_find_all(url_pat, text_urls)
+  Cli.print("URLs found ({urls.len()}): {urls.join(\", \")}")
+
+  // 3. Structured log extraction
+  let log_line = "[2026-12-29 01:57:19] ERROR service=auth latency_ms=142 user=jpdan"
+  let ts = regex_find("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}", log_line)
+  let kv = regex_find_all("[a-z_]+=[a-zA-Z0-9_]+", log_line)
+  Cli.print("Log timestamp: {ts.text} (span {ts.start}..{ts.end})")
+  Cli.print("Log fields ({kv.len()}): {kv.join(\", \")}")
+
+  // 4. regex_replace_all
+  let redacted = regex_replace_all("\\d+", "card=4111-2222-3333-4444 cvv=987", "XXXX")
+  Cli.print("Redacted: {redacted}")
+
+  // 5. ReDoS linear-time benchmarks
+  let a100 = make_a_string(100)
+  let t0 = Clock.now_ms()
+  let r1 = regex_is_match("(a+)+b", a100)
+  let t1 = Clock.now_ms()
+  let dt1 = t1 - t0
+  Cli.print("ReDoS (a+)+b on 100 'a's: matched={r1} in {dt1} ms")
+
+  let t2 = Clock.now_ms()
+  let r2 = regex_is_match("(a?){25}a{25}", a100)
+  let t3 = Clock.now_ms()
+  let dt2 = t3 - t2
+  Cli.print("ReDoS (a?){25}a{25} on 100 'a's: matched={r2} in {dt2} ms")
+
+  let a25 = make_a_string(25)
+  let t4 = Clock.now_ms()
+  let r3 = regex_is_match("(a?){25}a{25}", a25)
+  let t5 = Clock.now_ms()
+  let dt3 = t5 - t4
+  Cli.print("ReDoS (a?){25}a{25} on 25 'a's: matched={r3} in {dt3} ms")
+
+  0
+}
+

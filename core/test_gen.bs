@@ -1,0 +1,111 @@
+use core.editor.mod_path_from_rel
+
+pub type ExampleCase {
+  rel_path: str
+  fn_name: str
+  args_src: str
+  exp_src: str
+}
+
+pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
+  let lines = src.lines()
+  let n = lines.len()
+  let mut out: List<ExampleCase> = []
+  let mut i = 0
+  while i < n {
+    let t = lines[i].trim()
+    if t.starts_with("example ") && t.ends_with("{") {
+      let rest = t.slice(8, t.len() - 1).trim()
+      let fn_name = rest
+      i = i + 1
+      while i < n {
+        let lt = lines[i].trim()
+        if lt == "}" {
+          i = i + 1
+          break
+        }
+        if lt.contains("->") {
+          let parts = lt.split("->")
+          if parts.len() >= 2 {
+            let mut lhs = parts[0].trim()
+            if lhs.starts_with("given ") {
+              lhs = lhs.slice(6, lhs.len()).trim()
+            }
+            let mut rhs_parts: List<str> = []
+            let mut k = 1
+            while k < parts.len() {
+              rhs_parts = rhs_parts.push(parts[k])
+              k = k + 1
+            }
+            let rhs = rhs_parts.join("->").trim()
+            let args = if lhs.starts_with("(") && lhs.ends_with(")") {
+              lhs.slice(1, lhs.len() - 1)
+            } else {
+              lhs
+            }
+            out = out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: args, exp_src: rhs })
+          }
+        }
+        i = i + 1
+      }
+      continue
+    }
+    i = i + 1
+  }
+  out
+}
+
+pub fn generate_test_harness(cases: List<ExampleCase>, filter_sym: str, as_json: bool) -> str {
+  let mut lines: List<str> = []
+  lines = lines.push("boundary allow { Cli }")
+  let mut imported: Map<str, str> = Map.new()
+  let mut active: List<ExampleCase> = []
+  for c in cases {
+    if filter_sym != "" && c.fn_name != filter_sym && "{c.rel_path}::{c.fn_name}" != filter_sym {
+      continue
+    }
+    active = active.push(c)
+    let mpath = mod_path_from_rel(c.rel_path)
+    let key = "{mpath}.{c.fn_name}"
+    if !imported.has(key) {
+      imported = imported.set(key, "1")
+      lines = lines.push("use {key}")
+    }
+  }
+  lines = lines.push("")
+  lines = lines.push("pub fn main() -> int {")
+  lines = lines.push("  let mut passed = 0")
+  lines = lines.push("  let mut failed = 0")
+  let mut idx = 0
+  for c in active {
+    let fname = c.fn_name
+    let args = c.args_src
+    let exp = c.exp_src
+    let label = "{c.rel_path}::{fname}"
+    lines = lines.push("  let act_{idx} = {fname}({args})")
+    lines = lines.push("  let exp_{idx} = {exp}")
+    lines = lines.push("  if act_{idx} == exp_{idx} {")
+    lines = lines.push("    passed = passed + 1")
+    lines = lines.push("  } else {")
+    lines = lines.push("    failed = failed + 1")
+    if !as_json {
+      lines = lines.push("    Cli.print(\"[FAIL] {label} act={act_{idx}} exp={exp_{idx}}\")")
+    }
+    lines = lines.push("  }")
+    idx = idx + 1
+  }
+  if as_json {
+    lines = lines.push("  let ok_s = if failed == 0 { \"true\" } else { \"false\" }")
+    lines = lines.push("  Cli.print(\"{\\\"ok\\\":{ok_s},\\\"passed\\\":{passed},\\\"failed\\\":{failed},\\\"cached\\\":0}\")")
+  } else {
+    lines = lines.push("  Cli.print(\"Tests: {passed} passed, {failed} failed\")")
+  }
+  lines = lines.push("  if failed > 0 { return 1 }")
+  lines = lines.push("  0")
+  lines = lines.push("}")
+  lines.join("\n") + "\n"
+}
+
+example extract_examples {
+  given ("core/a.bs", "example add {\n  given (1, 2) -> 3\n}\n") -> [ExampleCase { rel_path: "core/a.bs", fn_name: "add", args_src: "1, 2", exp_src: "3" }]
+}

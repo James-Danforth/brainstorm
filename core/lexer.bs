@@ -1,0 +1,127 @@
+use core.tokens.{Token, TokenKind, keyword_kind}
+
+pub fn tokenize(src: str) -> List<Token> {
+  let n = src.len()
+  let mut out: List<Token> = []
+  let mut i = 0
+  let mut line = 1
+  let mut col = 1
+  while i < n {
+    let b = src.byte_at(i)
+    if b == 32 || b == 9 || b == 13 {
+      i = i + 1
+      col = col + 1
+      continue
+    }
+    if b == 10 {
+      out = out.push(Token { kind: TokenKind.Newline, text: "\n", line: line, col: col })
+      i = i + 1
+      line = line + 1
+      col = 1
+      continue
+    }
+    if b == 47 && i + 1 < n && src.byte_at(i + 1) == 47 {
+      while i < n && src.byte_at(i) != 10 {
+        i = i + 1
+      }
+      continue
+    }
+    if b == 34 {
+      let start = i
+      let scol = col
+      i = i + 1
+      col = col + 1
+      while i < n {
+        let ch = src.byte_at(i)
+        if ch == 92 && i + 1 < n {
+          i = i + 2
+          col = col + 2
+          continue
+        }
+        if ch == 34 {
+          i = i + 1
+          col = col + 1
+          break
+        }
+        i = i + 1
+        col = col + 1
+      }
+      let txt = src.slice(start, i)
+      out = out.push(Token { kind: TokenKind.StrLit, text: txt, line: line, col: scol })
+      continue
+    }
+    if is_digit(b) {
+      let start = i
+      let scol = col
+      let mut is_flt = false
+      while i < n && is_digit(src.byte_at(i)) {
+        i = i + 1
+        col = col + 1
+      }
+      if i + 1 < n && src.byte_at(i) == 46 && is_digit(src.byte_at(i + 1)) {
+        is_flt = true
+        i = i + 1
+        col = col + 1
+        while i < n && is_digit(src.byte_at(i)) {
+          i = i + 1
+          col = col + 1
+        }
+      }
+      let txt = src.slice(start, i)
+      let k = if is_flt {
+        TokenKind.FloatLit
+      } else {
+        TokenKind.IntLit
+      }
+      out = out.push(Token { kind: k, text: txt, line: line, col: scol })
+      continue
+    }
+    if is_ident_start(b) {
+      let start = i
+      let scol = col
+      while i < n && is_ident_cont(src.byte_at(i)) {
+        i = i + 1
+        col = col + 1
+      }
+      let word = src.slice(start, i)
+      let k = keyword_kind(word)
+      out = out.push(Token { kind: k, text: word, line: line, col: scol })
+      continue
+    }
+    if i + 1 < n {
+      let pair = src.slice(i, i + 2)
+      if pair == "->" || pair == "=>" || pair == "|>" || pair == "??" || pair == "==" || pair == "!=" || pair == "<=" || pair == ">=" || pair == "&&" || pair == "||" || pair == "<<" || pair == ">>" || pair == "+=" || pair == "-=" || pair == "*=" || pair == ".." {
+        out = out.push(Token { kind: TokenKind.Punct, text: pair, line: line, col: col })
+        i = i + 2
+        col = col + 2
+        continue
+      }
+    }
+    let ch_txt = src.slice(i, i + 1)
+    out = out.push(Token { kind: TokenKind.Punct, text: ch_txt, line: line, col: col })
+    i = i + 1
+    col = col + 1
+  }
+  out = out.push(Token { kind: TokenKind.Eof, text: "", line: line, col: col })
+  out
+}
+
+fn is_ident_start(b: int) -> bool {
+  b >= 65 && b <= 90 || b >= 97 && b <= 122 || b == 95
+}
+
+fn is_digit(b: int) -> bool {
+  b >= 48 && b <= 57
+}
+
+fn is_ident_cont(b: int) -> bool {
+  is_ident_start(b) || is_digit(b)
+}
+
+pub fn count_tokens(src: str) -> int {
+  tokenize(src).len()
+}
+
+example count_tokens {
+  given "pub fn add(a: int) -> int { a + 1 }" -> 16
+}

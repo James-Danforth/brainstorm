@@ -1,0 +1,132 @@
+fn clamp_i8(x: int) -> int {
+  if x < -127 { return -127 }
+  if x > 127 { return 127 }
+  x
+}
+
+fn round_to_int(x: float) -> int {
+  if x >= 0.0 {
+    (x + 0.5).to_int()
+  } else {
+    (x - 0.5).to_int()
+  }
+}
+
+pub fn vec_norm(v: FloatBuf, off: int, dim: int) -> float {
+  let d = Simd.dot_f64(v, v, off, off, dim)
+  if d <= 0.0 { return 0.0 }
+  Math.sqrt(d)
+}
+
+pub fn vec_normalize(v: FloatBuf, off: int, dim: int) -> Unit {
+  let n = vec_norm(v, off, dim)
+  if n <= 0.0 { return () }
+  let inv = 1.0 / n
+  let mut i = 0
+  while i < dim {
+    v.set(off + i, v.get(off + i) * inv)
+    i += 1
+  }
+}
+
+pub fn cosine_sim(a: FloatBuf, b: FloatBuf, a_off: int, b_off: int, dim: int) -> float {
+  let na = vec_norm(a, a_off, dim)
+  let nb = vec_norm(b, b_off, dim)
+  if na <= 0.0 || nb <= 0.0 { return 0.0 }
+  let dot = Simd.dot_f64(a, b, a_off, b_off, dim)
+  dot / (na * nb)
+}
+
+pub fn l2_dist(a: FloatBuf, b: FloatBuf, a_off: int, b_off: int, dim: int) -> float {
+  let sq = Simd.l2_f64(a, b, a_off, b_off, dim)
+  if sq <= 0.0 { return 0.0 }
+  Math.sqrt(sq)
+}
+
+pub fn quantize_i8(src: FloatBuf, off: int, dim: int, dst: IntBuf, dst_off: int) -> Unit {
+  let n = vec_norm(src, off, dim)
+  if n <= 0.0 {
+    let mut z = 0
+    while z < dim {
+      dst.set(dst_off + z, 0)
+      z += 1
+    }
+    return ()
+  }
+  let scale = 127.0 / n
+  let mut i = 0
+  while i < dim {
+    let q = clamp_i8(round_to_int(src.get(off + i) * scale))
+    dst.set(dst_off + i, q)
+    i += 1
+  }
+}
+
+pub fn dot_quantized_i8(a: IntBuf, b: IntBuf, a_off: int, b_off: int, dim: int) -> int {
+  Simd.dot_i64(a, b, a_off, b_off, dim)
+}
+
+pub fn test_math_norm_345(scale: float) -> float {
+  let v = FloatBuf.from([3.0 * scale, 4.0 * scale])
+  vec_norm(v, 0, 2)
+}
+
+example test_math_norm_345 {
+  given 1.0 -> 5.0
+  given 2.0 -> 10.0
+}
+
+pub fn test_math_l2_345(dx: float, dy: float) -> float {
+  let a = FloatBuf.from([1.0, 2.0])
+  let b = FloatBuf.from([1.0 + dx, 2.0 + dy])
+  l2_dist(a, b, 0, 0, 2)
+}
+
+example test_math_l2_345 {
+  given 3.0, 4.0 -> 5.0
+  given 0.0, 0.0 -> 0.0
+}
+
+pub fn test_math_cosine_cases(mode: int) -> int {
+  let a = FloatBuf.from([3.0, 4.0, 0.0])
+  let b = if mode == 0 {
+    FloatBuf.from([6.0, 8.0, 0.0])
+  } else if mode == 1 {
+    FloatBuf.from([0.0, 0.0, 5.0])
+  } else {
+    FloatBuf.from([-3.0, -4.0, 0.0])
+  }
+  let s = cosine_sim(a, b, 0, 0, 3)
+  round_to_int(s * 1000.0)
+}
+
+example test_math_cosine_cases {
+  given 0 -> 1000
+  given 1 -> 0
+  given 2 -> -1000
+}
+
+pub fn test_math_normalize_and_quantize(mode: int) -> int {
+  let a = FloatBuf.from([3.0, 4.0, 0.0, 0.0])
+  let b = if mode == 0 {
+    FloatBuf.from([3.0, 4.0, 0.0, 0.0])
+  } else {
+    FloatBuf.from([-4.0, 3.0, 0.0, 0.0])
+  }
+  vec_normalize(a, 0, 4)
+  let qa = IntBuf.alloc(4)
+  let qb = IntBuf.alloc(4)
+  quantize_i8(a, 0, 4, qa, 0)
+  quantize_i8(b, 0, 4, qb, 0)
+  let d = dot_quantized_i8(qa, qb, 0, 0, 4)
+  if mode == 0 {
+    if d > 15800 && d < 16400 { 1 } else { 0 }
+  } else {
+    if d == 0 { 1 } else { 0 }
+  }
+}
+
+example test_math_normalize_and_quantize {
+  given 0 -> 1
+  given 1 -> 1
+}

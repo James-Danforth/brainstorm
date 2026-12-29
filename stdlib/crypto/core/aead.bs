@@ -1,0 +1,205 @@
+use core.chacha20.{hex_to_bytes, bytes_to_hex, chacha20_xor}
+// Encrypt-then-MAC Authenticated Encryption (ChaCha20-HMAC-SHA256) + Key Derivation.
+
+pub fn constant_time_eq(a: Bytes, b: Bytes) -> bool {
+  if a.len() != b.len() { return false }
+  let mut diff = 0
+  let n = a.len()
+  let mut i = 0
+  while i < n {
+    diff = diff | (a.get(i) ^ b.get(i))
+    i += 1
+  }
+  diff == 0
+}
+
+pub fn derive_key_bytes(passphrase: str, salt: str, rounds: int) -> Bytes {
+  let mut iters = rounds
+  if iters < 1 { iters = 1 }
+  let mut acc = Crypto.hmac_sha256(passphrase, "{salt}:0")
+  let mut i = 1
+  while i < iters {
+    acc = Crypto.hmac_sha256(passphrase, "{acc}:{salt}:{i}")
+    i += 1
+  }
+  hex_to_bytes(acc)
+}
+
+fn derive_enc_key(key: Bytes) -> Bytes {
+  hex_to_bytes(Crypto.hmac_sha256(key.to_str(), "brainstorm-aead-enc-v1"))
+}
+
+fn derive_mac_key(key: Bytes) -> str {
+  hex_to_bytes(Crypto.hmac_sha256(key.to_str(), "brainstorm-aead-mac-v1")).to_str()
+}
+
+fn compute_aead_tag(mac_key: str, aad: str, nonce: Bytes, ciphertext: Bytes) -> Bytes {
+  let aad_bytes = Bytes.from_str(aad)
+  let aad_len_le = Bytes.alloc(4)
+  aad_len_le.write_i32(0, aad_bytes.len())
+  let buf = ByteBuf.new()
+  buf.push_bytes(aad_bytes)
+  buf.push_bytes(nonce)
+  buf.push_bytes(ciphertext)
+  buf.push_bytes(aad_len_le)
+  let tag_hex = Crypto.hmac_sha256(mac_key, buf.to_bytes().to_str())
+  hex_to_bytes(tag_hex)
+}
+
+pub fn aead_encrypt(key: Bytes, nonce: Bytes, plaintext: Bytes, aad: str) -> Bytes {
+  let enc_key = derive_enc_key(key)
+  let mac_key = derive_mac_key(key)
+  let ciphertext = chacha20_xor(enc_key, 1, nonce, plaintext)
+  let tag = compute_aead_tag(mac_key, aad, nonce, ciphertext)
+  let out = ByteBuf.new()
+  out.push_bytes(nonce)
+  out.push_bytes(ciphertext)
+  out.push_bytes(tag)
+  out.to_bytes()
+}
+
+pub fn aead_decrypt(key: Bytes, sealed: Bytes, aad: str) -> Result<Bytes, str> {
+  if sealed.len() < 44 {
+    return Err("authentication failed")
+  }
+  let ct_len = sealed.len() - 44
+  let nonce = sealed.slice(0, 12)
+  let ciphertext = sealed.slice(12, 12 + ct_len)
+  let tag = sealed.slice(12 + ct_len, sealed.len())
+
+  let mac_key = derive_mac_key(key)
+  let expected_tag = compute_aead_tag(mac_key, aad, nonce, ciphertext)
+  if !constant_time_eq(tag, expected_tag) {
+    return Err("authentication failed")
+  }
+
+  let enc_key = derive_enc_key(key)
+  let plaintext = chacha20_xor(enc_key, 1, nonce, ciphertext)
+  Ok(plaintext)
+}
+
+pub fn seal_text(passphrase: str, plaintext: str, aad: str) -> str {
+  let key = derive_key_bytes(passphrase, "brainstorm-seal-v1", 1000)
+  let nonce = hex_to_bytes(Crypto.random_hex(12))
+  let sealed = aead_encrypt(key, nonce, Bytes.from_str(plaintext), aad)
+  bytes_to_hex(sealed)
+}
+
+pub fn open_text(passphrase: str, sealed_hex: str, aad: str) -> Result<str, str> {
+  if sealed_hex.len() < 88 || sealed_hex.len() % 2 != 0 {
+    return Err("authentication failed")
+  }
+  let key = derive_key_bytes(passphrase, "brainstorm-seal-v1", 1000)
+  let sealed = hex_to_bytes(sealed_hex)
+  match aead_decrypt(key, sealed, aad) {
+    Ok(pt) => Ok(pt.to_str()),
+    Err(e) => Err(e),
+  }
+}
+
+pub fn kdf_and_ct_eq_check(_x: int) -> int {
+  let k1 = derive_key_bytes("pass-a", "salt-1", 16)
+  let k2 = derive_key_bytes("pass-a", "salt-1", 16)
+  let k3 = derive_key_bytes("pass-a", "salt-2", 16)
+  if k1.len() == 32 && constant_time_eq(k1, k2) && !constant_time_eq(k1, k3) { 1 } else { 0 }
+}
+
+example kdf_and_ct_eq_check {
+  given 1 -> 1
+}
+
+pub fn aead_roundtrip_check(_x: int) -> int {
+  let key = derive_key_bytes("correct-horse-battery-staple", "unit-test-salt", 16)
+  let nonce = hex_to_bytes("0102030405060708090a0b0c")
+  let pt = Bytes.from_str("Secret Brainstorm AEAD payload!")
+  let sealed = aead_encrypt(key, nonce, pt, "header:v1")
+  if sealed.len() != 12 + pt.len() + 32 { return 0 }
+  match aead_decrypt(key, sealed, "header:v1") {
+    Ok(out) => if out.to_str() == "Secret Brainstorm AEAD payload!" { 1 } else { 0 },
+    Err(_e) => 0,
+  }
+}
+
+example aead_roundtrip_check {
+  given 1 -> 1
+}
+
+pub fn aead_ciphertext_tamper_check(_x: int) -> int {
+  let key = derive_key_bytes("passphrase-1", "salt-1", 8)
+  let nonce = hex_to_bytes("aabbccddeeff001122334455")
+  let pt = Bytes.from_str("do not tamper with this message")
+  let sealed = aead_encrypt(key, nonce, pt, "ctx")
+  let tampered = sealed.slice(0, sealed.len())
+  tampered.set(15, (tampered.get(15) ^ 1) & 255)
+  match aead_decrypt(key, tampered, "ctx") {
+    Ok(_out) => 0,
+    Err(e) => if e == "authentication failed" { 1 } else { 0 },
+  }
+}
+
+example aead_ciphertext_tamper_check {
+  given 1 -> 1
+}
+
+pub fn aead_aad_mismatch_check(_x: int) -> int {
+  let key = derive_key_bytes("passphrase-2", "salt-2", 8)
+  let nonce = hex_to_bytes("11223344556677889900aabb")
+  let pt = Bytes.from_str("authenticated metadata check")
+  let sealed = aead_encrypt(key, nonce, pt, "user:alice")
+  match aead_decrypt(key, sealed, "user:bob") {
+    Ok(_out) => 0,
+    Err(e) => if e == "authentication failed" { 1 } else { 0 },
+  }
+}
+
+example aead_aad_mismatch_check {
+  given 1 -> 1
+}
+
+pub fn aead_nonce_and_tag_tamper_check(_x: int) -> int {
+  let key = derive_key_bytes("passphrase-3", "salt-3", 8)
+  let nonce = hex_to_bytes("00112233445566778899aabb")
+  let pt = Bytes.from_str("nonce and tag integrity")
+  let sealed = aead_encrypt(key, nonce, pt, "aad")
+
+  let bad_nonce = sealed.slice(0, sealed.len())
+  bad_nonce.set(0, (bad_nonce.get(0) ^ 128) & 255)
+  let nonce_ok = match aead_decrypt(key, bad_nonce, "aad") {
+    Ok(_o) => false,
+    Err(e) => e == "authentication failed",
+  }
+
+  let bad_tag = sealed.slice(0, sealed.len())
+  let last = bad_tag.len() - 1
+  bad_tag.set(last, (bad_tag.get(last) ^ 1) & 255)
+  let tag_ok = match aead_decrypt(key, bad_tag, "aad") {
+    Ok(_o) => false,
+    Err(e) => e == "authentication failed",
+  }
+  if nonce_ok && tag_ok { 1 } else { 0 }
+}
+
+example aead_nonce_and_tag_tamper_check {
+  given 1 -> 1
+}
+
+pub fn seal_open_text_check(_x: int) -> int {
+  let sealed = seal_text("my-secret-passphrase", "Hello authenticated world!", "doc:42")
+  let ok_open = match open_text("my-secret-passphrase", sealed, "doc:42") {
+    Ok(s) => s == "Hello authenticated world!",
+    Err(_e) => false,
+  }
+  let bad_pass = match open_text("wrong-passphrase", sealed, "doc:42") {
+    Ok(_s) => false,
+    Err(e) => e == "authentication failed",
+  }
+  let bad_aad = match open_text("my-secret-passphrase", sealed, "doc:43") {
+    Ok(_s) => false,
+    Err(e) => e == "authentication failed",
+  }
+  if ok_open && bad_pass && bad_aad { 1 } else { 0 }
+}
+
+example seal_open_text_check {
+  given 1 -> 1
+}

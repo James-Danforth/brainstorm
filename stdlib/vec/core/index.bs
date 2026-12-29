@@ -1,0 +1,196 @@
+use core.math_vec.{vec_normalize, quantize_i8, dot_quantized_i8}
+pub type VecHit {
+  id: int,
+  label: str,
+  score: float,
+}
+
+pub type VecIndex {
+  data: FloatBuf,
+  qdata: IntBuf,
+  labels: List<str>,
+  dim: int,
+  cap: int,
+  count: int,
+}
+
+pub fn index_new(cap: int, dim: int) -> VecIndex {
+  let c = if cap < 1 { 1 } else { cap }
+  let d = if dim < 1 { 1 } else { dim }
+  let labels: List<str> = []
+  VecIndex {
+    data: FloatBuf.alloc(c * d),
+    qdata: IntBuf.alloc(c * d),
+    labels: labels,
+    dim: d,
+    cap: c,
+    count: 0,
+  }
+}
+
+pub fn index_add(idx: VecIndex, label: str, vec: FloatBuf) -> VecIndex {
+  if idx.count >= idx.cap { return idx }
+  let off = idx.count * idx.dim
+  let mut i = 0
+  while i < idx.dim {
+    idx.data.set(off + i, vec.get(i))
+    i += 1
+  }
+  vec_normalize(idx.data, off, idx.dim)
+  quantize_i8(idx.data, off, idx.dim, idx.qdata, off)
+  idx with {
+    labels: idx.labels.push(label),
+    count: idx.count + 1,
+  }
+}
+
+fn copy_normalized_query(query: FloatBuf, dim: int) -> FloatBuf {
+  let q = FloatBuf.alloc(dim)
+  let mut i = 0
+  while i < dim {
+    q.set(i, query.get(i))
+    i += 1
+  }
+  vec_normalize(q, 0, dim)
+  q
+}
+
+fn topk_insert_f64(ids: IntBuf, scores: FloatBuf, cur_len: int, max_k: int, id: int, score: float) -> int {
+  if max_k <= 0 { return 0 }
+  if cur_len == max_k && score <= scores.get(max_k - 1) {
+    return cur_len
+  }
+  let new_len = if cur_len < max_k { cur_len + 1 } else { max_k }
+  let mut pos = new_len - 1
+  while pos > 0 && score > scores.get(pos - 1) {
+    ids.set(pos, ids.get(pos - 1))
+    scores.set(pos, scores.get(pos - 1))
+    pos -= 1
+  }
+  ids.set(pos, id)
+  scores.set(pos, score)
+  new_len
+}
+
+fn topk_insert_i64(ids: IntBuf, scores: IntBuf, cur_len: int, max_k: int, id: int, score: int) -> int {
+  if max_k <= 0 { return 0 }
+  if cur_len == max_k && score <= scores.get(max_k - 1) {
+    return cur_len
+  }
+  let new_len = if cur_len < max_k { cur_len + 1 } else { max_k }
+  let mut pos = new_len - 1
+  while pos > 0 && score > scores.get(pos - 1) {
+    ids.set(pos, ids.get(pos - 1))
+    scores.set(pos, scores.get(pos - 1))
+    pos -= 1
+  }
+  ids.set(pos, id)
+  scores.set(pos, score)
+  new_len
+}
+
+fn materialize_hits(idx: VecIndex, ids: IntBuf, scores: FloatBuf, n: int) -> List<VecHit> {
+  let mut out: List<VecHit> = []
+  let mut i = 0
+  while i < n {
+    let vid = ids.get(i)
+    let hit = VecHit {
+      id: vid,
+      label: idx.labels[vid],
+      score: scores.get(i),
+    }
+    out = out.push(hit)
+    i += 1
+  }
+  out
+}
+
+pub fn search_top_k_cosine(idx: VecIndex, query: FloatBuf, k: int) -> List<VecHit> {
+  if idx.count == 0 || k <= 0 {
+    let empty: List<VecHit> = []
+    return empty
+  }
+  let eff_k = if k > idx.count { idx.count } else { k }
+  let q_norm = copy_normalized_query(query, idx.dim)
+  let top_ids = IntBuf.alloc(eff_k)
+  let top_scores = FloatBuf.alloc(eff_k)
+  let mut len = 0
+  let mut i = 0
+  while i < idx.count {
+    let sc = Simd.dot_f64(idx.data, q_norm, i * idx.dim, 0, idx.dim)
+    len = topk_insert_f64(top_ids, top_scores, len, eff_k, i, sc)
+    i += 1
+  }
+  materialize_hits(idx, top_ids, top_scores, len)
+}
+
+pub fn search_top_k_quantized(idx: VecIndex, query: FloatBuf, k: int) -> List<VecHit> {
+  if idx.count == 0 || k <= 0 {
+    let empty: List<VecHit> = []
+    return empty
+  }
+  let eff_k = if k > idx.count { idx.count } else { k }
+  let mut coarse_k = eff_k * 4
+  if coarse_k < 24 { coarse_k = 24 }
+  if coarse_k > idx.count { coarse_k = idx.count }
+
+  // Stage 1: quantized int8 coarse scan
+  let q_i8 = IntBuf.alloc(idx.dim)
+  quantize_i8(query, 0, idx.dim, q_i8, 0)
+  let c_ids = IntBuf.alloc(coarse_k)
+  let c_scores = IntBuf.alloc(coarse_k)
+  let mut c_len = 0
+  let mut i = 0
+  while i < idx.count {
+    let qsc = dot_quantized_i8(idx.qdata, q_i8, i * idx.dim, 0, idx.dim)
+    c_len = topk_insert_i64(c_ids, c_scores, c_len, coarse_k, i, qsc)
+    i += 1
+  }
+
+  // Stage 2: exact float64 rerank on coarse candidates
+  let q_norm = copy_normalized_query(query, idx.dim)
+  let top_ids = IntBuf.alloc(eff_k)
+  let top_scores = FloatBuf.alloc(eff_k)
+  let mut len = 0
+  let mut j = 0
+  while j < c_len {
+    let cid = c_ids.get(j)
+    let sc = Simd.dot_f64(idx.data, q_norm, cid * idx.dim, 0, idx.dim)
+    len = topk_insert_f64(top_ids, top_scores, len, eff_k, cid, sc)
+    j += 1
+  }
+  materialize_hits(idx, top_ids, top_scores, len)
+}
+
+pub fn test_index_search_top1(use_quantized: bool) -> str {
+  let mut idx = index_new(8, 4)
+  idx = index_add(idx, "north", FloatBuf.from([1.0, 0.0, 0.0, 0.0]))
+  idx = index_add(idx, "east", FloatBuf.from([0.0, 1.0, 0.0, 0.0]))
+  idx = index_add(idx, "diag", FloatBuf.from([0.8, 0.6, 0.0, 0.0]))
+  idx = index_add(idx, "south", FloatBuf.from([-1.0, 0.0, 0.0, 0.0]))
+  let q = FloatBuf.from([0.75, 0.65, 0.0, 0.0])
+  let hits = if use_quantized {
+    search_top_k_quantized(idx, q, 2)
+  } else {
+    search_top_k_cosine(idx, q, 2)
+  }
+  hits[0].label
+}
+
+example test_index_search_top1 {
+  given false -> "diag"
+  given true -> "diag"
+}
+
+pub fn test_index_count_cap(cap: int) -> int {
+  let mut idx = index_new(cap, 2)
+  idx = index_add(idx, "a", FloatBuf.from([1.0, 0.0]))
+  idx = index_add(idx, "b", FloatBuf.from([0.0, 1.0]))
+  idx = index_add(idx, "c", FloatBuf.from([1.0, 1.0]))
+  idx.count
+}
+
+example test_index_count_cap {
+  given 2 -> 2
+  given 5 -> 3
+}

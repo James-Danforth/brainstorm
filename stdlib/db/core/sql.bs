@@ -1,0 +1,485 @@
+use core.sstable.sstable_to_map
+use core.types.{DbRow, TableSchema, WalEntry, QueryAst, QueryResult, db_new, encode_row_values, decode_row_values, pad_id, db_put_raw, db_del_raw, is_tombstoned}
+pub type ExecOutcome {
+  state: DbState
+  result: QueryResult
+  wal_entries: List<WalEntry>
+}
+
+fn strip_quotes(s: str) -> str {
+  let t = s.trim()
+  if t.len() >= 2 {
+    let first = t.byte_at(0)
+    let last = t.byte_at(t.len() - 1)
+    if (first == 39 && last == 39) || (first == 34 && last == 34) {
+      return t.slice(1, t.len() - 1)
+    }
+  }
+  t
+}
+
+fn find_last_char(s: str, ch: int) -> int {
+  let mut i = s.len() - 1
+  while i >= 0 {
+    if s.byte_at(i) == ch {
+      return i
+    }
+    i -= 1
+  }
+  -1
+}
+
+fn parse_csv_items(raw: str) -> List<str> {
+  let parts = raw.split(",")
+  let mut out: List<str> = []
+  for p in parts {
+    let item = strip_quotes(p)
+    if item.len() > 0 {
+      out = out.push(item)
+    }
+  }
+  out
+}
+
+pub fn parse_sql(sql: str) -> QueryAst {
+  let mut s = sql.trim()
+  if s.ends_with(";") {
+    s = s.slice(0, s.len() - 1).trim()
+  }
+  let up = s.to_upper()
+
+  if up.starts_with("CREATE TABLE ") {
+    let rest = s.slice(13, s.len()).trim()
+    let lp = rest.index_of("(")
+    let rp = find_last_char(rest, 41)
+    if lp <= 0 || rp <= lp {
+      return QueryAst.Invalid("CREATE TABLE syntax: expected <name> (col1, col2, ...)")
+    }
+    let tbl = rest.slice(0, lp).trim()
+    let cols = parse_csv_items(rest.slice(lp + 1, rp))
+    if tbl.len() == 0 || cols.len() == 0 {
+      return QueryAst.Invalid("CREATE TABLE requires table name and at least one column")
+    }
+    return QueryAst.CreateTable(tbl, cols)
+  }
+
+  if up.starts_with("INSERT INTO ") {
+    let v_pos = up.index_of(" VALUES ")
+    let v_pos2 = up.index_of(" VALUES(")
+    let mut split_at = v_pos
+    let mut skip_len = 8
+    if split_at < 0 {
+      split_at = v_pos2
+      skip_len = 7
+    }
+    if split_at <= 12 {
+      return QueryAst.Invalid("INSERT syntax: expected INSERT INTO <table> VALUES (...)")
+    }
+    let tbl = s.slice(12, split_at).trim()
+    let rhs = s.slice(split_at + skip_len, s.len()).trim()
+    let lp = rhs.index_of("(")
+    let rp = find_last_char(rhs, 41)
+    if lp < 0 || rp <= lp {
+      return QueryAst.Invalid("INSERT VALUES requires parenthesized values")
+    }
+    let vals = parse_csv_items(rhs.slice(lp + 1, rp))
+    if tbl.len() == 0 || vals.len() == 0 {
+      return QueryAst.Invalid("INSERT requires table name and values")
+    }
+    return QueryAst.Insert(tbl, vals)
+  }
+
+  if up.starts_with("SELECT * FROM ") {
+    let mut rest = s.slice(14, s.len()).trim()
+    let up_rest0 = rest.to_upper()
+    let mut limit_val = -1
+    let lim_pos = up_rest0.index_of(" LIMIT ")
+    if lim_pos >= 0 {
+      let lim_str = rest.slice(lim_pos + 7, rest.len()).trim()
+      match lim_str.to_int() {
+        Some(lv) => {
+          if lv < 0 {
+            return QueryAst.Invalid("LIMIT must be non-negative")
+          }
+          limit_val = lv
+        }
+        None => {
+          return QueryAst.Invalid("Invalid LIMIT value: {lim_str}")
+        }
+      }
+      rest = rest.slice(0, lim_pos).trim()
+    }
+    let up_rest = rest.to_upper()
+    let w_pos = up_rest.index_of(" WHERE ")
+    if w_pos < 0 {
+      if rest.len() == 0 {
+        return QueryAst.Invalid("SELECT requires table name")
+      }
+      return QueryAst.Select(rest, "", "", limit_val)
+    }
+    let tbl = rest.slice(0, w_pos).trim()
+    let cond = rest.slice(w_pos + 7, rest.len()).trim()
+    let eq = cond.index_of("=")
+    if tbl.len() == 0 || eq <= 0 {
+      return QueryAst.Invalid("SELECT WHERE syntax: expected WHERE <col> = <val>")
+    }
+    let col = cond.slice(0, eq).trim()
+    let val = strip_quotes(cond.slice(eq + 1, cond.len()))
+    return QueryAst.Select(tbl, col, val, limit_val)
+  }
+
+  if up.starts_with("UPDATE ") {
+    let rest = s.slice(7, s.len()).trim()
+    let up_rest = rest.to_upper()
+    let set_pos = up_rest.index_of(" SET ")
+    if set_pos <= 0 {
+      return QueryAst.Invalid("UPDATE syntax: expected UPDATE <table> SET <col> = <val> WHERE <col> = <val>")
+    }
+    let tbl = rest.slice(0, set_pos).trim()
+    let after_set = rest.slice(set_pos + 5, rest.len()).trim()
+    let up_after = after_set.to_upper()
+    let w_pos = up_after.index_of(" WHERE ")
+    if w_pos <= 0 {
+      return QueryAst.Invalid("UPDATE syntax: expected WHERE <col> = <val>")
+    }
+    let assign = after_set.slice(0, w_pos).trim()
+    let cond = after_set.slice(w_pos + 7, after_set.len()).trim()
+    let set_eq = assign.index_of("=")
+    let where_eq = cond.index_of("=")
+    if tbl.len() == 0 || set_eq <= 0 || where_eq <= 0 {
+      return QueryAst.Invalid("UPDATE syntax: expected SET <col> = <val> WHERE <col> = <val>")
+    }
+    let set_col = assign.slice(0, set_eq).trim()
+    let set_val = strip_quotes(assign.slice(set_eq + 1, assign.len()))
+    let where_col = cond.slice(0, where_eq).trim()
+    let where_val = strip_quotes(cond.slice(where_eq + 1, cond.len()))
+    return QueryAst.Update(tbl, set_col, set_val, where_col, where_val)
+  }
+
+  if up.starts_with("DELETE FROM ") {
+    let rest = s.slice(12, s.len()).trim()
+    let up_rest = rest.to_upper()
+    let w_pos = up_rest.index_of(" WHERE ")
+    if w_pos <= 0 {
+      return QueryAst.Invalid("DELETE syntax: expected DELETE FROM <table> WHERE <col> = <val>")
+    }
+    let tbl = rest.slice(0, w_pos).trim()
+    let cond = rest.slice(w_pos + 7, rest.len()).trim()
+    let eq = cond.index_of("=")
+    if tbl.len() == 0 || eq <= 0 {
+      return QueryAst.Invalid("DELETE WHERE syntax: expected WHERE <col> = <val>")
+    }
+    let col = cond.slice(0, eq).trim()
+    let val = strip_quotes(cond.slice(eq + 1, cond.len()))
+    return QueryAst.Delete(tbl, col, val)
+  }
+
+  QueryAst.Invalid("Unsupported SQL statement: {s}")
+}
+
+fn find_col_index(cols: List<str>, name: str) -> int {
+  let mut i = 0
+  while i < cols.len() {
+    if cols[i] == name {
+      return i
+    }
+    i += 1
+  }
+  -1
+}
+
+fn ok_result(msg: str, cols: List<str>, rows: List<DbRow>, affected: int) -> QueryResult {
+  QueryResult { ok: true, message: msg, columns: cols, rows: rows, affected: affected }
+}
+
+fn err_result(msg: str) -> QueryResult {
+  QueryResult { ok: false, message: msg, columns: [], rows: [], affected: 0 }
+}
+
+fn lookup_with_sst(db: DbState, sst_map: Map<str, str>, key: str) -> Option<str> {
+  if is_tombstoned(db, key) {
+    return Option.None
+  }
+  match db.memtable.get(key) {
+    Some(v) => Option.Some(v)
+    None => sst_map.get(key)
+  }
+}
+
+fn replace_at(vals: List<str>, idx: int, new_val: str) -> List<str> {
+  let mut out: List<str> = []
+  let mut i = 0
+  while i < vals.len() {
+    if i == idx {
+      out = out.push(new_val)
+    } else {
+      out = out.push(vals[i])
+    }
+    i += 1
+  }
+  out
+}
+
+pub fn exec_sql(db: DbState, sql: str) -> ExecOutcome {
+  let ast = parse_sql(sql)
+  match ast {
+    QueryAst.Invalid(msg) => {
+      ExecOutcome { state: db, result: err_result(msg), wal_entries: [] }
+    }
+    QueryAst.CreateTable(tbl, cols) => {
+      let schema = TableSchema { name: tbl, columns: cols }
+      let schema_key = "__schema__:{tbl}"
+      let schema_val = encode_row_values(cols)
+      let next_lsn = db.lsn + 1
+      let mut st = db_put_raw(db, schema_key, schema_val)
+      st = st with {
+        schemas: st.schemas.set(tbl, schema),
+        lsn: next_lsn
+      }
+      let wal = [WalEntry { lsn: next_lsn, op: "PUT", key: schema_key, value: schema_val }]
+      ExecOutcome {
+        state: st,
+        result: ok_result("CREATED TABLE {tbl}", cols, [], 0),
+        wal_entries: wal
+      }
+    }
+    QueryAst.Insert(tbl, vals) => {
+      match db.schemas.get(tbl) {
+        None => {
+          ExecOutcome { state: db, result: err_result("Table not found: {tbl}"), wal_entries: [] }
+        }
+        Some(schema) => {
+          if vals.len() != schema.columns.len() {
+            let exp_n = schema.columns.len()
+            let got_n = vals.len()
+            return ExecOutcome {
+              state: db,
+              result: err_result("Column count mismatch for {tbl}: expected {exp_n}, got {got_n}"),
+              wal_entries: []
+            }
+          }
+          let id = db.next_id.get(tbl) ?? 1
+          let pid = pad_id(id)
+          let row_key = "row:{tbl}:{pid}"
+          let row_val = encode_row_values(vals)
+          let next_lsn = db.lsn + 1
+          let mut st = db_put_raw(db, row_key, row_val)
+          st = st with {
+            next_id: st.next_id.set(tbl, id + 1),
+            lsn: next_lsn
+          }
+          let wal = [WalEntry { lsn: next_lsn, op: "PUT", key: row_key, value: row_val }]
+          ExecOutcome {
+            state: st,
+            result: ok_result("INSERTED 1", schema.columns, [DbRow { key: row_key, values: vals }], 1),
+            wal_entries: wal
+          }
+        }
+      }
+    }
+    QueryAst.Select(tbl, where_col, where_val, limit_val) => {
+      match db.schemas.get(tbl) {
+        None => {
+          ExecOutcome { state: db, result: err_result("Table not found: {tbl}"), wal_entries: [] }
+        }
+        Some(schema) => {
+          let mut col_idx = -1
+          if where_col.len() > 0 {
+            col_idx = find_col_index(schema.columns, where_col)
+            if col_idx < 0 {
+              return ExecOutcome {
+                state: db,
+                result: err_result("Column not found: {where_col}"),
+                wal_entries: []
+              }
+            }
+          }
+          let sst_map = sstable_to_map(db.sstable_data)
+          let prefix = "row:{tbl}:"
+          let mut rows: List<DbRow> = []
+          for k in db.sorted_keys {
+            if limit_val >= 0 && rows.len() >= limit_val {
+              break
+            }
+            if k.starts_with(prefix) {
+              match lookup_with_sst(db, sst_map, k) {
+                Some(raw_v) => {
+                  let vals = decode_row_values(raw_v)
+                  if col_idx < 0 || (col_idx < vals.len() && vals[col_idx] == where_val) {
+                    rows = rows.push(DbRow { key: k, values: vals })
+                  }
+                }
+                None => {}
+              }
+            }
+          }
+          ExecOutcome {
+            state: db,
+            result: ok_result("OK", schema.columns, rows, rows.len()),
+            wal_entries: []
+          }
+        }
+      }
+    }
+    QueryAst.Update(tbl, set_col, set_val, where_col, where_val) => {
+      match db.schemas.get(tbl) {
+        None => {
+          ExecOutcome { state: db, result: err_result("Table not found: {tbl}"), wal_entries: [] }
+        }
+        Some(schema) => {
+          let set_idx = find_col_index(schema.columns, set_col)
+          if set_idx < 0 {
+            return ExecOutcome {
+              state: db,
+              result: err_result("Column not found: {set_col}"),
+              wal_entries: []
+            }
+          }
+          let where_idx = find_col_index(schema.columns, where_col)
+          if where_idx < 0 {
+            return ExecOutcome {
+              state: db,
+              result: err_result("Column not found: {where_col}"),
+              wal_entries: []
+            }
+          }
+          let sst_map = sstable_to_map(db.sstable_data)
+          let prefix = "row:{tbl}:"
+          let mut st = db
+          let mut wals: List<WalEntry> = []
+          let mut updated_rows: List<DbRow> = []
+          for k in db.sorted_keys {
+            if k.starts_with(prefix) {
+              match lookup_with_sst(db, sst_map, k) {
+                Some(raw_v) => {
+                  let vals = decode_row_values(raw_v)
+                  if where_idx < vals.len() && vals[where_idx] == where_val {
+                    let new_vals = replace_at(vals, set_idx, set_val)
+                    let new_raw = encode_row_values(new_vals)
+                    let next_lsn = st.lsn + 1
+                    st = db_put_raw(st, k, new_raw) with { lsn: next_lsn }
+                    wals = wals.push(WalEntry { lsn: next_lsn, op: "PUT", key: k, value: new_raw })
+                    updated_rows = updated_rows.push(DbRow { key: k, values: new_vals })
+                  }
+                }
+                None => {}
+              }
+            }
+          }
+          let upd_n = updated_rows.len()
+          ExecOutcome {
+            state: st,
+            result: ok_result("UPDATED {upd_n}", schema.columns, updated_rows, upd_n),
+            wal_entries: wals
+          }
+        }
+      }
+    }
+    QueryAst.Delete(tbl, where_col, where_val) => {
+      match db.schemas.get(tbl) {
+        None => {
+          ExecOutcome { state: db, result: err_result("Table not found: {tbl}"), wal_entries: [] }
+        }
+        Some(schema) => {
+          let col_idx = find_col_index(schema.columns, where_col)
+          if col_idx < 0 {
+            return ExecOutcome {
+              state: db,
+              result: err_result("Column not found: {where_col}"),
+              wal_entries: []
+            }
+          }
+          let sst_map = sstable_to_map(db.sstable_data)
+          let prefix = "row:{tbl}:"
+          let mut to_del: List<str> = []
+          for k in db.sorted_keys {
+            if k.starts_with(prefix) {
+              match lookup_with_sst(db, sst_map, k) {
+                Some(raw_v) => {
+                  let vals = decode_row_values(raw_v)
+                  if col_idx < vals.len() && vals[col_idx] == where_val {
+                    to_del = to_del.push(k)
+                  }
+                }
+                None => {}
+              }
+            }
+          }
+          let mut st = db
+          let mut wals: List<WalEntry> = []
+          for dk in to_del {
+            let next_lsn = st.lsn + 1
+            st = db_del_raw(st, dk) with { lsn: next_lsn }
+            wals = wals.push(WalEntry { lsn: next_lsn, op: "DEL", key: dk, value: "" })
+          }
+          let del_n = to_del.len()
+          ExecOutcome {
+            state: st,
+            result: ok_result("DELETED {del_n}", schema.columns, [], del_n),
+            wal_entries: wals
+          }
+        }
+      }
+    }
+  }
+}
+
+pub fn sql_end_to_end_check(dummy: int) -> int {
+  let mut st = db_new()
+  let r0 = exec_sql(st, "CREATE TABLE items (id, name, tag)")
+  st = r0.state
+  let r1 = exec_sql(st, "INSERT INTO items VALUES (1, 'hammer', 'tool')")
+  st = r1.state
+  let r2 = exec_sql(st, "INSERT INTO items VALUES (2, 'wrench', 'tool')")
+  st = r2.state
+  let r3 = exec_sql(st, "INSERT INTO items VALUES (3, 'apple', 'food')")
+  st = r3.state
+  let s_all = exec_sql(st, "SELECT * FROM items")
+  let s_tool = exec_sql(st, "SELECT * FROM items WHERE tag = 'tool'")
+  let d1 = exec_sql(st, "DELETE FROM items WHERE id = 2")
+  st = d1.state
+  let s_after = exec_sql(st, "SELECT * FROM items")
+  let bad = exec_sql(st, "DROP TABLE items")
+  if s_all.result.rows.len() == 3 && s_tool.result.rows.len() == 2 && d1.result.affected == 1 && s_after.result.rows.len() == 2 && !bad.result.ok && dummy >= 0 {
+    return 1
+  }
+  0
+}
+
+pub fn sql_update_and_limit_check(dummy: int) -> int {
+  let mut st = db_new()
+  st = exec_sql(st, "CREATE TABLE items (id, name, tag)").state
+  st = exec_sql(st, "INSERT INTO items VALUES (1, 'hammer', 'tool')").state
+  st = exec_sql(st, "INSERT INTO items VALUES (2, 'wrench', 'tool')").state
+  st = exec_sql(st, "INSERT INTO items VALUES (3, 'saw', 'tool')").state
+  st = exec_sql(st, "INSERT INTO items VALUES (4, 'apple', 'food')").state
+
+  let lim2 = exec_sql(st, "SELECT * FROM items LIMIT 2")
+  let lim_where = exec_sql(st, "SELECT * FROM items WHERE tag = 'tool' LIMIT 2")
+  let upd = exec_sql(st, "UPDATE items SET tag = 'pro_tool' WHERE id = 2")
+  st = upd.state
+  let check_upd = exec_sql(st, "SELECT * FROM items WHERE tag = 'pro_tool'")
+  let bad_lim = exec_sql(st, "SELECT * FROM items LIMIT nope")
+  let bad_upd = exec_sql(st, "UPDATE items SET tag = 'x'")
+
+  if lim2.result.rows.len() == 2
+    && lim_where.result.rows.len() == 2
+    && upd.result.affected == 1
+    && upd.wal_entries.len() == 1
+    && check_upd.result.rows.len() == 1
+    && check_upd.result.rows[0].values[1] == "wrench"
+    && !bad_lim.result.ok
+    && !bad_upd.result.ok
+    && dummy >= 0 {
+    return 1
+  }
+  0
+}
+
+example sql_end_to_end_check {
+  given 1 -> 1
+}
+
+example sql_update_and_limit_check {
+  given 1 -> 1
+}

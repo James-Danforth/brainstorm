@@ -1,0 +1,261 @@
+pub type HttpReq {
+  method: str,
+  path: str,
+  query: str,
+  headers: Map<str, str>,
+  body: str,
+}
+
+pub type HttpRes {
+  status: int,
+  content_type: str,
+  headers: Map<str, str>,
+  body: str,
+}
+
+pub fn status_text(code: int) -> str {
+  match code {
+    200 => "OK",
+    201 => "Created",
+    204 => "No Content",
+    400 => "Bad Request",
+    401 => "Unauthorized",
+    403 => "Forbidden",
+    404 => "Not Found",
+    405 => "Method Not Allowed",
+    409 => "Conflict",
+    500 => "Internal Server Error",
+    _ => "Unknown",
+  }
+}
+
+pub fn ok_json(body: str) -> HttpRes {
+  HttpRes {
+    status: 200,
+    content_type: "application/json",
+    headers: Map.new(),
+    body: body,
+  }
+}
+
+pub fn ok_html(html: str) -> HttpRes {
+  HttpRes {
+    status: 200,
+    content_type: "text/html; charset=utf-8",
+    headers: Map.new(),
+    body: html,
+  }
+}
+
+pub fn ok_text(body: str) -> HttpRes {
+  HttpRes {
+    status: 200,
+    content_type: "text/plain; charset=utf-8",
+    headers: Map.new(),
+    body: body,
+  }
+}
+
+pub fn mime_for_path(path: str) -> str {
+  let low = path.to_lower()
+  if low.ends_with(".html") || low.ends_with(".htm") { return "text/html; charset=utf-8" }
+  if low.ends_with(".css") { return "text/css; charset=utf-8" }
+  if low.ends_with(".js") { return "application/javascript; charset=utf-8" }
+  if low.ends_with(".json") { return "application/json" }
+  if low.ends_with(".svg") { return "image/svg+xml" }
+  if low.ends_with(".png") { return "image/png" }
+  "application/octet-stream"
+}
+
+pub fn static_response(path: str, content: str) -> HttpRes {
+  HttpRes {
+    status: 200,
+    content_type: mime_for_path(path),
+    headers: Map.new(),
+    body: content,
+  }
+}
+
+pub fn err_json(status: int, msg: str) -> HttpRes {
+  let escaped = Json.escape(msg)
+  let body = "{\"error\":\"" + escaped + "\",\"status\":" + "{status}" + "}"
+  HttpRes {
+    status: status,
+    content_type: "application/json",
+    headers: Map.new(),
+    body: body,
+  }
+}
+
+pub fn echo_json(body: str) -> HttpRes {
+  let trimmed = body.trim()
+  if !Json.is_valid(trimmed) || !trimmed.starts_with("{") || !trimmed.ends_with("}") {
+    return err_json(400, "invalid json body")
+  }
+  let msg = Json.get_str(trimmed, "message") ?? ""
+  let sender = Json.get_str(trimmed, "from") ?? "anonymous"
+  let safe_msg = Json.escape(msg)
+  let safe_sender = Json.escape(sender)
+  ok_json("{\"echo\":\"" + safe_msg + "\",\"from\":\"" + safe_sender + "\",\"valid\":true}")
+}
+
+pub fn with_header(res: HttpRes, name: str, value: str) -> HttpRes {
+  let hdrs = res.headers.set(name, value)
+  res with { headers: hdrs }
+}
+
+pub fn header_get(req: HttpReq, name: str) -> Option<str> {
+  req.headers.get(name.to_lower())
+}
+
+pub fn parse_http_request(raw: str) -> HttpReq {
+  let mut head = raw
+  let mut body = ""
+  let crlf_sep = raw.index_of("\r\n\r\n")
+  if crlf_sep >= 0 {
+    head = raw.slice(0, crlf_sep)
+    body = raw.slice(crlf_sep + 4, raw.len())
+  } else {
+    let lf_sep = raw.index_of("\n\n")
+    if lf_sep >= 0 {
+      head = raw.slice(0, lf_sep)
+      body = raw.slice(lf_sep + 2, raw.len())
+    }
+  }
+
+  let clean_head = head.replace("\r\n", "\n")
+  let lines = clean_head.split("\n")
+  let mut method = "GET"
+  let mut target = "/"
+  if lines.len() > 0 {
+    let req_line = lines[0].trim()
+    let parts = req_line.split(" ")
+    if parts.len() >= 1 && parts[0].len() > 0 {
+      method = parts[0].to_upper()
+    }
+    if parts.len() >= 2 && parts[1].len() > 0 {
+      target = parts[1]
+    }
+  }
+
+  let mut path = target
+  let mut query = ""
+  let q_idx = target.index_of("?")
+  if q_idx >= 0 {
+    path = target.slice(0, q_idx)
+    query = target.slice(q_idx + 1, target.len())
+  }
+
+  let mut headers: Map<str, str> = Map.new()
+  let mut i = 1
+  while i < lines.len() {
+    let line = lines[i].trim()
+    if line.len() > 0 {
+      let colon = line.index_of(":")
+      if colon > 0 {
+        let k = line.slice(0, colon).trim().to_lower()
+        let v = line.slice(colon + 1, line.len()).trim()
+        headers = headers.set(k, v)
+      }
+    }
+    i += 1
+  }
+
+  HttpReq {
+    method: method,
+    path: path,
+    query: query,
+    headers: headers,
+    body: body,
+  }
+}
+
+pub fn format_http_response(res: HttpRes) -> str {
+  let reason = status_text(res.status)
+  let body_len = res.body.len()
+  let mut out = "HTTP/1.1 {res.status} {reason}\r\n"
+  out = out + "Content-Type: {res.content_type}\r\n"
+  out = out + "Content-Length: {body_len}\r\n"
+  out = out + "Connection: close\r\n"
+  let keys = res.headers.keys()
+  let mut i = 0
+  while i < keys.len() {
+    let k = keys[i]
+    let v = res.headers.get(k) ?? ""
+    out = out + "{k}: {v}\r\n"
+    i += 1
+  }
+  out = out + "\r\n" + res.body
+  out
+}
+
+pub fn check_parse_request(kind: int) -> bool {
+  if kind == 0 {
+    let raw = "POST /users/42?active=true HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Type: application/json\r\nAuthorization: Bearer tok123\r\n\r\n{\"name\":\"ada\"}"
+    let req = parse_http_request(raw)
+    let host = header_get(req, "Host") ?? ""
+    let auth = header_get(req, "authorization") ?? ""
+    req.method == "POST" && req.path == "/users/42" && req.query == "active=true" && host == "127.0.0.1:8080" && auth == "Bearer tok123" && req.body == "{\"name\":\"ada\"}"
+  } else {
+    let res = with_header(ok_json("{\"ok\":true}"), "X-Request-Id", "req-1")
+    let wire = format_http_response(res)
+    wire.starts_with("HTTP/1.1 200 OK\r\n") && wire.contains("Content-Type: application/json\r\n") && wire.contains("Content-Length: 11\r\n") && wire.contains("X-Request-Id: req-1\r\n") && wire.ends_with("\r\n\r\n{\"ok\":true}")
+  }
+}
+
+pub fn check_err_json(code: int) -> bool {
+  let res = err_json(code, "not \"found\"")
+  let body = res.body
+  let err_msg = Json.get_str(body, "error") ?? ""
+  res.status == code && res.content_type == "application/json" && Json.is_valid(body) && err_msg == "not \"found\""
+}
+
+pub fn check_echo_json(case_id: int) -> bool {
+  if case_id == 0 {
+    let res = echo_json("{\"message\":\"hello brainstorm\",\"from\":\"ada\"}")
+    let echoed = Json.get_str(res.body, "echo") ?? ""
+    let sender = Json.get_str(res.body, "from") ?? ""
+    res.status == 200 && Json.is_valid(res.body) && echoed == "hello brainstorm" && sender == "ada"
+  } else if case_id == 1 {
+    let res = echo_json("{\"message\":\"hi\"}")
+    let echoed = Json.get_str(res.body, "echo") ?? ""
+    let sender = Json.get_str(res.body, "from") ?? ""
+    res.status == 200 && Json.is_valid(res.body) && echoed == "hi" && sender == "anonymous"
+  } else {
+    let res = echo_json("{broken json")
+    let err_msg = Json.get_str(res.body, "error") ?? ""
+    res.status == 400 && Json.is_valid(res.body) && err_msg == "invalid json body"
+  }
+}
+
+example status_text {
+  given 200 -> "OK"
+  given 400 -> "Bad Request"
+  given 401 -> "Unauthorized"
+  given 404 -> "Not Found"
+  given 500 -> "Internal Server Error"
+}
+
+example mime_for_path {
+  given "index.html" -> "text/html; charset=utf-8"
+  given "app.css" -> "text/css; charset=utf-8"
+  given "bundle.js" -> "application/javascript; charset=utf-8"
+}
+
+example check_parse_request {
+  given 0 -> true
+  given 1 -> true
+}
+
+example check_err_json {
+  given 404 -> true
+  given 401 -> true
+}
+
+example check_echo_json {
+  given 0 -> true
+  given 1 -> true
+  given 2 -> true
+}
+
+

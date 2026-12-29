@@ -1,0 +1,12 @@
+[package]
+name = "db"
+version = "0.1.0"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
+clock = true
+
+[capabilities.fs]
+read = ["./**"]
+write = ["./**"]

@@ -1,0 +1,838 @@
+use core.binpack.{push_varint, read_varint, ints_to_bytes}
+use core.rangecoder.{arith_enc_new, arith_enc_bit, arith_enc_finish, arith_dec_new, arith_dec_bit}
+fn a_abs(x: int) -> int {
+  if x < 0 { 0 - x } else { x }
+}
+
+fn a_clamp(v: int, lo: int, hi: int) -> int {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  v
+}
+
+fn a_div_round(num: int, den: int) -> int {
+  if num >= 0 { (num + (den >> 1)) / den } else { 0 - ((0 - num + (den >> 1)) / den) }
+}
+
+fn a_cos(x_in: float) -> float {
+  let pi = 3.141592653589793
+  let two_pi = 6.283185307179586
+  let mut x = x_in
+  while x < 0.0 { x = x + two_pi }
+  while x >= two_pi { x = x - two_pi }
+  let mut sign = 1.0
+  if x > pi {
+    x = two_pi - x
+  }
+  if x > pi * 0.5 {
+    x = pi - x
+    sign = 0.0 - 1.0
+  }
+  let x2 = x * x
+  let x4 = x2 * x2
+  let x6 = x4 * x2
+  let x8 = x4 * x4
+  let x10 = x8 * x2
+  let val = 1.0 - x2 / 2.0 + x4 / 24.0 - x6 / 720.0 + x8 / 40320.0 - x10 / 3628800.0
+  sign * val
+}
+
+// 256-point Orthonormal 1D DCT-II basis (256 x 256 = 65536 ints, scaled by 1024)
+fn make_dct256_basis() -> IntBuf {
+  let t = IntBuf.alloc(65536)
+  let pi = 3.141592653589793
+  let scale0 = 1024.0 / Math.sqrt(256.0)
+  let scale1 = 1024.0 * Math.sqrt(2.0 / 256.0)
+  let mut u = 0
+  while u < 256 {
+    let sc = if u == 0 { scale0 } else { scale1 }
+    let uf = u.to_float()
+    let u256 = u * 256
+    let mut n = 0
+    while n < 256 {
+      let ang = ((2 * n + 1).to_float() * uf * pi) / 512.0
+      let v = sc * a_cos(ang)
+      let iv = if v >= 0.0 { (v + 0.5).to_int() } else { 0 - ((0.0 - v + 0.5).to_int()) }
+      t.set(u256 + n, iv)
+      n += 1
+    }
+    u += 1
+  }
+  t
+}
+
+fn transpose_256(src: IntBuf) -> IntBuf {
+  let dst = IntBuf.alloc(65536)
+  let mut u = 0
+  while u < 256 {
+    let u256 = u * 256
+    let mut n = 0
+    while n < 256 {
+      dst.set(n * 256 + u, src.get(u256 + n))
+      n += 1
+    }
+    u += 1
+  }
+  dst
+}
+
+fn a_cabac_enc(enc: ArithEnc, base: int, err: int) -> ArithEnc {
+  if err == 0 {
+    return arith_enc_bit(enc, base, 0)
+  }
+  let mut e = arith_enc_bit(enc, base, 1)
+  let sign = if err < 0 { 1 } else { 0 }
+  e = arith_enc_bit(e, base + 1, sign)
+  let mag = (if err < 0 { 0 - err } else { err }) - 1
+  if mag < 6 {
+    let mut k = 0
+    while k < mag {
+      e = arith_enc_bit(e, base + 2 + k, 1)
+      k += 1
+    }
+    return arith_enc_bit(e, base + 2 + mag, 0)
+  }
+  let mut k = 0
+  while k < 6 {
+    e = arith_enc_bit(e, base + 2 + k, 1)
+    k += 1
+  }
+  let rem = mag - 6
+  let mut msb = 0
+  let mut tmp = rem + 1
+  while tmp > 1 {
+    tmp = tmp >> 1
+    msb += 1
+  }
+  let mut m = 0
+  while m < msb {
+    e = arith_enc_bit(e, base + 8 + m, 1)
+    m += 1
+  }
+  e = arith_enc_bit(e, base + 8 + msb, 0)
+  let mut bi = msb - 1
+  while bi >= 0 {
+    e = arith_enc_bit(e, base + 24 + bi, ((rem + 1) >> bi) & 1)
+    bi -= 1
+  }
+  e
+}
+
+type ADecErr {
+  dec: ArithDec
+  err: int
+}
+
+fn a_cabac_dec(dec: ArithDec, base: int) -> ADecErr {
+  let r0 = arith_dec_bit(dec, base)
+  if r0.bit == 0 {
+    return ADecErr { dec: r0.dec, err: 0 }
+  }
+  let rs = arith_dec_bit(r0.dec, base + 1)
+  let mut d = rs.dec
+  let sign = rs.bit
+  let mut mag = 0
+  while mag < 6 {
+    let rk = arith_dec_bit(d, base + 2 + mag)
+    d = rk.dec
+    if rk.bit == 0 {
+      let val = mag + 1
+      return ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+    }
+    mag += 1
+  }
+  let mut msb = 0
+  while msb < 15 {
+    let rm = arith_dec_bit(d, base + 8 + msb)
+    d = rm.dec
+    if rm.bit == 0 {
+      break
+    }
+    msb += 1
+  }
+  let mut v = 1
+  let mut bi = msb - 1
+  while bi >= 0 {
+    let rb = arith_dec_bit(d, base + 24 + bi)
+    d = rb.dec
+    v = (v << 1) | rb.bit
+    bi -= 1
+  }
+  let val = (v - 1) + 6 + 1
+  ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+}
+
+// Sparse significance-map CABAC: encodes nonzero value when significance bit was already sent
+fn a_cabac_enc_nz(enc: ArithEnc, base: int, err: int) -> ArithEnc {
+  let sign = if err < 0 { 1 } else { 0 }
+  let mut e = arith_enc_bit(enc, base, sign)
+  let mag = (if err < 0 { 0 - err } else { err }) - 1
+  if mag < 6 {
+    let mut k = 0
+    while k < mag {
+      e = arith_enc_bit(e, base + 1 + k, 1)
+      k += 1
+    }
+    return arith_enc_bit(e, base + 1 + mag, 0)
+  }
+  let mut k = 0
+  while k < 6 {
+    e = arith_enc_bit(e, base + 1 + k, 1)
+    k += 1
+  }
+  let rem = mag - 6
+  let mut msb = 0
+  let mut tmp = rem + 1
+  while tmp > 1 {
+    tmp = tmp >> 1
+    msb += 1
+  }
+  let mut m = 0
+  while m < msb {
+    e = arith_enc_bit(e, base + 7 + m, 1)
+    m += 1
+  }
+  e = arith_enc_bit(e, base + 7 + msb, 0)
+  let mut bi = msb - 1
+  while bi >= 0 {
+    e = arith_enc_bit(e, base + 23 + bi, ((rem + 1) >> bi) & 1)
+    bi -= 1
+  }
+  e
+}
+
+fn a_cabac_dec_nz(dec: ArithDec, base: int) -> ADecErr {
+  let rs = arith_dec_bit(dec, base)
+  let mut d = rs.dec
+  let sign = rs.bit
+  let mut mag = 0
+  while mag < 6 {
+    let rk = arith_dec_bit(d, base + 1 + mag)
+    d = rk.dec
+    if rk.bit == 0 {
+      let val = mag + 1
+      return ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+    }
+    mag += 1
+  }
+  let mut msb = 0
+  while msb < 15 {
+    let rm = arith_dec_bit(d, base + 7 + msb)
+    d = rm.dec
+    if rm.bit == 0 {
+      break
+    }
+    msb += 1
+  }
+  let mut v = 1
+  let mut bi = msb - 1
+  while bi >= 0 {
+    let rb = arith_dec_bit(d, base + 23 + bi)
+    d = rb.dec
+    v = (v << 1) | rb.bit
+    bi -= 1
+  }
+  let val = (v - 1) + 6 + 1
+  ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+}
+
+// ---------- Welch-Windowed Order-8 Levinson-Durbin LPC (FLAC-grade Lossless) ----------
+fn fit_lpc8(ch_buf: IntBuf, start: int, end: int, qcoef: IntBuf) -> int {
+  let n = end - start
+  let mut k = 0
+  while k < 8 {
+    qcoef.set(k, 0)
+    k += 1
+  }
+  if n < 32 { return 0 }
+
+  // Apply parabolic Welch window to eliminate endpoint spectral leakage
+  let win = IntBuf.alloc(n)
+  let half = (n - 1).to_float() * 0.5
+  let mut wi = 0
+  while wi < n {
+    let d = (wi.to_float() - half) / half
+    let w = 1.0 - d * d
+    let ws = ch_buf.get(start + wi).to_float() * w
+    let iv = if ws >= 0.0 { (ws + 0.5).to_int() } else { 0 - ((0.0 - ws + 0.5).to_int()) }
+    win.set(wi, iv)
+    wi += 1
+  }
+
+  let r = FloatBuf.alloc(9)
+  let mut lag = 0
+  while lag <= 8 {
+    let dot = Simd.dot_i64(win, win, lag, 0, n - lag)
+    r.set(lag, dot.to_float())
+    lag += 1
+  }
+  if r.get(0) < 1.0 { return 0 }
+
+  let a = FloatBuf.alloc(9)
+  let anew = FloatBuf.alloc(9)
+  let mut err = r.get(0)
+  let mut order = 0
+  let mut m = 1
+  while m <= 8 {
+    let mut acc = r.get(m)
+    let mut j = 1
+    while j < m {
+      acc = acc - a.get(j) * r.get(m - j)
+      j += 1
+    }
+    let mut refl = acc / err
+    if refl > 0.9995 { refl = 0.9995 }
+    if refl < -0.9995 { refl = -0.9995 }
+    anew.set(m, refl)
+    let mut jj = 1
+    while jj < m {
+      anew.set(jj, a.get(jj) - refl * a.get(m - jj))
+      jj += 1
+    }
+    let mut cp = 1
+    while cp <= m {
+      a.set(cp, anew.get(cp))
+      cp += 1
+    }
+    err = err * (1.0 - refl * refl)
+    order = m
+    if err < 1.0 { break }
+    m += 1
+  }
+  let mut qi = 0
+  while qi < order {
+    let v = a.get(qi + 1) * 4096.0
+    let iv = if v >= 0.0 { (v + 0.5).to_int() } else { 0 - ((0.0 - v + 0.5).to_int()) }
+    qcoef.set(qi, a_clamp(iv, -262144, 262144))
+    qi += 1
+  }
+  order
+}
+
+fn enc_audio_lossless_ch(enc: ArithEnc, ch_buf: IntBuf, n: int, ctx_base: int) -> ArithEnc {
+  let qcoef = IntBuf.alloc(8)
+  let res_buf = IntBuf.alloc(512)
+  let mut e = enc
+  let mut pos = 0
+  while pos < n {
+    let end = if pos + 512 < n { pos + 512 } else { n }
+    let blk_n = end - pos
+    let ord_lpc = fit_lpc8(ch_buf, pos, end, qcoef)
+
+    let mut sad_lpc = 0
+    let mut sad_f3 = 0
+    let mut ii = pos
+    while ii < end {
+      let cur = ch_buf.get(ii)
+      let p_lpc = if ii - pos < ord_lpc {
+        if ii == pos { 0 } else { ch_buf.get(ii - 1) }
+      } else if ord_lpc == 0 {
+        0
+      } else {
+        let mut s = 0
+        let mut t = 0
+        while t < ord_lpc {
+          s += qcoef.get(t) * ch_buf.get(ii - 1 - t)
+          t += 1
+        }
+        a_div_round(s, 4096)
+      }
+      sad_lpc += a_abs(cur - p_lpc)
+
+      let p_f3 = if ii - pos < 3 {
+        if ii == pos { 0 } else { ch_buf.get(ii - 1) }
+      } else {
+        3 * ch_buf.get(ii - 1) - 3 * ch_buf.get(ii - 2) + ch_buf.get(ii - 3)
+      }
+      sad_f3 += a_abs(cur - p_f3)
+      ii += 1
+    }
+
+    let use_f3 = sad_f3 <= sad_lpc
+    let mode = if use_f3 { 9 } else { ord_lpc }
+    // Encode mode (0..8 = LPC-N, 9 = fixed order-3) in 4 bits
+    let mut mb = 3
+    while mb >= 0 {
+      e = arith_enc_bit(e, ctx_base + mb, (mode >> mb) & 1)
+      mb -= 1
+    }
+    if !use_f3 {
+      let mut c = 0
+      while c < mode {
+        e = a_cabac_enc(e, ctx_base + 4, qcoef.get(c))
+        c += 1
+      }
+    }
+
+    let mut sum_abs = 0
+    let mut i = pos
+    while i < end {
+      let cur = ch_buf.get(i)
+      let p = if use_f3 {
+        if i - pos < 3 {
+          if i == pos { 0 } else { ch_buf.get(i - 1) }
+        } else {
+          3 * ch_buf.get(i - 1) - 3 * ch_buf.get(i - 2) + ch_buf.get(i - 3)
+        }
+      } else if i - pos < mode {
+        if i == pos { 0 } else { ch_buf.get(i - 1) }
+      } else if mode == 0 {
+        0
+      } else {
+        let mut s = 0
+        let mut t = 0
+        while t < mode {
+          s += qcoef.get(t) * ch_buf.get(i - 1 - t)
+          t += 1
+        }
+        a_div_round(s, 4096)
+      }
+      let err = cur - p
+      res_buf.set(i - pos, err)
+      sum_abs += a_abs(err)
+      i += 1
+    }
+    let avg = if blk_n > 0 { sum_abs / blk_n } else { 0 }
+    let mut rk = 0
+    let mut thr = 2
+    while rk < 12 && avg > thr {
+      rk += 1
+      thr = thr << 1
+    }
+    let mut rb = 3
+    while rb >= 0 {
+      e = arith_enc_bit(e, ctx_base + 44 + rb, (rk >> rb) & 1)
+      rb -= 1
+    }
+    let mut j = 0
+    while j < blk_n {
+      let err = res_buf.get(j)
+      let u = if err >= 0 { err << 1 } else { ((0 - err) << 1) - 1 }
+      let q = u >> rk
+      e = a_cabac_enc(e, ctx_base + 48, q)
+      let mut bit_i = rk - 1
+      while bit_i >= 0 {
+        e = arith_enc_bit(e, ctx_base + 96 + bit_i, (u >> bit_i) & 1)
+        bit_i -= 1
+      }
+      j += 1
+    }
+    pos = end
+  }
+  e
+}
+
+type DecChRes {
+  dec: ArithDec
+}
+
+fn dec_audio_lossless_ch(dec: ArithDec, ch_buf: IntBuf, n: int, ctx_base: int) -> DecChRes {
+  let qcoef = IntBuf.alloc(8)
+  let mut d = dec
+  let mut pos = 0
+  while pos < n {
+    let end = if pos + 512 < n { pos + 512 } else { n }
+    let mut mode = 0
+    let mut mb = 3
+    while mb >= 0 {
+      let rbit = arith_dec_bit(d, ctx_base + mb)
+      d = rbit.dec
+      mode = (mode << 1) | rbit.bit
+      mb -= 1
+    }
+    let use_f3 = mode == 9
+    if !use_f3 {
+      let mut c = 0
+      while c < mode {
+        let rc = a_cabac_dec(d, ctx_base + 4)
+        d = rc.dec
+        qcoef.set(c, rc.err)
+        c += 1
+      }
+    }
+    let mut rk = 0
+    let mut rb = 3
+    while rb >= 0 {
+      let rbit = arith_dec_bit(d, ctx_base + 44 + rb)
+      d = rbit.dec
+      rk = (rk << 1) | rbit.bit
+      rb -= 1
+    }
+    let mut i = pos
+    while i < end {
+      let rq = a_cabac_dec(d, ctx_base + 48)
+      d = rq.dec
+      let mut u = rq.err << rk
+      let mut bit_i = rk - 1
+      while bit_i >= 0 {
+        let rbit = arith_dec_bit(d, ctx_base + 96 + bit_i)
+        d = rbit.dec
+        u = u | (rbit.bit << bit_i)
+        bit_i -= 1
+      }
+      let err = if (u & 1) == 0 { u >> 1 } else { 0 - ((u + 1) >> 1) }
+      let p = if use_f3 {
+        if i - pos < 3 {
+          if i == pos { 0 } else { ch_buf.get(i - 1) }
+        } else {
+          3 * ch_buf.get(i - 1) - 3 * ch_buf.get(i - 2) + ch_buf.get(i - 3)
+        }
+      } else if i - pos < mode {
+        if i == pos { 0 } else { ch_buf.get(i - 1) }
+      } else if mode == 0 {
+        0
+      } else {
+        let mut s = 0
+        let mut t = 0
+        while t < mode {
+          s += qcoef.get(t) * ch_buf.get(i - 1 - t)
+          t += 1
+        }
+        a_div_round(s, 4096)
+      }
+      ch_buf.set(i, p + err)
+      i += 1
+    }
+    pos = end
+  }
+  DecChRes { dec: d }
+}
+
+// ---------- Ultra-Compact Streaming Audio: 256-pt DCT + Intensity Stereo + Sparse Significance CABAC ----------
+fn a_quant_dct(c: int, step: int) -> int {
+  let a = a_abs(c)
+  if a < (step * 3) / 4 { return 0 }
+  let q = (a + (step >> 2)) / step
+  if c < 0 { 0 - q } else { q }
+}
+
+fn enc_sparse_spectrum(enc: ArithEnc, qblk: IntBuf, last_nz: int, ctx_base: int) -> ArithEnc {
+  let mut e = enc
+  if last_nz < 0 {
+    return arith_enc_bit(e, ctx_base, 0)
+  }
+  e = arith_enc_bit(e, ctx_base, 1)
+  // Encode last_nz (0..255) in 8 bits
+  let mut b = 7
+  while b >= 0 {
+    e = arith_enc_bit(e, ctx_base + 1 + b, (last_nz >> b) & 1)
+    b -= 1
+  }
+  let mut prev_nz = 1
+  let mut k = 0
+  while k <= last_nz {
+    let v = qblk.get(k)
+    let sig_ctx = ctx_base + 10 + prev_nz
+    if v == 0 {
+      e = arith_enc_bit(e, sig_ctx, 0)
+      prev_nz = 0
+    } else {
+      e = arith_enc_bit(e, sig_ctx, 1)
+      let band = if k <= 15 { 0 } else if k <= 63 { 1 } else { 2 }
+      e = a_cabac_enc_nz(e, ctx_base + 14 + band * 40, v)
+      prev_nz = 1
+    }
+    k += 1
+  }
+  e
+}
+
+fn dec_sparse_spectrum(dec: ArithDec, qblk: IntBuf, ctx_base: int) -> ArithDec {
+  let mut z = 0
+  while z < 256 {
+    qblk.set(z, 0)
+    z += 1
+  }
+  let rcbf = arith_dec_bit(dec, ctx_base)
+  let mut d = rcbf.dec
+  if rcbf.bit == 0 {
+    return d
+  }
+  let mut last_nz = 0
+  let mut b = 7
+  while b >= 0 {
+    let rb = arith_dec_bit(d, ctx_base + 1 + b)
+    d = rb.dec
+    last_nz = (last_nz << 1) | rb.bit
+    b -= 1
+  }
+  let mut prev_nz = 1
+  let mut k = 0
+  while k <= last_nz {
+    let sig_ctx = ctx_base + 10 + prev_nz
+    let rsig = arith_dec_bit(d, sig_ctx)
+    d = rsig.dec
+    if rsig.bit == 0 {
+      prev_nz = 0
+    } else {
+      let band = if k <= 15 { 0 } else if k <= 63 { 1 } else { 2 }
+      let rv = a_cabac_dec_nz(d, ctx_base + 14 + band * 40)
+      d = rv.dec
+      qblk.set(k, rv.err)
+      prev_nz = 1
+    }
+    k += 1
+  }
+  d
+}
+
+fn enc_audio_streaming(enc: ArithEnc, c0: IntBuf, c1: IntBuf, n: int, ch: int, qs: int, basis: IntBuf) -> ArithEnc {
+  let blk0 = IntBuf.alloc(256)
+  let blk1 = IntBuf.alloc(256)
+  let qblk0 = IntBuf.alloc(256)
+  let qblk1 = IntBuf.alloc(256)
+  let rec0 = IntBuf.alloc(256)
+  let base_qm = qs * 36
+  let base_qs = qs * 72
+  let mut e = enc
+  let mut pos = 0
+  while pos < n {
+    let mut i = 0
+    while i < 256 {
+      blk0.set(i, if pos + i < n { c0.get(pos + i) } else { 0 })
+      if ch == 2 {
+        blk1.set(i, if pos + i < n { c1.get(pos + i) } else { 0 })
+      }
+      i += 1
+    }
+    // Forward 256-pt DCT on Mid channel
+    let mut last_nz0 = -1
+    let mut u = 0
+    while u < 256 {
+      let c = a_div_round(Simd.dot_i64(blk0, basis, 0, u * 256, 256), 1024)
+      let step = (base_qm * (16 + u)) / 16
+      let st = if step < 12 { 12 } else { step }
+      let qv = a_quant_dct(c, st)
+      qblk0.set(u, qv)
+      rec0.set(u, qv * st)
+      if qv != 0 { last_nz0 = u }
+      u += 1
+    }
+    e = enc_sparse_spectrum(e, qblk0, last_nz0, 0)
+
+    if ch == 2 {
+      // Compute Side spectrum + Intensity Stereo gain g = dot(rec0, S) * 256 / dot(rec0, rec0)
+      let spec1 = IntBuf.alloc(256)
+      let mut u1 = 0
+      while u1 < 256 {
+        spec1.set(u1, a_div_round(Simd.dot_i64(blk1, basis, 0, u1 * 256, 256), 1024))
+        u1 += 1
+      }
+      let mm = Simd.dot_i64(rec0, rec0, 0, 0, 256)
+      let ms = Simd.dot_i64(rec0, spec1, 0, 0, 256)
+      let gain = if mm > 1024 { a_clamp((ms * 256) / mm, -256, 256) } else { 0 }
+      e = a_cabac_enc(e, 280, gain)
+
+      let mut last_nz1 = -1
+      let mut u2 = 0
+      while u2 < 256 {
+        let pred_s = a_div_round(rec0.get(u2) * gain, 256)
+        let diff_s = spec1.get(u2) - pred_s
+        let step = (base_qs * (16 + u2)) / 16
+        let st = if step < 24 { 24 } else { step }
+        let qv = a_quant_dct(diff_s, st)
+        qblk1.set(u2, qv)
+        if qv != 0 { last_nz1 = u2 }
+        u2 += 1
+      }
+      e = enc_sparse_spectrum(e, qblk1, last_nz1, 140)
+    }
+    pos += 256
+  }
+  e
+}
+
+fn dec_audio_streaming(dec: ArithDec, c0: IntBuf, c1: IntBuf, n: int, ch: int, qs: int, basis_t: IntBuf) -> ArithDec {
+  let qblk0 = IntBuf.alloc(256)
+  let qblk1 = IntBuf.alloc(256)
+  let rec0 = IntBuf.alloc(256)
+  let rec1 = IntBuf.alloc(256)
+  let base_qm = qs * 36
+  let base_qs = qs * 72
+  let mut d = dec
+  let mut pos = 0
+  while pos < n {
+    d = dec_sparse_spectrum(d, qblk0, 0)
+    let mut u = 0
+    while u < 256 {
+      let step = (base_qm * (16 + u)) / 16
+      let st = if step < 12 { 12 } else { step }
+      rec0.set(u, qblk0.get(u) * st)
+      u += 1
+    }
+    let mut nn = 0
+    while nn < 256 && pos + nn < n {
+      let v = a_div_round(Simd.dot_i64(rec0, basis_t, 0, nn * 256, 256), 1024)
+      c0.set(pos + nn, a_clamp(v, -32768, 32767))
+      nn += 1
+    }
+    if ch == 2 {
+      let rg = a_cabac_dec(d, 280)
+      d = rg.dec
+      let gain = rg.err
+      d = dec_sparse_spectrum(d, qblk1, 140)
+      let mut u2 = 0
+      while u2 < 256 {
+        let pred_s = a_div_round(rec0.get(u2) * gain, 256)
+        let step = (base_qs * (16 + u2)) / 16
+        let st = if step < 24 { 24 } else { step }
+        rec1.set(u2, pred_s + qblk1.get(u2) * st)
+        u2 += 1
+      }
+      let mut nn2 = 0
+      while nn2 < 256 && pos + nn2 < n {
+        let v = a_div_round(Simd.dot_i64(rec1, basis_t, 0, nn2 * 256, 256), 1024)
+        c1.set(pos + nn2, a_clamp(v, -32768, 32767))
+        nn2 += 1
+      }
+    }
+    pos += 256
+  }
+  d
+}
+
+pub fn tokenize_audio(src: str) -> List<str> {
+  let lines = src.lines()
+  let mut out: List<str> = ["audio:BSA1"]
+  if lines.len() >= 2 {
+    let hdr = lines[1].trim().split(" ")
+    if hdr.len() >= 3 {
+      out = out.push("rate:{hdr[0]}")
+      let ch = hdr[1].to_int() ?? 1
+      out = out.push(if ch == 2 { "channels:stereo" } else { "channels:mono" })
+      out = out.push("samples:{hdr[2]}")
+    }
+  }
+  out
+}
+
+pub fn encode_audio_stream(src: str, qstep: int) -> List<int> {
+  let lines = src.lines()
+  if lines.len() < 2 || lines[0].trim() != "BSA1" {
+    return []
+  }
+  let hdr = lines[1].trim().split(" ")
+  let rate = hdr[0].to_int() ?? 44100
+  let ch = hdr[1].to_int() ?? 1
+  let n = hdr[2].to_int() ?? 0
+  let qs = if qstep < 1 { 1 } else { qstep }
+
+  let c0 = IntBuf.alloc(n)
+  let c1 = IntBuf.alloc(if ch == 2 { n } else { 1 })
+  let mut idx = 0
+  let mut li = 2
+  while li < lines.len() && idx < n {
+    let parts = lines[li].trim().split(" ")
+    let mut pi = 0
+    while pi < parts.len() && idx < n {
+      if ch == 2 && pi + 1 < parts.len() {
+        let l = parts[pi].to_int() ?? 0
+        let r = parts[pi + 1].to_int() ?? 0
+        let s = l - r
+        let m = r + (s >> 1)
+        c0.set(idx, m)
+        c1.set(idx, s)
+        idx += 1
+        pi += 2
+      } else {
+        c0.set(idx, parts[pi].to_int() ?? 0)
+        idx += 1
+        pi += 1
+      }
+    }
+    li += 1
+  }
+
+  let mut enc = arith_enc_new(340)
+  if qs == 1 {
+    enc = enc_audio_lossless_ch(enc, c0, n, 0)
+    if ch == 2 {
+      enc = enc_audio_lossless_ch(enc, c1, n, 128)
+    }
+  } else {
+    let basis = make_dct256_basis()
+    enc = enc_audio_streaming(enc, c0, c1, n, ch, qs, basis)
+  }
+  let body = arith_enc_finish(enc)
+  let mut out: List<int> = [qs]
+  out = push_varint(out, rate)
+  out = push_varint(out, ch)
+  out = push_varint(out, n)
+  out = push_varint(out, body.len())
+  for b in body { out = out.push(b) }
+  out
+}
+
+pub fn decode_audio_stream(raw_bytes: List<int>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  let b = ints_to_bytes(raw_bytes)
+  let qs = b.get(0)
+  let vr = read_varint(b, 1)
+  let vc = read_varint(b, vr.next_pos)
+  let vn = read_varint(b, vc.next_pos)
+  let vl = read_varint(b, vn.next_pos)
+  let rate = vr.val
+  let ch = vc.val
+  let n = vn.val
+
+  let c0 = IntBuf.alloc(n)
+  let c1 = IntBuf.alloc(if ch == 2 { n } else { 1 })
+  let dec0 = arith_dec_new(b, vl.next_pos, vl.next_pos + vl.val, 340)
+  if qs == 1 {
+    let d0 = dec_audio_lossless_ch(dec0, c0, n, 0)
+    if ch == 2 {
+      let _ = dec_audio_lossless_ch(d0.dec, c1, n, 128)
+    }
+  } else {
+    let basis_t = transpose_256(make_dct256_basis())
+    let _ = dec_audio_streaming(dec0, c0, c1, n, ch, qs, basis_t)
+  }
+
+  let mut out_lines: List<str> = ["BSA1", "{rate} {ch} {n}"]
+  let mut row: List<str> = []
+  let mut i = 0
+  while i < n {
+    if ch == 2 {
+      let m = c0.get(i)
+      let s = c1.get(i)
+      let r = m - (s >> 1)
+      let l = r + s
+      row = row.push("{l} {r}")
+    } else {
+      let v = c0.get(i)
+      row = row.push("{v}")
+    }
+    if row.len() >= 16 || i + 1 == n {
+      out_lines = out_lines.push(row.join(" "))
+      row = []
+    }
+    i += 1
+  }
+  out_lines.join("\n")
+}
+
+pub fn audio_roundtrip_ok(n: int) -> bool {
+  let mut lines: List<str> = ["BSA1", "44100 2 {n}"]
+  let mut row: List<str> = []
+  let mut i = 0
+  while i < n {
+    let l = i * 40 - 100
+    let r = i * 38 - 95
+    row = row.push("{l} {r}")
+    if row.len() >= 16 || i + 1 == n {
+      lines = lines.push(row.join(" "))
+      row = []
+    }
+    i += 1
+  }
+  let src = lines.join("\n")
+  let enc = encode_audio_stream(src, 1)
+  let dec = decode_audio_stream(enc)
+  dec == src
+}
+
+example audio_roundtrip_ok {
+  given 32 -> true
+}

@@ -1,0 +1,54 @@
+use core.types.DictBuild
+
+pub fn build_freq_dict(all_tokens: List<str>) -> DictBuild {
+  let mut counts: Map<str, int> = Map.new()
+  for t in all_tokens {
+    let c = counts.get(t) ?? 0
+    counts = counts.set(t, c + 1)
+  }
+  let keys = counts.keys()
+  let mut b5: List<str> = []
+  let mut b4: List<str> = []
+  let mut b3: List<str> = []
+  let mut b2: List<str> = []
+  let mut b1: List<str> = []
+  let mut b0: List<str> = []
+  for k in keys {
+    let c = counts.get(k) ?? 0
+    if c >= 32 {
+      b5 = b5.push(k)
+    } else if c >= 16 {
+      b4 = b4.push(k)
+    } else if c >= 8 {
+      b3 = b3.push(k)
+    } else if c >= 4 {
+      b2 = b2.push(k)
+    } else if c >= 2 {
+      b1 = b1.push(k)
+    } else {
+      b0 = b0.push(k)
+    }
+  }
+  let mut ordered: List<str> = []
+  for k in b5 { ordered = ordered.push(k) }
+  for k in b4 { ordered = ordered.push(k) }
+  for k in b3 { ordered = ordered.push(k) }
+  for k in b2 { ordered = ordered.push(k) }
+  for k in b1 { ordered = ordered.push(k) }
+  for k in b0 { ordered = ordered.push(k) }
+  let mut map: Map<str, int> = Map.new()
+  let mut idx = 0
+  for k in ordered {
+    map = map.set(k, idx)
+    idx = idx + 1
+  }
+  DictBuild { tokens: ordered, tok_to_id: map }
+}
+
+pub fn dict_size_test(xs: List<str>) -> int {
+  build_freq_dict(xs).tokens.len()
+}
+
+example dict_size_test {
+  given ["a", "b", "a", "a"] -> 2
+}

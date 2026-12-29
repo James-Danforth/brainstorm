@@ -1,0 +1,53 @@
+use core.binpack.ints_to_bytes
+
+fn is_ident_b(b: int) -> bool {
+  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95
+}
+
+pub fn tokenize_code(src: str) -> List<str> {
+  let n = src.len()
+  let mut out: List<str> = []
+  let mut i = 0
+  while i < n {
+    let b = src.byte_at(i)
+    if is_ident_b(b) {
+      let start = i
+      while i < n && is_ident_b(src.byte_at(i)) {
+        i = i + 1
+      }
+      let w = src.slice(start, i)
+      if w.len() >= 3 {
+        out = out.push(w)
+      }
+    } else {
+      i = i + 1
+    }
+  }
+  out
+}
+
+pub fn encode_code_chunk(chunk: str, tok_to_id: Map<str, int>) -> List<int> {
+  let n = chunk.len()
+  let mut out: List<int> = []
+  let mut i = 0
+  while i < n {
+    out = out.push(chunk.byte_at(i))
+    i = i + 1
+  }
+  out
+}
+
+pub fn decode_code_chunk(raw_bytes: List<int>, dict: List<str>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  ints_to_bytes(raw_bytes).to_str()
+}
+
+pub fn tokenize_code_count(src: str) -> int {
+  tokenize_code(src).len()
+}
+
+example tokenize_code_count {
+  given "pub fn foo(bar)" -> 3
+}

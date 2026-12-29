@@ -1,0 +1,639 @@
+use core.rangecoder.arith_dec_new
+use core.rangecoder.{arith_enc_new, arith_enc_bit, arith_enc_finish, arith_dec_bit}
+use core.binpack.{ints_to_bytes, pack_delta_ints, push_varint, read_varint, unpack_delta_ints}
+
+fn classify_rgb(r: int, g: int, b: int) -> str {
+  if r < 30 && g < 30 && b < 30 { return "color:black" }
+  if r > 225 && g > 225 && b > 225 { return "color:white" }
+  if g > 140 && b > 120 && r < 100 { return "color:teal" }
+  if r > 180 && g > 100 && b < 90 { return "color:orange" }
+  if r > 180 && g < 80 && b < 80 { return "color:red" }
+  if b > 160 && r < 90 { return "color:blue" }
+  "color:mid"
+}
+
+pub fn tokenize_image(src: str) -> List<str> {
+  let lines = src.lines()
+  let mut out: List<str> = []
+  let mut seen: Map<str, str> = Map.new()
+  for ln in lines {
+    let t = ln.trim()
+    if t.starts_with("P3") {
+      if !seen.has("ppm:P3") {
+        seen = seen.set("ppm:P3", "1")
+        out = out.push("ppm:P3")
+      }
+      continue
+    }
+    let parts = t.split(" ")
+    if parts.len() == 2 {
+      let dim = "dim:{parts[0]}x{parts[1]}"
+      if !seen.has(dim) {
+        seen = seen.set(dim, "1")
+        out = out.push(dim)
+      }
+      continue
+    }
+    if parts.len() >= 3 && (parts.len() % 3) == 0 {
+      let mut i = 0
+      while i + 2 < parts.len() {
+        let r = parts[i].to_int() ?? 0
+        let g = parts[i + 1].to_int() ?? 0
+        let b = parts[i + 2].to_int() ?? 0
+        let tag = classify_rgb(r, g, b)
+        if !seen.has(tag) {
+          seen = seen.set(tag, "1")
+          out = out.push(tag)
+        }
+        i = i + 3
+      }
+    }
+  }
+  out
+}
+
+fn med_pred(a: int, b: int, c: int) -> int {
+  let hi = if a > b { a } else { b }
+  let lo = if a < b { a } else { b }
+  if c >= hi { return lo }
+  if c <= lo { return hi }
+  a + b - c
+}
+
+fn clamp255(v: int) -> int {
+  if v < 0 { return 0 }
+  if v > 255 { return 255 }
+  v
+}
+
+fn signed8(d: int) -> int {
+  let m = d & 255
+  if m <= 127 { m } else { m - 256 }
+}
+
+fn abs_i(x: int) -> int {
+  if x < 0 { 0 - x } else { x }
+}
+
+fn grad_bucket(a: int, b: int, c: int) -> int {
+  let g = abs_i(a - c) + abs_i(b - c)
+  if g == 0 { return 0 }
+  if g <= 2 { return 1 }
+  if g <= 6 { return 2 }
+  if g <= 14 { return 3 }
+  if g <= 30 { return 4 }
+  if g <= 62 { return 5 }
+  if g <= 126 { return 6 }
+  7
+}
+
+fn cabac_enc_err(enc: ArithEnc, ch_base: int, gb: int, err: int) -> ArithEnc {
+  let base = ch_base + gb * 24
+  if err == 0 {
+    return arith_enc_bit(enc, base, 0)
+  }
+  let mut e = arith_enc_bit(enc, base, 1)
+  let sign = if err < 0 { 1 } else { 0 }
+  e = arith_enc_bit(e, base + 1, sign)
+  let mag = (if err < 0 { 0 - err } else { err }) - 1
+  if mag < 6 {
+    let mut k = 0
+    while k < mag {
+      e = arith_enc_bit(e, base + 2 + k, 1)
+      k = k + 1
+    }
+    return arith_enc_bit(e, base + 2 + mag, 0)
+  }
+  let mut k = 0
+  while k < 6 {
+    e = arith_enc_bit(e, base + 2 + k, 1)
+    k = k + 1
+  }
+  let rem = mag - 6
+  let mut msb = 0
+  let mut tmp = rem + 1
+  while tmp > 1 {
+    tmp = tmp >> 1
+    msb = msb + 1
+  }
+  let mut m = 0
+  while m < msb {
+    e = arith_enc_bit(e, base + 8 + m, 1)
+    m = m + 1
+  }
+  e = arith_enc_bit(e, base + 8 + msb, 0)
+  let mut bi = msb - 1
+  while bi >= 0 {
+    e = arith_enc_bit(e, base + 16 + bi, ((rem + 1) >> bi) & 1)
+    bi = bi - 1
+  }
+  e
+}
+
+type DecErr {
+  dec: ArithDec
+  err: int
+}
+
+fn cabac_dec_err(dec: ArithDec, ch_base: int, gb: int) -> DecErr {
+  let base = ch_base + gb * 24
+  let r0 = arith_dec_bit(dec, base)
+  if r0.bit == 0 {
+    return DecErr { dec: r0.dec, err: 0 }
+  }
+  let rs = arith_dec_bit(r0.dec, base + 1)
+  let mut d = rs.dec
+  let sign = rs.bit
+  let mut mag = 0
+  while mag < 6 {
+    let rk = arith_dec_bit(d, base + 2 + mag)
+    d = rk.dec
+    if rk.bit == 0 {
+      let val = mag + 1
+      return DecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+    }
+    mag = mag + 1
+  }
+  let mut msb = 0
+  while msb < 7 {
+    let rm = arith_dec_bit(d, base + 8 + msb)
+    d = rm.dec
+    if rm.bit == 0 {
+      break
+    }
+    msb = msb + 1
+  }
+  let mut v = 1
+  let mut bi = msb - 1
+  while bi >= 0 {
+    let rb = arith_dec_bit(d, base + 16 + bi)
+    d = rb.dec
+    v = (v << 1) | rb.bit
+    bi = bi - 1
+  }
+  let val = (v - 1) + 6 + 1
+  DecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+}
+
+fn encode_rgb_qoi_med(rs: List<int>, gs: List<int>, bs: List<int>, width: int) -> List<int> {
+  let n = rs.len()
+  let w = if width > 0 { width } else { 1 }
+  let mut enc = arith_enc_new(640)
+  let mut i = 0
+  while i < n {
+    let x = i % w
+    let ag = if x > 0 { gs[i - 1] } else { 0 }
+    let bg = if i >= w { gs[i - w] } else { 0 }
+    let ug = if x > 0 && i >= w { gs[i - w - 1] } else { 0 }
+    let ar = if x > 0 { (rs[i - 1] - ag) & 255 } else { 0 }
+    let br = if i >= w { (rs[i - w] - bg) & 255 } else { 0 }
+    let ur = if x > 0 && i >= w { (rs[i - w - 1] - ug) & 255 } else { 0 }
+    let ab = if x > 0 { (bs[i - 1] - ag) & 255 } else { 0 }
+    let bb = if i >= w { (bs[i - w] - bg) & 255 } else { 0 }
+    let ub = if x > 0 && i >= w { (bs[i - w - 1] - ug) & 255 } else { 0 }
+
+    let g = gs[i]
+    let dr = (rs[i] - g) & 255
+    let db = (bs[i] - g) & 255
+
+    let g_b = grad_bucket(ag, bg, ug)
+    let r_b = grad_bucket(ar, br, ur)
+    let b_b = grad_bucket(ab, bb, ub)
+
+    let same_left = x > 0 && g == ag && dr == ar && db == ab
+    enc = arith_enc_bit(enc, 576 + g_b, if same_left { 1 } else { 0 })
+    if same_left {
+      i = i + 1
+      continue
+    }
+    let same_up = i >= w && g == bg && dr == br && db == bb
+    enc = arith_enc_bit(enc, 584 + g_b, if same_up { 1 } else { 0 })
+    if same_up {
+      i = i + 1
+      continue
+    }
+    let eg = signed8(g - med_pred(ag, bg, ug))
+    let er = signed8(dr - med_pred(ar, br, ur))
+    let eb = signed8(db - med_pred(ab, bb, ub))
+    enc = cabac_enc_err(enc, 0, g_b, eg)
+    enc = cabac_enc_err(enc, 192, r_b, er)
+    enc = cabac_enc_err(enc, 384, b_b, eb)
+    i = i + 1
+  }
+  arith_enc_finish(enc)
+}
+
+type RgbPlanes {
+  rs: List<int>
+  gs: List<int>
+  bs: List<int>
+}
+
+fn decode_rgb_qoi_med(raw: Bytes, start: int, end: int, npixels: int, width: int) -> RgbPlanes {
+  let w = if width > 0 { width } else { 1 }
+  let og_b = Bytes.alloc(npixels)
+  let odr_b = Bytes.alloc(npixels)
+  let odb_b = Bytes.alloc(npixels)
+  let mut dec = arith_dec_new(raw, start, end, 640)
+  let mut i = 0
+  while i < npixels {
+    let x = i % w
+    let ag = if x > 0 { og_b.get(i - 1) } else { 0 }
+    let bg = if i >= w { og_b.get(i - w) } else { 0 }
+    let ug = if x > 0 && i >= w { og_b.get(i - w - 1) } else { 0 }
+    let ar = if x > 0 { odr_b.get(i - 1) } else { 0 }
+    let br = if i >= w { odr_b.get(i - w) } else { 0 }
+    let ur = if x > 0 && i >= w { odr_b.get(i - w - 1) } else { 0 }
+    let ab = if x > 0 { odb_b.get(i - 1) } else { 0 }
+    let bb = if i >= w { odb_b.get(i - w) } else { 0 }
+    let ub = if x > 0 && i >= w { odb_b.get(i - w - 1) } else { 0 }
+
+    let g_b = grad_bucket(ag, bg, ug)
+    let r_b = grad_bucket(ar, br, ur)
+    let b_b = grad_bucket(ab, bb, ub)
+
+    let rl = arith_dec_bit(dec, 576 + g_b)
+    dec = rl.dec
+    if rl.bit == 1 {
+      og_b.set(i, ag)
+      odr_b.set(i, ar)
+      odb_b.set(i, ab)
+      i = i + 1
+      continue
+    }
+    let ru = arith_dec_bit(dec, 584 + g_b)
+    dec = ru.dec
+    if ru.bit == 1 {
+      og_b.set(i, bg)
+      odr_b.set(i, br)
+      odb_b.set(i, bb)
+      i = i + 1
+      continue
+    }
+    let rg = cabac_dec_err(dec, 0, g_b)
+    let rr = cabac_dec_err(rg.dec, 192, r_b)
+    let rb = cabac_dec_err(rr.dec, 384, b_b)
+    dec = rb.dec
+    og_b.set(i, (med_pred(ag, bg, ug) + rg.err) & 255)
+    odr_b.set(i, (med_pred(ar, br, ur) + rr.err) & 255)
+    odb_b.set(i, (med_pred(ab, bb, ub) + rb.err) & 255)
+    i = i + 1
+  }
+  let mut rs: List<int> = []
+  let mut gs: List<int> = []
+  let mut bs: List<int> = []
+  let mut j = 0
+  while j < npixels {
+    let gv = og_b.get(j)
+    let rv = (odr_b.get(j) + gv) & 255
+    let bv = (odb_b.get(j) + gv) & 255
+    rs = rs.push(rv)
+    gs = gs.push(gv)
+    bs = bs.push(bv)
+    j = j + 1
+  }
+  RgbPlanes { rs: rs, gs: gs, bs: bs }
+}
+
+fn quant_s(v: int, step: int) -> int {
+  if step <= 1 { return v }
+  if v >= 0 { (v + (step >> 1)) / step } else { 0 - ((0 - v + (step >> 1)) / step) }
+}
+
+fn encode_haar_plane(plane: List<int>, w: int, h: int, q_ll: int, q_hi: int) -> List<int> {
+  let bw = w / 2
+  let bh = h / 2
+  let mut ll: List<int> = []
+  let mut lh: List<int> = []
+  let mut hl: List<int> = []
+  let mut hh: List<int> = []
+  let mut y = 0
+  while y < bh {
+    let mut x = 0
+    while x < bw {
+      let i00 = (y * 2) * w + (x * 2)
+      let i01 = i00 + 1
+      let i10 = (y * 2 + 1) * w + (x * 2)
+      let i11 = i10 + 1
+      let a = plane[i00]
+      let b = plane[i01]
+      let c = plane[i10]
+      let d = plane[i11]
+      let s_ll = (a + b + c + d) >> 2
+      let s_lh = ((a + c) - (b + d)) >> 1
+      let s_hl = ((a + b) - (c + d)) >> 1
+      let s_hh = (a - b - c + d)
+      ll = ll.push(s_ll)
+      lh = lh.push(quant_s(s_lh, q_hi))
+      hl = hl.push(quant_s(s_hl, q_hi))
+      hh = hh.push(quant_s(s_hh, q_hi * 2))
+      x = x + 1
+    }
+    y = y + 1
+  }
+  let mut ll_enc: List<int> = []
+  if (bw % 2) == 0 && (bh % 2) == 0 && bw >= 16 && bh >= 16 {
+    ll_enc = encode_haar_plane(ll, bw, bh, q_ll, if q_hi > 2 { q_hi / 2 } else { 1 })
+  } else {
+    let mut i = 0
+    while i < ll.len() {
+      let qv = quant_s(ll[i], q_ll)
+      let x = i % bw
+      let a = if x > 0 { quant_s(ll[i - 1], q_ll) } else { 0 }
+      let b = if i >= bw { quant_s(ll[i - bw], q_ll) } else { 0 }
+      let c = if x > 0 && i >= bw { quant_s(ll[i - bw - 1], q_ll) } else { 0 }
+      ll_enc = ll_enc.push((qv - med_pred(a, b, c)) & 255)
+      i = i + 1
+    }
+  }
+  let mut out: List<int> = []
+  for v in ll_enc { out = out.push(v & 255) }
+  for v in lh { out = out.push(v & 255) }
+  for v in hl { out = out.push(v & 255) }
+  for v in hh { out = out.push(v & 255) }
+  out
+}
+
+fn decode_haar_plane(raw: Bytes, start: int, w: int, h: int, q_ll: int, q_hi: int) -> List<int> {
+  let bw = w / 2
+  let bh = h / 2
+  let nb = bw * bh
+  let ll_vals = if (bw % 2) == 0 && (bh % 2) == 0 && bw >= 16 && bh >= 16 {
+    decode_haar_plane(raw, start, bw, bh, q_ll, if q_hi > 2 { q_hi / 2 } else { 1 })
+  } else {
+    let ll_b = Bytes.alloc(nb)
+    let mut i = 0
+    while i < nb {
+      let x = i % bw
+      let a = if x > 0 { ll_b.get(i - 1) } else { 0 }
+      let b = if i >= bw { ll_b.get(i - bw) } else { 0 }
+      let c = if x > 0 && i >= bw { ll_b.get(i - bw - 1) } else { 0 }
+      let d = raw.get(start + i)
+      ll_b.set(i, (d + med_pred(a, b, c)) & 255)
+      i = i + 1
+    }
+    let mut lv: List<int> = []
+    let mut k = 0
+    while k < nb {
+      lv = lv.push(ll_b.get(k) * q_ll)
+      k = k + 1
+    }
+    lv
+  }
+  let out_b = Bytes.alloc(w * h)
+  let mut y = 0
+  while y < bh {
+    let mut x = 0
+    while x < bw {
+      let bi = y * bw + x
+      let v_ll = ll_vals[bi]
+      let v_lh = signed8(raw.get(start + nb + bi)) * q_hi
+      let v_hl = signed8(raw.get(start + nb * 2 + bi)) * q_hi
+      let v_hh = signed8(raw.get(start + nb * 3 + bi)) * (q_hi * 2)
+      let a = clamp255(v_ll + ((v_lh + v_hl + (v_hh >> 1)) >> 1))
+      let b = clamp255(v_ll + (((0 - v_lh) + v_hl - (v_hh >> 1)) >> 1))
+      let c = clamp255(v_ll + ((v_lh - v_hl - (v_hh >> 1)) >> 1))
+      let d = clamp255(v_ll + (((0 - v_lh) - v_hl + (v_hh >> 1)) >> 1))
+      let i00 = (y * 2) * w + (x * 2)
+      out_b.set(i00, a)
+      out_b.set(i00 + 1, b)
+      out_b.set(i00 + w, c)
+      out_b.set(i00 + w + 1, d)
+      x = x + 1
+    }
+    y = y + 1
+  }
+  let mut out: List<int> = []
+  let mut k = 0
+  while k < w * h {
+    out = out.push(out_b.get(k))
+    k = k + 1
+  }
+  out
+}
+
+pub fn encode_image_chunk_q(chunk: str, qstep: int) -> List<int> {
+  let lines = chunk.lines()
+  let mut has_hdr = 0
+  let mut w = 0
+  let mut h = 0
+  let mut maxv = 255
+  let mut rs: List<int> = []
+  let mut gs: List<int> = []
+  let mut bs: List<int> = []
+  let mut row_counts: List<int> = []
+  let mut i = 0
+  if lines.len() >= 3 && lines[0].trim() == "P3" {
+    has_hdr = 1
+    let dims = lines[1].trim().split(" ")
+    if dims.len() >= 2 {
+      w = dims[0].to_int() ?? 0
+      h = dims[1].to_int() ?? 0
+    }
+    maxv = lines[2].trim().to_int() ?? 255
+    i = 3
+  }
+  while i < lines.len() {
+    let parts = lines[i].trim().split(" ")
+    let mut k = 0
+    let mut px_in_row = 0
+    while k + 2 < parts.len() {
+      rs = rs.push(parts[k].to_int() ?? 0)
+      gs = gs.push(parts[k + 1].to_int() ?? 0)
+      bs = bs.push(parts[k + 2].to_int() ?? 0)
+      px_in_row = px_in_row + 1
+      k = k + 3
+    }
+    row_counts = row_counts.push(px_in_row)
+    i = i + 1
+  }
+  let eff_w = if w > 0 { w } else if row_counts.len() > 0 { row_counts[0] } else { 1 }
+  let eff_h = if h > 0 { h } else { row_counts.len() }
+  let rc = pack_delta_ints(row_counts)
+  if qstep <= 1 || (eff_w % 2) != 0 || (eff_h % 2) != 0 {
+    let body = encode_rgb_qoi_med(rs, gs, bs, eff_w)
+    let mut out: List<int> = [has_hdr, 0]
+    out = push_varint(out, eff_w)
+    if has_hdr == 1 {
+      out = push_varint(out, eff_h)
+      out = push_varint(out, maxv)
+    }
+    out = push_varint(out, rc.len())
+    for b in rc { out = out.push(b) }
+    out = push_varint(out, rs.len())
+    out = push_varint(out, body.len())
+    for b in body { out = out.push(b) }
+    return out
+  }
+  let mut ys: List<int> = []
+  let mut cbs: List<int> = []
+  let mut crs: List<int> = []
+  let mut idx = 0
+  while idx < rs.len() {
+    let r = rs[idx]
+    let g = gs[idx]
+    let b = bs[idx]
+    let yv = clamp255((77 * r + 150 * g + 29 * b) >> 8)
+    let cbv = clamp255(128 + (((0 - 43) * r - 85 * g + 128 * b) >> 8))
+    let crv = clamp255(128 + ((128 * r - 107 * g - 21 * b) >> 8))
+    ys = ys.push(yv)
+    cbs = cbs.push(cbv)
+    crs = crs.push(crv)
+    idx = idx + 1
+  }
+  let cw = eff_w / 2
+  let ch = eff_h / 2
+  let mut cb_sub: List<int> = []
+  let mut cr_sub: List<int> = []
+  let mut cy = 0
+  while cy < ch {
+    let mut cx = 0
+    while cx < cw {
+      let p0 = (cy * 2) * eff_w + (cx * 2)
+      let p1 = p0 + 1
+      let p2 = p0 + eff_w
+      let p3 = p2 + 1
+      cb_sub = cb_sub.push((cbs[p0] + cbs[p1] + cbs[p2] + cbs[p3]) >> 2)
+      cr_sub = cr_sub.push((crs[p0] + crs[p1] + crs[p2] + crs[p3]) >> 2)
+      cx = cx + 1
+    }
+    cy = cy + 1
+  }
+  let q_ll = if qstep <= 3 { 1 } else { qstep / 2 }
+  let q_hi = qstep * 2
+  let y_enc = encode_haar_plane(ys, eff_w, eff_h, q_ll, q_hi)
+  let cb_enc = encode_haar_plane(cb_sub, cw, ch, q_ll, q_hi * 2)
+  let cr_enc = encode_haar_plane(cr_sub, cw, ch, q_ll, q_hi * 2)
+  let mut out: List<int> = [has_hdr, qstep]
+  out = push_varint(out, eff_w)
+  out = push_varint(out, eff_h)
+  if has_hdr == 1 {
+    out = push_varint(out, maxv)
+  }
+  out = push_varint(out, rc.len())
+  for b in rc { out = out.push(b) }
+  out = push_varint(out, y_enc.len())
+  for b in y_enc { out = out.push(b) }
+  out = push_varint(out, cb_enc.len())
+  for b in cb_enc { out = out.push(b) }
+  out = push_varint(out, cr_enc.len())
+  for b in cr_enc { out = out.push(b) }
+  out
+}
+
+pub fn encode_image_chunk(chunk: str, tok_to_id: Map<str, int>) -> List<int> {
+  encode_image_chunk_q(chunk, 1)
+}
+
+pub fn decode_image_chunk(raw_bytes: List<int>, dict: List<str>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  let b = ints_to_bytes(raw_bytes)
+  let has_hdr = b.get(0)
+  let mode = b.get(1)
+  if mode == 0 {
+    let vw = read_varint(b, 2)
+    let eff_w = vw.val
+    let mut p = vw.next_pos
+    let mut out_lines: List<str> = []
+    if has_hdr == 1 {
+      let vh = read_varint(b, p)
+      let vm = read_varint(b, vh.next_pos)
+      p = vm.next_pos
+      out_lines = out_lines.push("P3")
+      out_lines = out_lines.push("{eff_w} {vh.val}")
+      out_lines = out_lines.push("{vm.val}")
+    }
+    let vrc = read_varint(b, p)
+    let rc_end = vrc.next_pos + vrc.val
+    let row_counts = unpack_delta_ints(b, vrc.next_pos, rc_end)
+    p = rc_end
+    let vnp = read_varint(b, p)
+    let np = vnp.val
+    let vbl = read_varint(b, vnp.next_pos)
+    let planes = decode_rgb_qoi_med(b, vbl.next_pos, vbl.next_pos + vbl.val, np, eff_w)
+    let mut idx = 0
+    for cnt in row_counts {
+      let mut row_parts: List<str> = []
+      let mut j = 0
+      while j < cnt && idx < planes.rs.len() {
+        let rv = planes.rs[idx]
+        let gv = planes.gs[idx]
+        let bv = planes.bs[idx]
+        row_parts = row_parts.push("{rv} {gv} {bv}")
+        idx = idx + 1
+        j = j + 1
+      }
+      out_lines = out_lines.push(row_parts.join(" "))
+    }
+    return out_lines.join("\n")
+  }
+  let qstep = mode
+  let vw = read_varint(b, 2)
+  let eff_w = vw.val
+  let vh = read_varint(b, vw.next_pos)
+  let eff_h = vh.val
+  let mut p = vh.next_pos
+  let mut out_lines: List<str> = []
+  if has_hdr == 1 {
+    let vm = read_varint(b, p)
+    p = vm.next_pos
+    out_lines = out_lines.push("P3")
+    out_lines = out_lines.push("{eff_w} {eff_h}")
+    out_lines = out_lines.push("{vm.val}")
+  }
+  let vrc = read_varint(b, p)
+  let rc_end = vrc.next_pos + vrc.val
+  let row_counts = unpack_delta_ints(b, vrc.next_pos, rc_end)
+  p = rc_end
+  let q_ll = if qstep <= 3 { 1 } else { qstep / 2 }
+  let q_hi = qstep * 2
+  let cw = eff_w / 2
+  let ch = eff_h / 2
+  let vyl = read_varint(b, p)
+  let ys = decode_haar_plane(b, vyl.next_pos, eff_w, eff_h, q_ll, q_hi)
+  p = vyl.next_pos + vyl.val
+  let vcbl = read_varint(b, p)
+  let cb_sub = decode_haar_plane(b, vcbl.next_pos, cw, ch, q_ll, q_hi * 2)
+  p = vcbl.next_pos + vcbl.val
+  let vcrl = read_varint(b, p)
+  let cr_sub = decode_haar_plane(b, vcrl.next_pos, cw, ch, q_ll, q_hi * 2)
+
+  let mut idx = 0
+  let mut y = 0
+  for cnt in row_counts {
+    let mut row_parts: List<str> = []
+    let mut x = 0
+    while x < cnt && idx < ys.len() {
+      let yv = ys[idx]
+      let cidx = (y / 2) * cw + (x / 2)
+      let cbv = cb_sub[cidx] - 128
+      let crv = cr_sub[cidx] - 128
+      let rv = clamp255(yv + ((359 * crv) >> 8))
+      let gv = clamp255(yv - ((88 * cbv + 183 * crv) >> 8))
+      let bv = clamp255(yv + ((454 * cbv) >> 8))
+      row_parts = row_parts.push("{rv} {gv} {bv}")
+      idx = idx + 1
+      x = x + 1
+    }
+    out_lines = out_lines.push(row_parts.join(" "))
+    y = y + 1
+  }
+  out_lines.join("\n")
+}
+
+pub fn classify_teal_test(r: int, g: int, b: int) -> str {
+  classify_rgb(r, g, b)
+}
+
+example classify_teal_test {
+  given (20, 210, 175) -> "color:teal"
+  given (0, 0, 0) -> "color:black"
+}
+
+
+
+
+
+

@@ -1,0 +1,108 @@
+# Brainstorm
+
+**A 100% self-hosted, pure-by-default native LLVM programming language designed for high-speed AI & human software engineering.**
+
+Brainstorm compiles directly to native machine code via LLVM (Perceus ARC memory management, zero GC pauses, incremental `.o` caching, capability-sandboxed I/O) and ships a **graph-first CLI** (`map`, `brief`, `apply`, `search`, `pack`, `embed`) plus **6 built-in native standard libraries**.
+
+---
+
+## Highlights
+
+- **100% Self-Hosted Native LLVM:** Written in Brainstorm, compiled by Brainstorm (`-O3` via Clang/LLD), with a compact C99 runtime (`runtime/bs_rt.c`). Zero Rust/WASM/VM dependencies.
+- **Pure-by-Default + Capability Sandbox:** All `core/` modules are statically enforced pure. Side effects (`Fs`, `Cli`, `Clock`, `Env`, `Http`, `Proc`, `Net`) are allowed only in `boundaries/` modules and explicitly whitelisted in `brainstorm.toml`.
+- **Graph-First CLI:** Plan entire architectures with `brainstorm map --apply`, batch-edit with auto-wired imports via `brainstorm apply --strict --run`, and search large repos with **0 bytes decompressed** via `brainstorm search`.
+- **Batteries-Included `std.*`:** Auto-resolved native libraries for compression (`std.bsc`), embedded SQL/LSM database (`std.db`), HTTP/1.1 web servers (`std.web`), SIMD vector search (`std.vec`), linear-time regex (`std.regex`), and ChaCha20 AEAD encryption (`std.crypto`).
+
+---
+
+## Install
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.ps1 | iex
+```
+
+**macOS / Linux:**
+```sh
+curl -fsSL https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.sh | sh
+```
+
+**Build from Source (Bootstrap with just `clang`):**
+```powershell
+clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -o brainstorm.exe
+.\brainstorm.exe --project . build --release
+```
+
+*Requires [LLVM/Clang](https://llvm.org/) (`winget install LLVM.LLVM` / `brew install llvm` / `sudo apt install clang lld`).*
+
+---
+
+## Quick Example
+
+```brainstorm
+// core/math.bs (pure by default)
+pub fn fib(n: int) -> int {
+  if n <= 1 { return n }
+  let mut a = 0
+  let mut b = 1
+  let mut i = 2
+  while i <= n {
+    let nxt = a + b
+    a = b
+    b = nxt
+    i += 1
+  }
+  b
+}
+
+example fib {
+  given 0 -> 0
+  given 10 -> 55
+}
+```
+
+```brainstorm
+// boundaries/main.bs
+boundary allow { Cli }
+use core.math.fib
+
+pub fn main() -> int {
+  Cli.print("fib(10) = {fib(10)}")
+  0
+}
+```
+
+```powershell
+brainstorm init my-app
+brainstorm --project my-app test --strict
+brainstorm --project my-app run --release
+```
+
+---
+
+## Standard Library (`use std.<pkg>.*`)
+
+| Package | Description | Tests |
+|---|---|---:|
+| **`std.bsc`** | 9-domain compression (Text, Code, JSON, CSV, Log, Image, Video B-frames/DCT, Audio LPC-8/256-pt DCT, Binary) + 0-decode search | 38/38 |
+| **`std.db`** | Crash-safe LSM-Tree + SHA-256 WAL + prefix-compressed SSTable + Mini-SQL (`CREATE`/`INSERT`/`SELECT ... WHERE ... LIMIT`/`UPDATE`/`DELETE`) | 21/21 |
+| **`std.web`** | HTTP/1.1 parser & serializer + `:param` Router + HMAC-SHA256 bearer auth + live TCP server | 21/21 |
+| **`std.vec`** | Flat SIMD `FloatBuf` (`Simd.dot_f64`/`l2_f64`), 8-bit quantized rerank, and NSW graph ANN (99.2% Recall@5 @ 16 µs/query) | 18/18 |
+| **`std.regex`** | Linear-time Thompson NFA regex engine (guaranteed O(N·M), zero ReDoS) | 42/42 |
+| **`std.crypto`** | RFC 8439 ChaCha20 + Encrypt-then-MAC HMAC-SHA256 AEAD (~50 MB/s at `-O3`) | 9/9 |
+
+---
+
+## Documentation
+
+- [Documentation Index](docs/README.md)
+- [Language Reference](docs/language.md) — syntax, types, Perceus ARC, capabilities, `example` tests
+- [CLI & Graph Workflow Guide](docs/cli.md) — `map`, `apply`, `search`, `pack`, `embed`, `build --lib`, error codes
+- [Standard Library Reference](docs/stdlib.md) — built-in types, SIMD/Par, and all 6 `std.*` packages
+- [Compiler & Runtime Architecture](docs/architecture.md) — self-hosting, LLVM IR, `bs_rt.c`, IDE extension
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

@@ -1,0 +1,92 @@
+name: Release Brainstorm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            asset: brainstorm-windows-x86_64.zip
+            ext: .exe
+          - os: ubuntu-latest
+            asset: brainstorm-linux-x86_64.tar.gz
+            ext: ""
+          - os: ubuntu-24.04-arm
+            asset: brainstorm-linux-arm64.tar.gz
+            ext: ""
+          - os: macos-latest
+            asset: brainstorm-macos-arm64.tar.gz
+            ext: ""
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang/LLVM (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Bootstrap Stage-0 & Self-Host Stage-1 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $clang = if (Test-Path "C:\Program Files\LLVM\bin\clang.exe") { "C:\Program Files\LLVM\bin\clang.exe" } else { "clang" }
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime" | Out-Null
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\stdlib" | Out-Null
+          Copy-Item "runtime\bs_rt.c" "$env:USERPROFILE\.brainstorm\runtime\bs_rt.c" -Force
+          Copy-Item -Recurse -Force "stdlib\*" "$env:USERPROFILE\.brainstorm\stdlib\"
+          $lls = Get-ChildItem "bootstrap\*.ll" | ForEach-Object { $_.FullName }
+          & $clang -O3 -Wno-override-module @lls runtime\bs_rt.c -o stage0.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\stage0.exe --project . check
+          .\stage0.exe --project . build --release
+          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto")) {
+            .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          New-Item -ItemType Directory -Force "pkg\runtime", "pkg\stdlib" | Out-Null
+          Copy-Item "dist\brainstorm.exe" "pkg\"
+          Copy-Item "runtime\bs_rt.c" "pkg\runtime\"
+          Copy-Item -Recurse -Force "stdlib\*" "pkg\stdlib\"
+          Copy-Item "SKILL.md", "LICENSE", "README.md" "pkg\"
+          Get-ChildItem "pkg\stdlib" -Recurse -Include ".brainstorm","dist" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path "pkg\*" -DestinationPath "${{ matrix.asset }}" -Force
+
+      - name: Bootstrap Stage-0 & Self-Host Stage-1 (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.brainstorm/runtime" "$HOME/.brainstorm/stdlib"
+          cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
+          cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
+          clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -lm -lpthread -o stage0
+          ./stage0 --project . check
+          ./stage0 --project . build --release
+          BIN=$(ls dist/brainstorm* | head -n 1)
+          chmod +x "$BIN"
+          for pkg in bsc db web vec regex crypto; do
+            "$BIN" --project "stdlib/$pkg" test --strict
+          done
+          mkdir -p pkg/runtime pkg/stdlib
+          cp "$BIN" pkg/brainstorm
+          cp runtime/bs_rt.c pkg/runtime/
+          cp -r stdlib/* pkg/stdlib/
+          cp SKILL.md LICENSE README.md pkg/
+          find pkg/stdlib -type d \( -name ".brainstorm" -o -name "dist" \) -exec rm -rf {} +
+          tar -czf "${{ matrix.asset }}" -C pkg .
+
+      - name: Upload Release Asset
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: ${{ matrix.asset }}

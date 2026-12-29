@@ -1,0 +1,562 @@
+use core.ast.{ModuleSummary, SymSummary}
+
+pub type ApplyOp {
+  kind: str
+  target: str
+  extra: str
+  body: str
+}
+
+pub type MapFileSpec {
+  rel_path: str
+  is_boundary: bool
+  caps: List<str>
+  decls: List<str>
+}
+
+pub fn is_ident_byte(b: int) -> bool {
+  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95
+}
+
+fn count_braces_delta(line: str) -> int {
+  let n = line.len()
+  let mut i = 0
+  let mut in_str = false
+  let mut delta = 0
+  while i < n {
+    let b = line.byte_at(i)
+    if !in_str && b == 47 && i + 1 < n && line.byte_at(i + 1) == 47 {
+      break
+    }
+    if b == 92 && in_str && i + 1 < n {
+      i = i + 2
+      continue
+    }
+    if b == 34 {
+      in_str = !in_str
+    } else if !in_str {
+      if b == 123 {
+        delta = delta + 1
+      } else if b == 125 {
+        delta = delta - 1
+      }
+    }
+    i = i + 1
+  }
+  delta
+}
+
+fn line_declares_symbol(line: str, sym_name: str) -> bool {
+  let t = line.trim()
+  let mut rest = t
+  if rest.starts_with("pub ") {
+    rest = rest.slice(4, rest.len()).trim()
+  }
+  let mut after = ""
+  if rest.starts_with("fn ") {
+    after = rest.slice(3, rest.len()).trim()
+  } else if rest.starts_with("type ") {
+    after = rest.slice(5, rest.len()).trim()
+  } else if rest.starts_with("enum ") {
+    after = rest.slice(5, rest.len()).trim()
+  } else {
+    return false
+  }
+  if !after.starts_with(sym_name) {
+    return false
+  }
+  if after.len() == sym_name.len() {
+    return true
+  }
+  let nxt = after.byte_at(sym_name.len())
+  !is_ident_byte(nxt)
+}
+
+pub fn extract_symbol_source(src: str, sym_name: str) -> str {
+  let lines = src.lines()
+  let n = lines.len()
+  let mut i = 0
+  while i < n {
+    if line_declares_symbol(lines[i], sym_name) {
+      let mut out: List<str> = []
+      let mut depth = 0
+      let mut seen_brace = false
+      while i < n {
+        let ln = lines[i]
+        out = out.push(ln)
+        let d = count_braces_delta(ln)
+        if d > 0 || ln.contains("{") {
+          seen_brace = true
+        }
+        depth = depth + d
+        i = i + 1
+        if seen_brace && depth <= 0 {
+          break
+        }
+        if !seen_brace && ln.trim() == "" {
+          break
+        }
+      }
+      return out.join("\n")
+    }
+    i = i + 1
+  }
+  ""
+}
+
+pub fn splice_put(src: str, sym_name: str, new_code: str) -> str {
+  let lines = src.lines()
+  let n = lines.len()
+  let mut out: List<str> = []
+  let mut replaced = false
+  let mut i = 0
+  while i < n {
+    if !replaced && line_declares_symbol(lines[i], sym_name) {
+      let mut depth = 0
+      let mut seen_brace = false
+      while i < n {
+        let ln = lines[i]
+        let d = count_braces_delta(ln)
+        if d > 0 || ln.contains("{") {
+          seen_brace = true
+        }
+        depth = depth + d
+        i = i + 1
+        if seen_brace && depth <= 0 {
+          break
+        }
+      }
+      out = out.push(new_code.trim())
+      replaced = true
+      continue
+    }
+    out = out.push(lines[i])
+    i = i + 1
+  }
+  if !replaced {
+    if out.len() > 0 && out[out.len() - 1].trim() != "" {
+      out = out.push("")
+    }
+    out = out.push(new_code.trim())
+  }
+  let res = out.join("\n")
+  "{res}\n"
+}
+
+pub fn splice_rm(src: str, sym_name: str) -> str {
+  let lines = src.lines()
+  let n = lines.len()
+  let mut out: List<str> = []
+  let mut i = 0
+  while i < n {
+    if line_declares_symbol(lines[i], sym_name) {
+      let mut depth = 0
+      let mut seen_brace = false
+      while i < n {
+        let ln = lines[i]
+        let d = count_braces_delta(ln)
+        if d > 0 || ln.contains("{") {
+          seen_brace = true
+        }
+        depth = depth + d
+        i = i + 1
+        if seen_brace && depth <= 0 {
+          break
+        }
+      }
+      continue
+    }
+    out = out.push(lines[i])
+    i = i + 1
+  }
+  let res = out.join("\n")
+  "{res}\n"
+}
+
+pub fn rename_in_source(src: str, old_name: str, new_name: str) -> str {
+  let n = src.len()
+  let on = old_name.len()
+  if on == 0 {
+    return src
+  }
+  let mut parts: List<str> = []
+  let mut i = 0
+  let mut in_str = false
+  while i < n {
+    let b = src.byte_at(i)
+    if b == 92 && in_str && i + 1 < n {
+      parts = parts.push(src.slice(i, i + 2))
+      i = i + 2
+      continue
+    }
+    if b == 34 {
+      in_str = !in_str
+      parts = parts.push("\"")
+      i = i + 1
+      continue
+    }
+    if !in_str && i + on <= n && src.slice(i, i + on) == old_name {
+      let left_ok = i == 0 || !is_ident_byte(src.byte_at(i - 1))
+      let right_ok = i + on == n || !is_ident_byte(src.byte_at(i + on))
+      if left_ok && right_ok {
+        parts = parts.push(new_name)
+        i = i + on
+        continue
+      }
+    }
+    parts = parts.push(src.slice(i, i + 1))
+    i = i + 1
+  }
+  parts.join("")
+}
+
+pub fn src_contains_ident(src: str, ident: str) -> bool {
+  let n = src.len()
+  let ilen = ident.len()
+  if ilen == 0 {
+    return false
+  }
+  let mut i = 0
+  let mut in_str = false
+  while i + ilen <= n {
+    let b = src.byte_at(i)
+    if b == 92 && in_str && i + 1 < n {
+      i = i + 2
+      continue
+    }
+    if b == 34 {
+      in_str = !in_str
+      i = i + 1
+      continue
+    }
+    if !in_str && src.slice(i, i + ilen) == ident {
+      let left_ok = i == 0 || !is_ident_byte(src.byte_at(i - 1))
+      let right_ok = i + ilen == n || !is_ident_byte(src.byte_at(i + ilen))
+      if left_ok && right_ok {
+        return true
+      }
+    }
+    i = i + 1
+  }
+  false
+}
+
+pub fn mod_path_from_rel(rel: str) -> str {
+  rel.replace("\\", "/").replace("./", "").replace(".bs", "").replace("/", ".")
+}
+
+pub fn auto_imports_for(rel: str, src: str, mods: List<ModuleSummary>) -> str {
+  let mut needed: List<str> = []
+  for m in mods {
+    if m.rel_path == rel {
+      continue
+    }
+    let mpath = mod_path_from_rel(m.rel_path)
+    let mut syms: List<str> = []
+    for s in m.symbols {
+      if s.is_pub && !line_declares_symbol_anywhere(src, s.name) && src_contains_ident(src, s.name) {
+        if !src.contains("use {mpath}.{s.name}") && !src.contains("{s.name},") && !src.contains(", {s.name}") && !src.contains("\{{s.name}\}") {
+          syms = syms.push(s.name)
+        }
+      }
+    }
+    if syms.len() == 1 {
+      let nm = syms[0]
+      needed = needed.push("use {mpath}.{nm}")
+    } else if syms.len() > 1 {
+      let joined = syms.join(", ")
+      needed = needed.push("use {mpath}.{" + joined + "}")
+    }
+  }
+  if needed.len() == 0 {
+    return src
+  }
+  let hdr = needed.join("\n")
+  let trimmed = src.trim()
+  if trimmed.starts_with("boundary ") {
+    let lines = src.lines()
+    let mut out: List<str> = []
+    let mut inserted = false
+    for ln in lines {
+      out = out.push(ln)
+      if !inserted && ln.trim().starts_with("boundary ") {
+        out = out.push(hdr)
+        inserted = true
+      }
+    }
+    return out.join("\n") + "\n"
+  }
+  "{hdr}\n{src}"
+}
+
+fn line_declares_symbol_anywhere(src: str, sym_name: str) -> bool {
+  for ln in src.lines() {
+    if line_declares_symbol(ln, sym_name) {
+      return true
+    }
+  }
+  false
+}
+
+pub fn parse_apply_ops(raw: str) -> List<ApplyOp> {
+  let lines = raw.lines()
+  let mut ops: List<ApplyOp> = []
+  let mut cur_kind = ""
+  let mut cur_target = ""
+  let mut cur_extra = ""
+  let mut buf: List<str> = []
+  for ln in lines {
+    let t = ln.trim()
+    if t.starts_with("=== ") && t.ends_with(" ===") {
+      if cur_kind != "" {
+        ops = ops.push(ApplyOp { kind: cur_kind, target: cur_target, extra: cur_extra, body: buf.join("\n") })
+      }
+      let inner = t.slice(4, t.len() - 4).trim()
+      let parts = inner.split(" ")
+      cur_kind = if parts.len() >= 1 {
+        parts[0].trim()
+      } else {
+        ""
+      }
+      cur_target = if parts.len() >= 2 {
+        parts[1].trim()
+      } else {
+        ""
+      }
+      cur_extra = if parts.len() >= 3 {
+        parts[2].trim()
+      } else {
+        ""
+      }
+      buf = []
+      continue
+    }
+    if cur_kind != "" {
+      buf = buf.push(ln)
+    }
+  }
+  if cur_kind != "" {
+    ops = ops.push(ApplyOp { kind: cur_kind, target: cur_target, extra: cur_extra, body: buf.join("\n") })
+  }
+  ops
+}
+
+pub fn parse_map_sketch(raw: str) -> List<MapFileSpec> {
+  let lines = raw.lines()
+  let mut out: List<MapFileSpec> = []
+  let mut cur_path = ""
+  let mut cur_boundary = false
+  let mut cur_caps: List<str> = []
+  let mut cur_decls: List<str> = []
+  for ln in lines {
+    let t = ln.trim()
+    if t == "" || t.starts_with("#") || t.starts_with("//") {
+      continue
+    }
+    if !ln.starts_with(" ") && !ln.starts_with("\t") && t.contains(".bs") {
+      if cur_path != "" {
+        out = out.push(MapFileSpec { rel_path: cur_path, is_boundary: cur_boundary, caps: cur_caps, decls: cur_decls })
+      }
+      let parts = t.split("[")
+      cur_path = parts[0].trim()
+      cur_boundary = false
+      cur_caps = []
+      cur_decls = []
+      if parts.len() >= 2 {
+        let tag = parts[1].replace("]", "").trim()
+        if tag.starts_with("boundary:") {
+          cur_boundary = true
+          let cap_str = tag.slice(9, tag.len()).trim()
+          for cp in cap_str.split(",") {
+            let c = cp.trim()
+            if c != "" {
+              cur_caps = cur_caps.push(c)
+            }
+          }
+        }
+      }
+      continue
+    }
+    if cur_path != "" {
+      cur_decls = cur_decls.push(t)
+    }
+  }
+  if cur_path != "" {
+    out = out.push(MapFileSpec { rel_path: cur_path, is_boundary: cur_boundary, caps: cur_caps, decls: cur_decls })
+  }
+  out
+}
+
+pub fn materialize_map_file(spec: MapFileSpec) -> str {
+  let mut lines: List<str> = []
+  if spec.is_boundary {
+    let caps_joined = spec.caps.join(", ")
+    lines = lines.push("boundary allow { {caps_joined} }")
+    lines = lines.push("")
+  }
+  for d in spec.decls {
+    let t = d.trim()
+    if t.starts_with("pub fn ") || t.starts_with("fn ") {
+      let sig = if t.contains("->") {
+        t
+      } else {
+        "{t} -> ()"
+      }
+      lines = lines.push("{sig} {")
+      lines = lines.push("  todo(\"implement\")")
+      lines = lines.push("}")
+      lines = lines.push("")
+    } else if t.starts_with("pub type ") || t.starts_with("type ") {
+      lines = lines.push("{t} {")
+      lines = lines.push("  id: int")
+      lines = lines.push("}")
+      lines = lines.push("")
+    } else if t.starts_with("pub enum ") || t.starts_with("enum ") {
+      lines = lines.push("{t} {")
+      lines = lines.push("  Default")
+      lines = lines.push("}")
+      lines = lines.push("")
+    }
+  }
+  lines.join("\n")
+}
+
+pub fn show_symbol_report(mods: List<ModuleSummary>, raw_sources: Map<str, str>, query: str) -> str {
+  let mut target_file = ""
+  let mut target_sym = query
+  if query.contains("::") {
+    let parts = query.split("::")
+    target_file = parts[0].trim()
+    target_sym = parts[1].trim()
+  }
+  for m in mods {
+    if target_file != "" && m.rel_path != target_file {
+      continue
+    }
+    for s in m.symbols {
+      if s.name == target_sym {
+        let src = raw_sources.get(m.rel_path) ?? ""
+        let body = extract_symbol_source(src, s.name)
+        let mut out: List<str> = []
+        out = out.push("=== {m.rel_path}::{s.name} ===")
+        out = out.push(body)
+        if s.calls.len() > 0 {
+          out = out.push("")
+          out = out.push("=== CALLEES ===")
+          for c in s.calls {
+            for om in mods {
+              for os in om.symbols {
+                if os.name == c {
+                  out = out.push("  {om.rel_path}::{os.signature}")
+                }
+              }
+            }
+          }
+        }
+        return out.join("\n")
+      }
+    }
+  }
+  "Symbol not found: {query}"
+}
+
+pub fn impact_symbol_report(mods: List<ModuleSummary>, query: str) -> str {
+  let mut sym = query
+  if query.contains("::") {
+    let parts = query.split("::")
+    sym = parts[1].trim()
+  }
+  let mut direct: List<str> = []
+  for m in mods {
+    for s in m.symbols {
+      for c in s.calls {
+        if c == sym {
+          direct = direct.push("{m.rel_path}::{s.name}")
+          break
+        }
+      }
+    }
+  }
+  let mut out: List<str> = []
+  out = out.push("Impact for {query}:")
+  if direct.len() == 0 {
+    out = out.push("  (no callers)")
+  } else {
+    for d in direct {
+      out = out.push("  caller: {d}")
+    }
+  }
+  out.join("\n")
+}
+
+pub fn count_callers(mods: List<ModuleSummary>, sym_name: str) -> int {
+  let mut total = 0
+  for m in mods {
+    for s in m.symbols {
+      if s.name == sym_name {
+        continue
+      }
+      for c in s.calls {
+        if c == sym_name {
+          total = total + 1
+          break
+        }
+      }
+    }
+  }
+  total
+}
+
+pub fn format_bs_source(src: str) -> str {
+  let lines = src.lines()
+  let mut out: List<str> = []
+  let mut indent = 0
+  for raw in lines {
+    let t = raw.trim()
+    if t == "" {
+      out = out.push("")
+      continue
+    }
+    if t.starts_with("}") && indent > 0 {
+      indent = indent - 1
+    }
+    let mut pad = ""
+    let mut k = 0
+    while k < indent {
+      pad = "{pad}  "
+      k = k + 1
+    }
+    out = out.push("{pad}{t}")
+    let d = count_braces_delta(t)
+    if t.starts_with("}") {
+      indent = indent + d + 1
+    } else {
+      indent = indent + d
+    }
+    if indent < 0 {
+      indent = 0
+    }
+  }
+  let joined = out.join("\n").trim()
+  "{joined}\n"
+}
+
+pub fn scaffold_toml(name: str) -> str {
+  "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nentry = \"boundaries/main.bs\"\n\n[capabilities]\ncli = true\n"
+}
+
+pub fn scaffold_core_bs() -> str {
+  "pub fn greet(name: str) -> str {\n  \"Hello, {name}!\"\n}\n\nexample greet {\n  given (\"Brainstorm\") -> \"Hello, Brainstorm!\"\n}\n"
+}
+
+pub fn scaffold_main_bs() -> str {
+  "boundary allow { Cli }\nuse core.hello.greet\n\npub fn main() -> int {\n  let who = Cli.arg(0) ?? \"World\"\n  Cli.print(greet(who))\n  0\n}\n"
+}
+
+example splice_put {
+  given ("pub fn a() -> int {\n  1\n}\n", "a", "pub fn a() -> int {\n  2\n}") -> "pub fn a() -> int {\n  2\n}\n"
+}
+
+example rename_in_source {
+  given ("fn foo(x: int) -> int { foo(x) }", "foo", "bar") -> "fn bar(x: int) -> int { bar(x) }"
+}

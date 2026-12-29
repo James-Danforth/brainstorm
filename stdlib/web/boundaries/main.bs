@@ -1,0 +1,198 @@
+boundary allow { Net, Cli, Clock }
+use core.http.header_get
+use core.auth.{sign_token, verify_token, extract_bearer, generate_session_id}
+use core.http.{HttpRes, ok_json, err_json, echo_json, with_header, parse_http_request, format_http_response}
+use core.router.{Route, match_route}
+
+fn app_routes() -> List<Route> {
+  [
+    Route { method: "GET", pattern: "/health", handler_name: "health" },
+    Route { method: "GET", pattern: "/users/:id", handler_name: "get_user" },
+    Route { method: "GET", pattern: "/auth/verify", handler_name: "auth_verify" },
+    Route { method: "POST", pattern: "/echo", handler_name: "echo" },
+  ]
+}
+
+fn dispatch(req: HttpReq, secret: str, now_unix: int) -> HttpRes {
+  let routes = app_routes()
+  let m = match_route(routes, req.method, req.path)
+  if !m.matched {
+    return err_json(404, "route not found: " + req.path)
+  }
+  if m.handler == "health" {
+    return ok_json("{\"status\":\"ok\",\"service\":\"std.web\",\"time\":" + "{now_unix}" + "}")
+  }
+  if m.handler == "get_user" {
+    let uid = m.params.get("id") ?? ""
+    let safe_id = Json.escape(uid)
+    return ok_json("{\"id\":\"" + safe_id + "\",\"name\":\"user_" + safe_id + "\"}")
+  }
+  if m.handler == "echo" {
+    return echo_json(req.body)
+  }
+  if m.handler == "auth_verify" {
+    match extract_bearer(req.headers) {
+      Option.None => { return err_json(401, "missing bearer token") },
+      Option.Some(tok) => {
+        match verify_token(secret, tok) {
+          Option.None => { return err_json(401, "invalid bearer token") },
+          Option.Some(payload) => {
+            let safe_payload = Json.escape(payload)
+            return ok_json("{\"valid\":true,\"payload\":\"" + safe_payload + "\"}")
+          },
+        }
+      },
+    }
+  }
+  err_json(500, "unhandled route")
+}
+
+fn handle_timed(req: HttpReq, secret: str) -> HttpRes {
+  let t0 = Clock.now_ms()
+  let now = Clock.now_unix()
+  let res = dispatch(req, secret, now)
+  let elapsed = Clock.now_ms() - t0
+  with_header(res, "X-Response-Ms", "{elapsed}")
+}
+
+fn run_demo() -> int {
+  let secret = "std-web-demo-secret"
+  let sid = generate_session_id()
+  let token = sign_token(secret, "alice@example.com")
+
+  let raw_user_req = "GET /users/42?verbose=1 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n"
+  let user_req = parse_http_request(raw_user_req)
+  let user_res = handle_timed(user_req, secret)
+  let user_wire = format_http_response(user_res)
+  let wire_len = user_wire.len()
+
+  let raw_auth_ok = "GET /auth/verify HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nAuthorization: Bearer " + token + "\r\n\r\n"
+  let auth_ok_res = handle_timed(parse_http_request(raw_auth_ok), secret)
+
+  let tampered = "bob@example.com" + token.slice(17, token.len())
+  let raw_auth_bad = "GET /auth/verify HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nAuthorization: Bearer " + tampered + "\r\n\r\n"
+  let auth_bad_res = handle_timed(parse_http_request(raw_auth_bad), secret)
+
+  let raw_echo_ok = "POST /echo HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Type: application/json\r\n\r\n{\"message\":\"hello\",\"from\":\"ada\"}"
+  let echo_ok_res = handle_timed(parse_http_request(raw_echo_ok), secret)
+
+  let raw_echo_bad = "POST /echo HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Type: application/json\r\n\r\n{not-json"
+  let echo_bad_res = handle_timed(parse_http_request(raw_echo_bad), secret)
+
+  let has_timing = user_wire.contains("X-Response-Ms:")
+
+  Cli.print("[std.web demo] session_id={sid}")
+  Cli.print("[std.web demo] GET /users/42 -> status={user_res.status} body={user_res.body}")
+  Cli.print("[std.web demo] GET /auth/verify (valid) -> status={auth_ok_res.status} body={auth_ok_res.body}")
+  Cli.print("[std.web demo] GET /auth/verify (tampered) -> status={auth_bad_res.status} body={auth_bad_res.body}")
+  Cli.print("[std.web demo] POST /echo (valid) -> status={echo_ok_res.status} body={echo_ok_res.body}")
+  Cli.print("[std.web demo] POST /echo (invalid) -> status={echo_bad_res.status} body={echo_bad_res.body}")
+  Cli.print("[std.web demo] wire_bytes={wire_len} has_timing={has_timing}")
+
+  if user_res.status == 200 && auth_ok_res.status == 200 && auth_bad_res.status == 401 && echo_ok_res.status == 200 && echo_bad_res.status == 400 && has_timing {
+    0
+  } else {
+    1
+  }
+}
+
+fn read_full_http(client_fd: int) -> str {
+  let mut buf = ""
+  match Net.read(client_fd, 65536) {
+    Result.Ok(chunk) => {
+      buf = chunk
+    },
+    Result.Err(_) => {
+      return ""
+    },
+  }
+  if buf.len() == 0 {
+    return ""
+  }
+  let mut sep = buf.index_of("\r\n\r\n")
+  let mut sep_len = 4
+  if sep < 0 {
+    sep = buf.index_of("\n\n")
+    sep_len = 2
+  }
+  if sep < 0 {
+    return buf
+  }
+  let req = parse_http_request(buf)
+  let cl_str = header_get(req, "content-length") ?? "0"
+  let want = cl_str.to_int() ?? 0
+  let mut have = buf.len() - (sep + sep_len)
+  while have < want {
+    let rem = want - have
+    match Net.read(client_fd, rem) {
+      Result.Ok(more) => {
+        if more.len() == 0 {
+          break
+        }
+        buf = buf + more
+        have += more.len()
+      },
+      Result.Err(_) => {
+        break
+      },
+    }
+  }
+  buf
+}
+
+fn run_server(port: int) -> int {
+  let secret = "std-web-demo-secret"
+  match Net.listen(port) {
+    Result.Err(e) => {
+      Cli.print("listen failed: {e}")
+      1
+    },
+    Result.Ok(server_fd) => {
+      let demo_tok = sign_token(secret, "admin")
+      Cli.print("std.web listening on http://127.0.0.1:{port}")
+      Cli.print("sample bearer token: {demo_tok}")
+      let mut running = true
+      while running {
+        match Net.accept(server_fd) {
+          Result.Err(e) => {
+            Cli.print("accept error: {e}")
+            running = false
+          },
+          Result.Ok(client_fd) => {
+            let raw = read_full_http(client_fd)
+            if raw.len() > 0 {
+              let req = parse_http_request(raw)
+              let res = handle_timed(req, secret)
+              let wire = format_http_response(res)
+              let _ = Net.write(client_fd, wire)
+            }
+            Net.close(client_fd)
+          },
+        }
+      }
+      Net.close(server_fd)
+      0
+    },
+  }
+}
+
+pub fn main() -> int {
+  match Cli.arg(0) {
+    Option.Some(cmd) => {
+      if cmd == "serve" {
+        let port = match Cli.arg(1) {
+          Option.Some(p_str) => p_str.to_int() ?? 8080,
+          Option.None => 8080,
+        }
+        run_server(port)
+      } else {
+        run_demo()
+      }
+    },
+    Option.None => run_demo(),
+  }
+}
+
+
+
+

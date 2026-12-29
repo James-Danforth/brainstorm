@@ -1,0 +1,97 @@
+boundary allow { Cli, Clock }
+use core.aead.{constant_time_eq, derive_key_bytes, aead_encrypt, aead_decrypt, seal_text, open_text}
+use core.chacha20.hex_to_bytes
+
+pub fn main() -> int {
+  Cli.print("=== Brainstorm std.crypto (ChaCha20-HMAC-SHA256 AEAD) ===")
+
+  // 1. Allocate deterministic 64 KB buffer
+  let buf_size = 65536
+  let plain = Bytes.alloc(buf_size)
+  let mut i = 0
+  while i < buf_size {
+    plain.set(i, (i * 31 + 17) & 255)
+    i += 1
+  }
+
+  let key = derive_key_bytes("benchmark-master-secret", "std.crypto.bench", 64)
+  let nonce = hex_to_bytes("00112233445566778899aabb")
+  let aad = "std.crypto:bench:64kb"
+
+  // 2. Single 64 KB encrypt + decrypt correctness check
+  let t0 = Clock.now_ms()
+  let sealed = aead_encrypt(key, nonce, plain, aad)
+  let t1 = Clock.now_ms()
+  let dec_res = aead_decrypt(key, sealed, aad)
+  let t2 = Clock.now_ms()
+
+  let mut roundtrip_ok = false
+  match dec_res {
+    Ok(recovered) => {
+      roundtrip_ok = constant_time_eq(plain, recovered)
+    },
+    Err(_e) => {
+      roundtrip_ok = false
+    },
+  }
+  Cli.print("64 KB AEAD roundtrip ok={roundtrip_ok} (sealed={sealed.len()} bytes, enc={t1 - t0}ms, dec={t2 - t1}ms)")
+
+  // 3. Throughput benchmark: 64 iterations x 64 KB = 4 MB
+  let iters = 64
+  let total_bytes = buf_size * iters
+  let bench_start = Clock.now_ms()
+  let mut checksum = 0
+  let mut k = 0
+  while k < iters {
+    let s = aead_encrypt(key, nonce, plain, aad)
+    checksum = checksum ^ s.get(s.len() - 1)
+    k += 1
+  }
+  let enc_ms = Clock.now_ms() - bench_start
+
+  let dec_start = Clock.now_ms()
+  let mut dec_ok_count = 0
+  k = 0
+  while k < iters {
+    match aead_decrypt(key, sealed, aad) {
+      Ok(_pt) => { dec_ok_count += 1 },
+      Err(_e) => {},
+    }
+    k += 1
+  }
+  let dec_ms = Clock.now_ms() - dec_start
+
+  let enc_ms_safe = if enc_ms > 0 { enc_ms } else { 1 }
+  let dec_ms_safe = if dec_ms > 0 { dec_ms } else { 1 }
+  let enc_mb_s = (total_bytes.to_float() / 1048576.0) / (enc_ms_safe.to_float() / 1000.0)
+  let dec_mb_s = (total_bytes.to_float() / 1048576.0) / (dec_ms_safe.to_float() / 1000.0)
+  Cli.print("Encrypt throughput ({iters}x64KB = 4 MB): {enc_ms} ms (~{enc_mb_s} MB/s, tag_xor={checksum})")
+  Cli.print("Decrypt throughput ({iters}x64KB = 4 MB): {dec_ms} ms (~{dec_mb_s} MB/s, verified={dec_ok_count}/{iters})")
+
+  // 4. Tamper rejection checks
+  let tampered_ct = sealed.slice(0, sealed.len())
+  tampered_ct.set(100, (tampered_ct.get(100) ^ 1) & 255)
+  let ct_rejected = match aead_decrypt(key, tampered_ct, aad) {
+    Ok(_p) => false,
+    Err(e) => e == "authentication failed",
+  }
+  let aad_rejected = match aead_decrypt(key, sealed, "tampered-aad") {
+    Ok(_p) => false,
+    Err(e) => e == "authentication failed",
+  }
+  Cli.print("Tamper rejection: ciphertext_flip_rejected={ct_rejected}, aad_mismatch_rejected={aad_rejected}")
+
+  // 5. High-level seal_text / open_text demo
+  let bundle = seal_text("demo-pass", "Authenticated text with random 12-byte nonce!", "msg:1")
+  let opened = match open_text("demo-pass", bundle, "msg:1") {
+    Ok(s) => s,
+    Err(e) => "ERR:{e}",
+  }
+  Cli.print("seal_text/open_text: len={bundle.len()} hex chars -> '{opened}'")
+
+  if roundtrip_ok && ct_rejected && aad_rejected && dec_ok_count == iters {
+    return 0
+  }
+  1
+}
+

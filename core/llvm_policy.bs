@@ -1,0 +1,243 @@
+use core.manifest.ManifestInfo
+
+fn hex_digit(n: int) -> str {
+  match n {
+    0 => "0"
+    1 => "1"
+    2 => "2"
+    3 => "3"
+    4 => "4"
+    5 => "5"
+    6 => "6"
+    7 => "7"
+    8 => "8"
+    9 => "9"
+    10 => "A"
+    11 => "B"
+    12 => "C"
+    13 => "D"
+    14 => "E"
+    _ => "F"
+  }
+}
+
+pub fn llvm_escape_bytes(s: str) -> str {
+  let n = s.len()
+  let mut parts: List<str> = []
+  let mut i = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b >= 32 && b <= 126 && b != 34 && b != 92 {
+      parts = parts.push(s.slice(i, i + 1))
+    } else {
+      let hi = hex_digit(b >> 4 & 15)
+      let lo = hex_digit(b & 15)
+      parts = parts.push("\\" + hi + lo)
+    }
+    i = i + 1
+  }
+  parts = parts.push("\\00")
+  parts.join("")
+}
+
+pub fn safe_mod_name(rel: str) -> str {
+  rel.replace("/", "_").replace("\\", "_").replace(".", "_")
+}
+
+pub fn ty_to_ll(ty: str) -> str {
+  if ty == "int" || ty == "Unit" {
+    return "i64"
+  }
+  if ty == "float" {
+    return "double"
+  }
+  if ty == "bool" {
+    return "i1"
+  }
+  "ptr"
+}
+
+pub fn ll_zero(ll: str) -> str {
+  if ll == "double" {
+    return "0.0"
+  }
+  if ll == "i1" {
+    return "false"
+  }
+  if ll == "ptr" {
+    return "null"
+  }
+  "0"
+}
+
+fn emit_str_array(prefix: str, items: List<str>) -> str {
+  let mut lines: List<str> = []
+  let n = items.len()
+  let mut i = 0
+  while i < n {
+    let it = items[i]
+    let esc = llvm_escape_bytes(it)
+    let blen = it.len() + 1
+    lines = lines.push("@{prefix}_{i} = private constant [{blen} x i8] c\"{esc}\"")
+    i = i + 1
+  }
+  let arr_len = if n > 0 {
+    n
+  } else {
+    1
+  }
+  let mut elems: List<str> = []
+  if n == 0 {
+    elems = elems.push("ptr null")
+  } else {
+    let mut j = 0
+    while j < n {
+      elems = elems.push("ptr @{prefix}_{j}")
+      j = j + 1
+    }
+  }
+  let el_str = elems.join(", ")
+  lines = lines.push("@{prefix} = constant [{arr_len} x ptr] [{el_str}]")
+  lines = lines.push("@{prefix}_LEN = constant i64 {n}")
+  lines.join("\n")
+}
+
+pub fn emit_policy_ll(m: ManifestInfo) -> str {
+  let mut parts: List<str> = []
+  parts = parts.push("; Brainstorm self-hosted baked capability policy")
+  let cli_v = if m.cli {
+    1
+  } else {
+    0
+  }
+  let clk_v = if m.clock {
+    1
+  } else {
+    0
+  }
+  let net_v = if m.net { 1 } else { 0 }
+  parts = parts.push("@BS_POLICY_CLI = constant i64 {cli_v}")
+  parts = parts.push("@BS_POLICY_CLOCK = constant i64 {clk_v}")
+  parts = parts.push("@BS_POLICY_NET = constant i64 {net_v}")
+  parts = parts.push(emit_str_array("BS_POLICY_FS_READ", m.fs_read))
+  parts = parts.push(emit_str_array("BS_POLICY_FS_WRITE", m.fs_write))
+  parts = parts.push(emit_str_array("BS_POLICY_ENV", m.env_vars))
+  parts = parts.push(emit_str_array("BS_POLICY_HTTP", m.http_hosts))
+  parts = parts.push(emit_str_array("BS_POLICY_PROC", m.proc_cmds))
+  parts.join("\n")
+}
+
+pub fn emit_runtime_decls() -> str {
+  let mut d: List<str> = []
+  d = d.push("; Brainstorm self-hosted LLVM IR")
+  d = d.push("declare ptr @bs_alloc(i32, i32, i64)")
+  d = d.push("declare void @bs_inc_rc(ptr)")
+  d = d.push("declare void @bs_dec_rc(ptr)")
+  d = d.push("declare ptr @bs_record_reuse(ptr, i64)")
+  d = d.push("declare ptr @bs_enum_new(i64, i64)")
+  d = d.push("declare ptr @bs_list_alloc(i64)")
+  d = d.push("declare ptr @bs_list_push(ptr, i64)")
+  d = d.push("declare ptr @bs_list_join(ptr, ptr)")
+  d = d.push("declare ptr @bs_str_new(ptr, i64)")
+  d = d.push("declare ptr @bs_str_concat(ptr, ptr)")
+  d = d.push("declare i8 @bs_str_eq(ptr, ptr)")
+  d = d.push("declare i64 @bs_str_len(ptr)")
+  d = d.push("declare ptr @bs_str_trim(ptr)")
+  d = d.push("declare ptr @bs_str_upper(ptr)")
+  d = d.push("declare ptr @bs_str_lower(ptr)")
+  d = d.push("declare i8 @bs_str_contains(ptr, ptr)")
+  d = d.push("declare i8 @bs_str_starts_with(ptr, ptr)")
+  d = d.push("declare i8 @bs_str_ends_with(ptr, ptr)")
+  d = d.push("declare ptr @bs_str_slice(ptr, i64, i64)")
+  d = d.push("declare ptr @bs_str_replace(ptr, ptr, ptr)")
+  d = d.push("declare i64 @bs_str_index_of(ptr, ptr)")
+  d = d.push("declare i64 @bs_str_last_index_of(ptr, ptr)")
+  d = d.push("declare ptr @bs_str_split(ptr, ptr)")
+  d = d.push("declare ptr @bs_str_lines(ptr)")
+  d = d.push("declare ptr @bs_str_to_int(ptr)")
+  d = d.push("declare ptr @bs_int_to_str(i64)")
+  d = d.push("declare ptr @bs_bool_to_str(i8)")
+  d = d.push("declare ptr @bs_float_to_str(double)")
+  d = d.push("declare ptr @bs_bytes_from_str(ptr)")
+  d = d.push("declare ptr @bs_bytes_slice(ptr, i64, i64)")
+  d = d.push("declare ptr @bs_bytes_append(ptr, ptr)")
+  d = d.push("declare i64 @bs_bytes_read_i32(ptr, i64)")
+  d = d.push("declare void @bs_bytes_write_i32(ptr, i64, i64)")
+  d = d.push("declare ptr @bs_intbuf_from_list(ptr)")
+  d = d.push("declare ptr @bs_floatbuf_from_list(ptr)")
+  d = d.push("declare ptr @bs_bytebuf_new()")
+  d = d.push("declare void @bs_bytebuf_push(ptr, i64)")
+  d = d.push("declare void @bs_bytebuf_push_bytes(ptr, ptr)")
+  d = d.push("declare i64 @bs_bytebuf_len(ptr)")
+  d = d.push("declare ptr @bs_bytebuf_to_bytes(ptr)")
+  d = d.push("declare ptr @bs_bytebuf_to_list(ptr)")
+  d = d.push("declare i64 @bs_simd_dot_i64(ptr, ptr, i64, i64, i64)")
+  d = d.push("declare i64 @bs_simd_dot_i8(ptr, ptr, i64, i64, i64)")
+  d = d.push("declare i64 @bs_simd_sad_u8(ptr, ptr, i64, i64, i64)")
+  d = d.push("declare void @bs_simd_add_i64(ptr, ptr, ptr, i64)")
+  d = d.push("declare i64 @bs_par_num_cpus()")
+  d = d.push("declare ptr @bs_par_map_int(ptr, ptr)")
+  d = d.push("declare ptr @bs_intmap_new()")
+  d = d.push("declare ptr @bs_intmap_set(ptr, i64, i64)")
+  d = d.push("declare ptr @bs_intmap_get(ptr, i64)")
+  d = d.push("declare i8 @bs_intmap_has(ptr, i64)")
+  d = d.push("declare ptr @bs_intmap_remove(ptr, i64)")
+  d = d.push("declare i64 @bs_intmap_len(ptr)")
+  d = d.push("declare ptr @bs_intmap_keys(ptr)")
+  d = d.push("declare ptr @bs_map_new()")
+  d = d.push("declare ptr @bs_map_set(ptr, ptr, i64)")
+  d = d.push("declare ptr @bs_map_remove(ptr, ptr)")
+  d = d.push("declare ptr @bs_map_get(ptr, ptr)")
+  d = d.push("declare i8 @bs_map_has(ptr, ptr)")
+  d = d.push("declare i64 @bs_map_len(ptr)")
+  d = d.push("declare ptr @bs_map_keys(ptr)")
+  d = d.push("declare i8 @bs_json_is_valid(ptr)")
+  d = d.push("declare ptr @bs_json_get_str(ptr, ptr)")
+  d = d.push("declare ptr @bs_json_get_int(ptr, ptr)")
+  d = d.push("declare ptr @bs_json_get_bool(ptr, ptr)")
+  d = d.push("declare ptr @bs_json_get_list(ptr, ptr)")
+  d = d.push("declare ptr @bs_json_escape(ptr)")
+  d = d.push("declare void @bs_cli_print(ptr)")
+  d = d.push("declare ptr @bs_cli_arg(i64)")
+  d = d.push("declare ptr @bs_cli_args()")
+  d = d.push("declare ptr @bs_cli_read_stdin()")
+  d = d.push("declare i64 @bs_clock_now_unix()")
+  d = d.push("declare i64 @bs_clock_now_ms()")
+  d = d.push("declare ptr @bs_fs_read(ptr)")
+  d = d.push("declare ptr @bs_fs_write(ptr, ptr)")
+  d = d.push("declare ptr @bs_fs_append(ptr, ptr)")
+  d = d.push("declare ptr @bs_fs_read_bytes(ptr)")
+  d = d.push("declare ptr @bs_fs_write_bytes(ptr, ptr)")
+  d = d.push("declare i8 @bs_fs_exists(ptr)")
+  d = d.push("declare i8 @bs_fs_is_dir(ptr)")
+  d = d.push("declare ptr @bs_fs_list_dir(ptr)")
+  d = d.push("declare ptr @bs_fs_mkdir(ptr)")
+  d = d.push("declare ptr @bs_fs_remove(ptr)")
+  d = d.push("declare ptr @bs_env_get(ptr)")
+  d = d.push("declare ptr @bs_proc_exec(ptr, ptr)")
+  d = d.push("declare ptr @bs_http_get(ptr)")
+  d = d.push("declare ptr @bs_http_post_json(ptr, ptr)")
+  d = d.push("declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)")
+  d = d.push("declare ptr @bs_sha256(ptr)")
+  d = d.push("declare ptr @bs_crypto_hmac_sha256(ptr, ptr)")
+  d = d.push("declare ptr @bs_crypto_random_hex(i64)")
+  d = d.push("declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)")
+  d = d.push("declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)")
+  d = d.push("declare ptr @bs_net_listen(i64)")
+  d = d.push("declare ptr @bs_net_listen_addr(ptr, i64)")
+  d = d.push("declare ptr @bs_net_accept(i64)")
+  d = d.push("declare ptr @bs_net_read(i64, i64)")
+  d = d.push("declare ptr @bs_net_write(i64, ptr)")
+  d = d.push("declare void @bs_net_close(i64)")
+  d = d.push("declare void @bs_todo(ptr)")
+  d = d.push("declare double @llvm.sqrt.f64(double)")
+  d = d.push("declare double @llvm.fabs.f64(double)")
+  d = d.push("declare double @llvm.log.f64(double)")
+  d = d.push("declare double @llvm.log2.f64(double)")
+  d = d.push("declare double @llvm.exp.f64(double)")
+  d.join("\n")
+}
+
+example llvm_escape_bytes {
+  given "hi\n" -> "hi\\0A\\00"
+}

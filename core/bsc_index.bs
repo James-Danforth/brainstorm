@@ -1,0 +1,382 @@
+// Built-in BSC Index (zero-decompression search), .bspkg packer, and asset embedder
+
+fn bsi_push_varint(bb: ByteBuf, n_in: int) -> Unit {
+  let mut n = if n_in < 0 { 0 } else { n_in }
+  while n >= 128 {
+    bb.push((n & 127) | 128)
+    n = n >> 7
+  }
+  bb.push(n & 127)
+}
+
+type BsiVar {
+  val: int
+  next_pos: int
+}
+
+fn bsi_read_varint(raw: Bytes, pos: int) -> BsiVar {
+  let mut v = 0
+  let mut sh = 0
+  let mut p = pos
+  let n = raw.len()
+  while p < n {
+    let b = raw.get(p)
+    v = v | ((b & 127) << sh)
+    p += 1
+    if (b & 128) == 0 {
+      break
+    }
+    sh += 7
+  }
+  BsiVar { val: v, next_pos: p }
+}
+
+fn bsi_push_str(bb: ByteBuf, s: str) -> Unit {
+  let bs = Bytes.from_str(s)
+  bsi_push_varint(bb, bs.len())
+  bb.push_bytes(bs)
+}
+
+type BsiStr {
+  val: str
+  next_pos: int
+}
+
+fn bsi_read_str(raw: Bytes, pos: int) -> BsiStr {
+  let vl = bsi_read_varint(raw, pos)
+  let sl = raw.slice(vl.next_pos, vl.next_pos + vl.val)
+  BsiStr { val: sl.to_str(), next_pos: vl.next_pos + vl.val }
+}
+
+fn bsi_is_ident(b: int) -> bool {
+  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95
+}
+
+fn bsi_extract_tokens(line: str) -> List<str> {
+  let mut out: List<str> = []
+  let n = line.len()
+  let mut i = 0
+  while i < n {
+    if bsi_is_ident(line.byte_at(i)) {
+      let s = i
+      while i < n && bsi_is_ident(line.byte_at(i)) {
+        i += 1
+      }
+      if i - s >= 2 {
+        out = out.push(line.slice(s, i).to_lower())
+      }
+    } else {
+      i += 1
+    }
+  }
+  out
+}
+
+// ---------- 1. Zero-Decompression Codebase Index (.brainstorm/index.bsc) ----------
+pub fn build_index_bsc(sources: Map<str, str>) -> Bytes {
+  let files = sources.keys()
+  let mut postings: Map<str, List<int>> = Map.new()
+  let mut fid = 0
+  while fid < files.len() {
+    let f = files[fid]
+    let src = sources.get(f) ?? ""
+    let lines = src.lines()
+    let mut ln = 0
+    while ln < lines.len() {
+      let toks = bsi_extract_tokens(lines[ln])
+      let mut seen: Map<str, int> = Map.new()
+      for t in toks {
+        if !seen.has(t) {
+          seen = seen.set(t, 1)
+          let packed = (fid << 20) | (ln + 1)
+          match postings.get(t) {
+            Some(xs) => {
+              postings = postings.set(t, xs.push(packed))
+            }
+            None => {
+              postings = postings.set(t, [packed])
+            }
+          }
+        }
+      }
+      ln += 1
+    }
+    fid += 1
+  }
+
+  let bb = ByteBuf.new()
+  bb.push_bytes(Bytes.from_str("BSI1"))
+  bsi_push_varint(bb, files.len())
+  for f in files {
+    bsi_push_str(bb, f)
+  }
+  let terms = postings.keys()
+  bsi_push_varint(bb, terms.len())
+  for term in terms {
+    bsi_push_str(bb, term)
+    let xs: List<int> = postings.get(term) ?? []
+    bsi_push_varint(bb, xs.len())
+    let mut prev = 0
+    for p in xs {
+      bsi_push_varint(bb, p - prev)
+      prev = p
+    }
+  }
+  bb.to_bytes()
+}
+
+pub fn search_index_bsc(idx: Bytes, query: str) -> List<str> {
+  if idx.len() < 4 || idx.slice(0, 4).to_str() != "BSI1" {
+    return []
+  }
+  let q = query.trim().to_lower()
+  if q == "" {
+    return []
+  }
+  let vf = bsi_read_varint(idx, 4)
+  let mut pos = vf.next_pos
+  let mut files: List<str> = []
+  let mut i = 0
+  while i < vf.val {
+    let sf = bsi_read_str(idx, pos)
+    files = files.push(sf.val)
+    pos = sf.next_pos
+    i += 1
+  }
+  let vt = bsi_read_varint(idx, pos)
+  pos = vt.next_pos
+  let mut hits: List<str> = []
+  let mut t = 0
+  while t < vt.val {
+    let st = bsi_read_str(idx, pos)
+    let term = st.val
+    let vc = bsi_read_varint(idx, st.next_pos)
+    pos = vc.next_pos
+    let is_match = term == q || term.contains(q)
+    let mut prev = 0
+    let mut k = 0
+    while k < vc.val {
+      let vd = bsi_read_varint(idx, pos)
+      pos = vd.next_pos
+      prev += vd.val
+      if is_match {
+        let fid = prev >> 20
+        let lno = prev & 1048575
+        if fid >= 0 && fid < files.len() {
+          let fname = files[fid]
+          hits = hits.push("{fname}:{lno} ({term})")
+        }
+      }
+      k += 1
+    }
+    t += 1
+  }
+  hits
+}
+
+// ---------- 2. Fast Byte LZ77 Codec (for .bspkg & embed) ----------
+pub fn bsi_lz77_compress(raw: Bytes) -> Bytes {
+  let n = raw.len()
+  let bb = ByteBuf.new()
+  bsi_push_varint(bb, n)
+  let head = IntBuf.alloc(4096)
+  let mut hi = 0
+  while hi < 4096 {
+    head.set(hi, -1)
+    hi += 1
+  }
+  let mut i = 0
+  while i < n {
+    let mut best_len = 0
+    let mut best_dist = 0
+    if i + 3 < n {
+      let h = ((raw.get(i) * 31 + raw.get(i + 1) * 17 + raw.get(i + 2)) & 4095)
+      let prev = head.get(h)
+      head.set(h, i)
+      if prev >= 0 && i - prev <= 8192 {
+        let mut ml = 0
+        while ml < 63 && i + ml < n && raw.get(prev + ml) == raw.get(i + ml) {
+          ml += 1
+        }
+        if ml >= 4 {
+          best_len = ml
+          best_dist = i - prev
+        }
+      }
+    }
+    if best_len >= 4 {
+      bb.push(128 | best_len)
+      bsi_push_varint(bb, best_dist)
+      i += best_len
+    } else {
+      let lit_start = i
+      let mut lit_len = 0
+      while i < n && lit_len < 127 {
+        if i + 3 < n && lit_len > 0 {
+          let h = ((raw.get(i) * 31 + raw.get(i + 1) * 17 + raw.get(i + 2)) & 4095)
+          let prev = head.get(h)
+          if prev >= 0 && i - prev <= 8192 && raw.get(prev) == raw.get(i) && raw.get(prev + 1) == raw.get(i + 1) && raw.get(prev + 2) == raw.get(i + 2) && raw.get(prev + 3) == raw.get(i + 3) {
+            break
+          }
+          head.set(h, i)
+        }
+        i += 1
+        lit_len += 1
+      }
+      bb.push(lit_len)
+      let mut k = 0
+      while k < lit_len {
+        bb.push(raw.get(lit_start + k))
+        k += 1
+      }
+    }
+  }
+  bb.to_bytes()
+}
+
+pub fn bsi_lz77_decompress(comp: Bytes) -> Bytes {
+  if comp.len() == 0 {
+    return Bytes.alloc(0)
+  }
+  let vn = bsi_read_varint(comp, 0)
+  let out_len = vn.val
+  let out = Bytes.alloc(out_len)
+  let mut p = vn.next_pos
+  let mut op = 0
+  let clen = comp.len()
+  while p < clen && op < out_len {
+    let tag = comp.get(p)
+    p += 1
+    if (tag & 128) != 0 {
+      let ml = tag & 127
+      let vd = bsi_read_varint(comp, p)
+      p = vd.next_pos
+      let dist = vd.val
+      let mut k = 0
+      while k < ml && op < out_len {
+        out.set(op, out.get(op - dist))
+        op += 1
+        k += 1
+      }
+    } else {
+      let mut k = 0
+      while k < tag && p < clen && op < out_len {
+        out.set(op, comp.get(p))
+        op += 1
+        p += 1
+        k += 1
+      }
+    }
+  }
+  out
+}
+
+// ---------- 3. Project Package Archive (.bspkg) ----------
+pub fn pack_project_bspkg(files: Map<str, str>) -> Bytes {
+  let inner = ByteBuf.new()
+  let keys = files.keys()
+  bsi_push_varint(inner, keys.len())
+  for k in keys {
+    let content = files.get(k) ?? ""
+    bsi_push_str(inner, k)
+    bsi_push_str(inner, content)
+  }
+  let payload = inner.to_bytes()
+  let sha = Crypto.sha256(payload.to_str())
+  let comp = bsi_lz77_compress(payload)
+  let out = ByteBuf.new()
+  out.push_bytes(Bytes.from_str("BSP1"))
+  bsi_push_str(out, sha)
+  out.push_bytes(comp)
+  out.to_bytes()
+}
+
+pub fn unpack_project_bspkg(raw: Bytes) -> Map<str, str> {
+  let mut out: Map<str, str> = Map.new()
+  if raw.len() < 4 || raw.slice(0, 4).to_str() != "BSP1" {
+    return out
+  }
+  let vsha = bsi_read_str(raw, 4)
+  let comp = raw.slice(vsha.next_pos, raw.len())
+  let payload = bsi_lz77_decompress(comp)
+  let vn = bsi_read_varint(payload, 0)
+  let mut pos = vn.next_pos
+  let mut i = 0
+  while i < vn.val {
+    let sk = bsi_read_str(payload, pos)
+    let sv = bsi_read_str(payload, sk.next_pos)
+    out = out.set(sk.val, sv.val)
+    pos = sv.next_pos
+    i += 1
+  }
+  out
+}
+
+// ---------- 4. Standalone Asset Embed Code Generator ----------
+pub fn generate_embed_bs(sym_name: str, asset_name: str, raw: Bytes) -> str {
+  let comp = bsi_lz77_compress(raw)
+  let mut nums: List<str> = []
+  let mut i = 0
+  while i < comp.len() {
+    let v = comp.get(i)
+    nums = nums.push("{v}")
+    i += 1
+  }
+  let raw_n = raw.len()
+  let cmp_n = comp.len()
+  let arr = nums.join(", ")
+  let mut lines: List<str> = []
+  lines = lines.push("// Auto-generated by `brainstorm embed` from {asset_name} ({raw_n}B -> {cmp_n}B)")
+  lines = lines.push("pub fn {sym_name}_compressed() -> List<int> {")
+  lines = lines.push("  [{arr}]")
+  lines = lines.push("}")
+  lines = lines.push("")
+  lines = lines.push("pub fn {sym_name}_bytes() -> Bytes {")
+  lines = lines.push("  let src = {sym_name}_compressed()")
+  lines = lines.push("  let n = src.len()")
+  lines = lines.push("  let mut out_len = 0")
+  lines = lines.push("  let mut sh = 0")
+  lines = lines.push("  let mut p = 0")
+  lines = lines.push("  while p < n {")
+  lines = lines.push("    let b = src[p]")
+  lines = lines.push("    out_len = out_len | ((b & 127) << sh)")
+  lines = lines.push("    p += 1")
+  lines = lines.push("    if (b & 128) == 0 { break }")
+  lines = lines.push("    sh += 7")
+  lines = lines.push("  }")
+  lines = lines.push("  let out = Bytes.alloc(out_len)")
+  lines = lines.push("  let mut op = 0")
+  lines = lines.push("  while p < n && op < out_len {")
+  lines = lines.push("    let tag = src[p]")
+  lines = lines.push("    p += 1")
+  lines = lines.push("    if (tag & 128) != 0 {")
+  lines = lines.push("      let ml = tag & 127")
+  lines = lines.push("      let mut dist = 0")
+  lines = lines.push("      let mut dsh = 0")
+  lines = lines.push("      while p < n {")
+  lines = lines.push("        let db = src[p]")
+  lines = lines.push("        dist = dist | ((db & 127) << dsh)")
+  lines = lines.push("        p += 1")
+  lines = lines.push("        if (db & 128) == 0 { break }")
+  lines = lines.push("        dsh += 7")
+  lines = lines.push("      }")
+  lines = lines.push("      let mut k = 0")
+  lines = lines.push("      while k < ml && op < out_len {")
+  lines = lines.push("        out.set(op, out.get(op - dist))")
+  lines = lines.push("        op += 1")
+  lines = lines.push("        k += 1")
+  lines = lines.push("      }")
+  lines = lines.push("    } else {")
+  lines = lines.push("      let mut k = 0")
+  lines = lines.push("      while k < tag && p < n && op < out_len {")
+  lines = lines.push("        out.set(op, src[p])")
+  lines = lines.push("        op += 1")
+  lines = lines.push("        p += 1")
+  lines = lines.push("        k += 1")
+  lines = lines.push("      }")
+  lines = lines.push("    }")
+  lines = lines.push("  }")
+  lines = lines.push("  out")
+  lines = lines.push("}")
+  lines.join("\n")
+}

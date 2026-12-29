@@ -1,0 +1,50 @@
+{
+  "name": "brainstorm",
+  "displayName": "Brainstorm Language",
+  "description": "Syntax highlighting, language configuration, and custom file icon for the Brainstorm (.bs) programming language.",
+  "version": "0.1.0",
+  "publisher": "brainstorm-lang",
+  "icon": "icons/brainstorm.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Themes"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "brainstorm",
+        "aliases": [
+          "Brainstorm",
+          "brainstorm",
+          "bs"
+        ],
+        "extensions": [
+          ".bs"
+        ],
+        "firstLine": "^boundary\\s+allow\\b",
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/brainstorm.png",
+          "dark": "./icons/brainstorm.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "brainstorm",
+        "scopeName": "source.brainstorm",
+        "path": "./syntaxes/brainstorm.tmLanguage.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "brainstorm-file-icons",
+        "label": "Brainstorm File Icons",
+        "path": "./icons/brainstorm-icon-theme.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+use core.binpack.{ints_to_bytes, pack_delta_ints, pack_token_stream, push_varint, read_varint, unpack_delta_ints, unpack_token_stream}
+
+pub fn is_digits(s: str) -> bool {
+  let n = s.len()
+  if n == 0 {
+    return false
+  }
+  let mut i = 0
+  while i < n {
+    let b = s.byte_at(i)
+    if b < 48 || b > 57 {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+pub fn tokenize_log(src: str) -> List<str> {
+  let mut out: List<str> = []
+  for line in src.lines() {
+    let parts = line.split(" ")
+    let mut i = 0
+    while i < parts.len() {
+      if i == 0 && parts.len() >= 2 && is_digits(parts[0]) {
+        i = i + 1
+        continue
+      }
+      out = out.push(parts[i])
+      i = i + 1
+    }
+  }
+  out
+}
+
+pub fn encode_log_chunk(chunk: str, tok_to_id: Map<str, int>) -> List<int> {
+  let lines = chunk.lines()
+  let mut ts_list: List<int> = []
+  let mut flags: List<int> = []
+  let mut msg_ids: List<int> = []
+  let nl_marker = 16383
+  for line in lines {
+    let parts = line.split(" ")
+    if parts.len() >= 2 && is_digits(parts[0]) {
+      ts_list = ts_list.push(parts[0].to_int() ?? 0)
+      flags = flags.push(1)
+      let mut i = 1
+      while i < parts.len() {
+        msg_ids = msg_ids.push(tok_to_id.get(parts[i]) ?? 0)
+        i = i + 1
+      }
+    } else {
+      flags = flags.push(0)
+      for p in parts {
+        msg_ids = msg_ids.push(tok_to_id.get(p) ?? 0)
+      }
+    }
+    msg_ids = msg_ids.push(nl_marker)
+  }
+  let ts_b = pack_delta_ints(ts_list)
+  let fl_b = pack_token_stream(flags)
+  let ms_b = pack_token_stream(msg_ids)
+  let mut out = push_varint([], ts_b.len())
+  for b in ts_b { out = out.push(b) }
+  out = push_varint(out, fl_b.len())
+  for b in fl_b { out = out.push(b) }
+  out = push_varint(out, ms_b.len())
+  for b in ms_b { out = out.push(b) }
+  out
+}
+
+pub fn decode_log_chunk(raw_bytes: List<int>, dict: List<str>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  let b = ints_to_bytes(raw_bytes)
+  let v1 = read_varint(b, 0)
+  let ts_end = v1.next_pos + v1.val
+  let ts_vals = unpack_delta_ints(b, v1.next_pos, ts_end)
+  let v2 = read_varint(b, ts_end)
+  let fl_end = v2.next_pos + v2.val
+  let flags = unpack_token_stream(b, v2.next_pos, fl_end)
+  let v3 = read_varint(b, fl_end)
+  let ms_end = v3.next_pos + v3.val
+  let msg_ids = unpack_token_stream(b, v3.next_pos, ms_end)
+  let nl_marker = 16383
+  let mut out: List<str> = []
+  let mut ti = 0
+  let mut mi = 0
+  let mut r = 0
+  while r < flags.len() {
+    let mut words: List<str> = []
+    if flags[r] == 1 && ti < ts_vals.len() {
+      let tv = ts_vals[ti]
+      words = words.push("{tv}")
+      ti = ti + 1
+    }
+    while mi < msg_ids.len() {
+      let id = msg_ids[mi]
+      mi = mi + 1
+      if id == nl_marker {
+        break
+      }
+      if id >= 0 && id < dict.len() {
+        words = words.push(dict[id])
+      }
+    }
+    out = out.push(words.join(" "))
+    r = r + 1
+  }
+  out.join("\n")
+}
+
+example is_digits {
+  given "1700000001" -> true
+  given "[INFO]" -> false
+}

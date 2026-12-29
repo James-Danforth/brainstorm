@@ -1,0 +1,93 @@
+pub enum Domain {
+  Text
+  Code
+  Json
+  Csv
+  Log
+  Image
+  Video
+  Audio
+  Binary
+}
+
+pub type DictBuild {
+  tokens: List<str>
+  tok_to_id: Map<str, int>
+}
+
+pub type ChunkBin {
+  id: int
+  bytes: List<int>
+}
+
+pub type BscArchive {
+  domain: Domain
+  raw_len: int
+  sha256: str
+  dict: List<str>
+  postings: Map<str, List<int>>
+  chunks: List<ChunkBin>
+}
+
+pub type SearchHit {
+  chunk_id: int
+  line_no: int
+  text: str
+}
+
+pub type SearchResult {
+  query: str
+  matched_tokens: List<str>
+  chunks_total: int
+  chunks_decompressed: int
+  bytes_decompressed: int
+  hits: List<SearchHit>
+}
+
+pub fn domain_to_str(d: Domain) -> str {
+  match d {
+    Domain.Text => "text"
+    Domain.Code => "code"
+    Domain.Json => "json"
+    Domain.Csv => "csv"
+    Domain.Log => "log"
+    Domain.Image => "image"
+    Domain.Video => "video"
+    Domain.Audio => "audio"
+    Domain.Binary => "binary"
+  }
+}
+
+pub fn domain_to_id(d: Domain) -> int {
+  match d {
+    Domain.Text => 0
+    Domain.Json => 1
+    Domain.Csv => 2
+    Domain.Log => 3
+    Domain.Code => 4
+    Domain.Image => 5
+    Domain.Video => 6
+    Domain.Audio => 7
+    Domain.Binary => 8
+  }
+}
+
+pub fn id_to_domain(id: int) -> Domain {
+  if id == 1 { return Domain.Json }
+  if id == 2 { return Domain.Csv }
+  if id == 3 { return Domain.Log }
+  if id == 4 { return Domain.Code }
+  if id == 5 { return Domain.Image }
+  if id == 6 { return Domain.Video }
+  if id == 7 { return Domain.Audio }
+  if id == 8 { return Domain.Binary }
+  Domain.Text
+}
+
+example domain_to_str {
+  given Domain.Csv -> "csv"
+  given Domain.Image -> "image"
+  given Domain.Video -> "video"
+  given Domain.Audio -> "audio"
+  given Domain.Binary -> "binary"
+}

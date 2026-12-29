@@ -1,0 +1,299 @@
+use core.index.{VecHit, index_new, index_add}
+use core.math_vec.vec_normalize
+pub type NswGraph {
+  neighbors: IntBuf,
+  deg: IntBuf,
+  max_deg: int,
+  count: int,
+  entry_id: int,
+}
+
+fn beam_insert(
+  ids: IntBuf,
+  scores: FloatBuf,
+  expanded: IntBuf,
+  cur_len: int,
+  max_ef: int,
+  id: int,
+  score: float
+) -> int {
+  if max_ef <= 0 { return 0 }
+  if cur_len == max_ef && score <= scores.get(max_ef - 1) {
+    return cur_len
+  }
+  let new_len = if cur_len < max_ef { cur_len + 1 } else { max_ef }
+  let mut pos = new_len - 1
+  while pos > 0 && score > scores.get(pos - 1) {
+    ids.set(pos, ids.get(pos - 1))
+    scores.set(pos, scores.get(pos - 1))
+    expanded.set(pos, expanded.get(pos - 1))
+    pos -= 1
+  }
+  ids.set(pos, id)
+  scores.set(pos, score)
+  expanded.set(pos, 0)
+  new_len
+}
+
+fn find_next_unexpanded(expanded: IntBuf, len: int) -> int {
+  let mut i = 0
+  while i < len {
+    if expanded.get(i) == 0 { return i }
+    i += 1
+  }
+  -1
+}
+
+fn has_neighbor(neighbors: IntBuf, deg: IntBuf, max_deg: int, u: int, v: int) -> bool {
+  let d = deg.get(u)
+  let base = u * max_deg
+  let mut i = 0
+  while i < d {
+    if neighbors.get(base + i) == v { return true }
+    i += 1
+  }
+  false
+}
+
+fn connect_one_way(idx: VecIndex, neighbors: IntBuf, deg: IntBuf, max_deg: int, u: int, v: int) -> Unit {
+  if u == v { return () }
+  if has_neighbor(neighbors, deg, max_deg, u, v) { return () }
+  let d = deg.get(u)
+  let base = u * max_deg
+  if d < max_deg {
+    neighbors.set(base + d, v)
+    deg.set(u, d + 1)
+    return ()
+  }
+  // Replace weakest neighbor if v is closer to u
+  let dim = idx.dim
+  let new_sc = Simd.dot_f64(idx.data, idx.data, u * dim, v * dim, dim)
+  let mut worst_i = 0
+  let mut worst_sc = Simd.dot_f64(idx.data, idx.data, u * dim, neighbors.get(base) * dim, dim)
+  let mut i = 1
+  while i < d {
+    let nb = neighbors.get(base + i)
+    let sc = Simd.dot_f64(idx.data, idx.data, u * dim, nb * dim, dim)
+    if sc < worst_sc {
+      worst_sc = sc
+      worst_i = i
+    }
+    i += 1
+  }
+  if new_sc > worst_sc {
+    neighbors.set(base + worst_i, v)
+  }
+}
+
+fn nsw_beam_search_raw(
+  idx: VecIndex,
+  neighbors: IntBuf,
+  deg: IntBuf,
+  max_deg: int,
+  active_count: int,
+  entry_id: int,
+  q_norm: FloatBuf,
+  ef: int,
+  out_ids: IntBuf,
+  out_scores: FloatBuf
+) -> int {
+  if active_count <= 0 || ef <= 0 { return 0 }
+  let visited = IntBuf.alloc(active_count)
+  let expanded = IntBuf.alloc(ef)
+  let dim = idx.dim
+  let mut len = 0
+
+  let seed0 = if entry_id < active_count { entry_id } else { 0 }
+  visited.set(seed0, 1)
+  let sc0 = Simd.dot_f64(idx.data, q_norm, seed0 * dim, 0, dim)
+  len = beam_insert(out_ids, out_scores, expanded, len, ef, seed0, sc0)
+
+  // Deterministic prime-ish stride seeds so disconnected clusters are always reachable
+  if active_count > 32 {
+    let mut stride = active_count / 19
+    if stride < 1 { stride = 1 }
+    if (stride % 2) == 0 { stride += 1 }
+    if (stride % 5) == 0 { stride += 2 }
+    let mut s = stride
+    while s < active_count {
+      if visited.get(s) == 0 {
+        visited.set(s, 1)
+        let scs = Simd.dot_f64(idx.data, q_norm, s * dim, 0, dim)
+        len = beam_insert(out_ids, out_scores, expanded, len, ef, s, scs)
+      }
+      s += stride
+    }
+  }
+
+  let mut cur_pos = find_next_unexpanded(expanded, len)
+  while cur_pos >= 0 {
+    let u = out_ids.get(cur_pos)
+    expanded.set(cur_pos, 1)
+    let d = deg.get(u)
+    let base = u * max_deg
+    let mut i = 0
+    while i < d {
+      let nb = neighbors.get(base + i)
+      if nb < active_count && visited.get(nb) == 0 {
+        visited.set(nb, 1)
+        let sc = Simd.dot_f64(idx.data, q_norm, nb * dim, 0, dim)
+        len = beam_insert(out_ids, out_scores, expanded, len, ef, nb, sc)
+      }
+      i += 1
+    }
+    cur_pos = find_next_unexpanded(expanded, len)
+  }
+  len
+}
+
+pub fn build_nsw_graph(idx: VecIndex, max_deg: int, ef_construct: int) -> NswGraph {
+  let n = idx.count
+  let md = if max_deg < 2 { 2 } else { max_deg }
+  let ef = if ef_construct < md { md } else { ef_construct }
+  if n == 0 {
+    return NswGraph {
+      neighbors: IntBuf.alloc(1),
+      deg: IntBuf.alloc(1),
+      max_deg: md,
+      count: 0,
+      entry_id: 0,
+    }
+  }
+  let neighbors = IntBuf.alloc(n * md)
+  let deg = IntBuf.alloc(n)
+  let q_tmp = FloatBuf.alloc(idx.dim)
+  let cand_ids = IntBuf.alloc(ef)
+  let cand_scores = FloatBuf.alloc(ef)
+
+  let mut u = 1
+  while u < n {
+    let u_off = u * idx.dim
+    let mut j = 0
+    while j < idx.dim {
+      q_tmp.set(j, idx.data.get(u_off + j))
+      j += 1
+    }
+    let found = nsw_beam_search_raw(idx, neighbors, deg, md, u, 0, q_tmp, ef, cand_ids, cand_scores)
+    let link_n = if found < md { found } else { md }
+    let mut k = 0
+    while k < link_n {
+      let v = cand_ids.get(k)
+      connect_one_way(idx, neighbors, deg, md, u, v)
+      connect_one_way(idx, neighbors, deg, md, v, u)
+      k += 1
+    }
+    u += 1
+  }
+
+  NswGraph {
+    neighbors: neighbors,
+    deg: deg,
+    max_deg: md,
+    count: n,
+    entry_id: 0,
+  }
+}
+
+pub fn search_nsw_top_k(idx: VecIndex, graph: NswGraph, query: FloatBuf, k: int, ef_search: int) -> List<VecHit> {
+  if idx.count == 0 || graph.count == 0 || k <= 0 {
+    let empty: List<VecHit> = []
+    return empty
+  }
+  let eff_k = if k > idx.count { idx.count } else { k }
+  let ef = if ef_search < eff_k { eff_k } else { ef_search }
+  let q_norm = FloatBuf.alloc(idx.dim)
+  let mut i = 0
+  while i < idx.dim {
+    q_norm.set(i, query.get(i))
+    i += 1
+  }
+  vec_normalize(q_norm, 0, idx.dim)
+
+  let out_ids = IntBuf.alloc(ef)
+  let out_scores = FloatBuf.alloc(ef)
+  let found = nsw_beam_search_raw(
+    idx,
+    graph.neighbors,
+    graph.deg,
+    graph.max_deg,
+    graph.count,
+    graph.entry_id,
+    q_norm,
+    ef,
+    out_ids,
+    out_scores
+  )
+  let ret_n = if found < eff_k { found } else { eff_k }
+  let mut hits: List<VecHit> = []
+  let mut j = 0
+  while j < ret_n {
+    let vid = out_ids.get(j)
+    let h = VecHit {
+      id: vid,
+      label: idx.labels[vid],
+      score: out_scores.get(j),
+    }
+    hits = hits.push(h)
+    j += 1
+  }
+  hits
+}
+
+pub fn nsw_edge_count(graph: NswGraph) -> int {
+  let mut total = 0
+  let mut i = 0
+  while i < graph.count {
+    total += graph.deg.get(i)
+    i += 1
+  }
+  total
+}
+
+pub fn test_nsw_finds_nearest(target_idx: int) -> str {
+  let mut idx = index_new(16, 4)
+  idx = index_add(idx, "c0", FloatBuf.from([1.0, 0.0, 0.0, 0.0]))
+  idx = index_add(idx, "c1", FloatBuf.from([0.0, 1.0, 0.0, 0.0]))
+  idx = index_add(idx, "c2", FloatBuf.from([0.0, 0.0, 1.0, 0.0]))
+  idx = index_add(idx, "c3", FloatBuf.from([0.0, 0.0, 0.0, 1.0]))
+  idx = index_add(idx, "c4", FloatBuf.from([0.8, 0.2, 0.0, 0.0]))
+  idx = index_add(idx, "c5", FloatBuf.from([0.2, 0.8, 0.0, 0.0]))
+  idx = index_add(idx, "c6", FloatBuf.from([0.0, 0.2, 0.8, 0.0]))
+  idx = index_add(idx, "c7", FloatBuf.from([0.0, 0.0, 0.2, 0.8]))
+  let g = build_nsw_graph(idx, 4, 8)
+  let q = if target_idx == 0 {
+    FloatBuf.from([0.78, 0.22, 0.0, 0.0])
+  } else if target_idx == 1 {
+    FloatBuf.from([0.22, 0.78, 0.0, 0.0])
+  } else {
+    FloatBuf.from([0.0, 0.0, 0.22, 0.78])
+  }
+  let hits = search_nsw_top_k(idx, g, q, 3, 8)
+  hits[0].label
+}
+
+example test_nsw_finds_nearest {
+  given 0 -> "c4"
+  given 1 -> "c5"
+  given 2 -> "c7"
+}
+
+
+
+
+
+pub fn test_nsw_graph_edges(n_nodes: int) -> int {
+  let mut idx = index_new(16, 4)
+  let mut i = 0
+  while i < n_nodes {
+    let v = FloatBuf.from([(i + 1).to_float(), (n_nodes - i).to_float(), 0.5, 0.25])
+    idx = index_add(idx, "n", v)
+    i += 1
+  }
+  let g = build_nsw_graph(idx, 4, 8)
+  if nsw_edge_count(g) >= n_nodes { 1 } else { 0 }
+}
+
+example test_nsw_graph_edges {
+  given 6 -> 1
+  given 10 -> 1
+}

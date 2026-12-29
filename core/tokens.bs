@@ -1,0 +1,74 @@
+pub enum TokenKind {
+  KwBoundary
+  KwAllow
+  KwUse
+  KwPub
+  KwType
+  KwEnum
+  KwFn
+  KwExample
+  KwGiven
+  KwLet
+  KwMut
+  KwIf
+  KwElse
+  KwMatch
+  KwFor
+  KwIn
+  KwWhile
+  KwBreak
+  KwContinue
+  KwReturn
+  KwWith
+  KwTrue
+  KwFalse
+  Ident
+  IntLit
+  FloatLit
+  StrLit
+  Punct
+  Newline
+  Eof
+}
+
+pub type Token {
+  kind: TokenKind
+  text: str
+  line: int
+  col: int
+}
+
+pub fn keyword_kind(word: str) -> TokenKind {
+  match word {
+    "boundary" => TokenKind.KwBoundary
+    "allow" => TokenKind.KwAllow
+    "use" => TokenKind.KwUse
+    "pub" => TokenKind.KwPub
+    "type" => TokenKind.KwType
+    "enum" => TokenKind.KwEnum
+    "fn" => TokenKind.KwFn
+    "example" => TokenKind.KwExample
+    "given" => TokenKind.KwGiven
+    "let" => TokenKind.KwLet
+    "mut" => TokenKind.KwMut
+    "if" => TokenKind.KwIf
+    "else" => TokenKind.KwElse
+    "match" => TokenKind.KwMatch
+    "for" => TokenKind.KwFor
+    "in" => TokenKind.KwIn
+    "while" => TokenKind.KwWhile
+    "break" => TokenKind.KwBreak
+    "continue" => TokenKind.KwContinue
+    "return" => TokenKind.KwReturn
+    "with" => TokenKind.KwWith
+    "true" => TokenKind.KwTrue
+    "false" => TokenKind.KwFalse
+    _ => TokenKind.Ident
+  }
+}
+
+example keyword_kind {
+  given "fn" -> TokenKind.KwFn
+  given "boundary" -> TokenKind.KwBoundary
+  given "foo" -> TokenKind.Ident
+}

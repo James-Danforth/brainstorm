@@ -1,0 +1,29 @@
+use core.ast.{ModuleSummary, SymSummary}
+
+pub fn render_module_map(m: ModuleSummary) -> str {
+  let mut lines: List<str> = []
+  let hdr = if m.is_pure {
+    "{m.rel_path} [pure]"
+  } else {
+    let cs = m.caps.join(", ")
+    "{m.rel_path} [boundary: {cs}]"
+  }
+  lines = lines.push(hdr)
+  for s in m.symbols {
+    let td = if s.is_todo {
+      "  [todo]"
+    } else {
+      ""
+    }
+    lines = lines.push("  {s.signature}{td}")
+  }
+  lines.join("\n")
+}
+
+pub fn render_project_map(mods: List<ModuleSummary>) -> str {
+  let mut blocks: List<str> = []
+  for m in mods {
+    blocks = blocks.push(render_module_map(m))
+  }
+  blocks.join("\n")
+}

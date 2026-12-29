@@ -1,0 +1,247 @@
+boundary allow { Cli, Clock }
+use core.graph_ann.{build_nsw_graph, search_nsw_top_k, nsw_edge_count}
+use core.index.{VecHit, index_new, index_add, search_top_k_cosine, search_top_k_quantized}
+use core.math_vec.vec_normalize
+
+fn lcg_next(seed: int) -> int {
+  let a = 1103515245
+  let c = 12345
+  let m = 2147483647
+  let next = (seed * a + c) % m
+  if next < 0 { 0 - next } else { next }
+}
+
+fn rand_unit(seed: int) -> float {
+  let r = (seed % 20001) - 10000
+  r.to_float() / 10000.0
+}
+
+fn hit_in_list(hits: List<VecHit>, target_id: int) -> bool {
+  let mut i = 0
+  while i < hits.len() {
+    if hits[i].id == target_id { return true }
+    i += 1
+  }
+  false
+}
+
+fn recall_overlap(truth: List<VecHit>, approx: List<VecHit>) -> int {
+  let mut matched = 0
+  let mut i = 0
+  while i < truth.len() {
+    if hit_in_list(approx, truth[i].id) {
+      matched += 1
+    }
+    i += 1
+  }
+  matched
+}
+
+pub fn main() -> int {
+  let n_vecs = 2000
+  let dim = 64
+  let n_topics = 20
+  let k = 5
+  let nsw_m = 24
+  let ef_construct = 64
+  let ef_search = 96
+  let topics = [
+    "systems", "ml", "graphics", "crypto", "databases",
+    "compilers", "robotics", "networking", "audio", "vision",
+    "physics", "security", "storage", "kernels", "browsers",
+    "shaders", "quantum", "bioinfo", "finance", "search"
+  ]
+
+  // 1. Build 20 semantic topic centroids in R^64 (deep nested while loops inline)
+  let centroids = FloatBuf.alloc(n_topics * dim)
+  let mut seed = 424242
+  let mut t = 0
+  while t < n_topics {
+    let mut d = 0
+    while d < dim {
+      seed = lcg_next(seed)
+      let mut val = rand_unit(seed) * 0.30
+      if (d % n_topics) == t || ((d / 3) % n_topics) == t {
+        val += 1.5
+      }
+      centroids.set(t * dim + d, val)
+      d += 1
+    }
+    vec_normalize(centroids, t * dim, dim)
+    t += 1
+  }
+
+  // 2. Index 2,000 clustered 64-d vectors (128,000 nested loop iterations inline)
+  let t_idx0 = Clock.now_ms()
+  let mut idx = index_new(n_vecs, dim)
+  let tmp = FloatBuf.alloc(dim)
+  let mut i = 0
+  while i < n_vecs {
+    let topic_id = i % n_topics
+    let topic_name = topics[topic_id]
+    let mut d = 0
+    while d < dim {
+      seed = lcg_next(seed)
+      let cval = centroids.get(topic_id * dim + d)
+      let noise = rand_unit(seed) * 0.25
+      tmp.set(d, cval + noise)
+      d += 1
+    }
+    let lbl = "{topic_name}#{i}"
+    idx = index_add(idx, lbl, tmp)
+    i += 1
+  }
+  let t_idx1 = Clock.now_ms()
+  let dt_idx_ms = t_idx1 - t_idx0
+
+  // 3. Build NSW Graph (M=24, ef_construct=64)
+  let t_nsw0 = Clock.now_ms()
+  let graph = build_nsw_graph(idx, nsw_m, ef_construct)
+  let t_nsw1 = Clock.now_ms()
+  let dt_nsw_ms = t_nsw1 - t_nsw0
+  let edges = nsw_edge_count(graph)
+
+  // 4. Generate 50 semantic query vectors
+  let n_queries = 50
+  let queries = FloatBuf.alloc(n_queries * dim)
+  let mut q = 0
+  while q < n_queries {
+    let topic_id = q % n_topics
+    let mut d = 0
+    while d < dim {
+      seed = lcg_next(seed)
+      let cval = centroids.get(topic_id * dim + d)
+      let noise = rand_unit(seed) * 0.28
+      queries.set(q * dim + d, cval + noise)
+      d += 1
+    }
+    q += 1
+  }
+
+  // 5. Evaluate Recall@5 across all 50 queries
+  let q_vec = FloatBuf.alloc(dim)
+  let mut quant_matches = 0
+  let mut nsw_matches = 0
+  let mut total_possible = 0
+  let mut sample_exact: List<VecHit> = []
+  let mut sample_quant: List<VecHit> = []
+  let mut sample_nsw: List<VecHit> = []
+
+  q = 0
+  while q < n_queries {
+    let mut d = 0
+    while d < dim {
+      q_vec.set(d, queries.get(q * dim + d))
+      d += 1
+    }
+    let exact = search_top_k_cosine(idx, q_vec, k)
+    let quant = search_top_k_quantized(idx, q_vec, k)
+    let nsw = search_nsw_top_k(idx, graph, q_vec, k, ef_search)
+    quant_matches += recall_overlap(exact, quant)
+    nsw_matches += recall_overlap(exact, nsw)
+    total_possible += k
+    if q == 0 {
+      sample_exact = exact
+      sample_quant = quant
+      sample_nsw = nsw
+    }
+    q += 1
+  }
+
+  // 6. Benchmark latency over 20 rounds x 50 queries = 1,000 queries each (inline nested loops)
+  let rounds = 20
+  let total_q = rounds * n_queries
+
+  let te0 = Clock.now_ms()
+  let mut r = 0
+  let mut exact_sink = 0
+  while r < rounds {
+    let mut qi = 0
+    while qi < n_queries {
+      let mut d = 0
+      while d < dim {
+        q_vec.set(d, queries.get(qi * dim + d))
+        d += 1
+      }
+      let h = search_top_k_cosine(idx, q_vec, k)
+      exact_sink += h[0].id
+      qi += 1
+    }
+    r += 1
+  }
+  let te1 = Clock.now_ms()
+  let dt_exact_ms = te1 - te0
+
+  let tq0 = Clock.now_ms()
+  r = 0
+  let mut quant_sink = 0
+  while r < rounds {
+    let mut qi = 0
+    while qi < n_queries {
+      let mut d = 0
+      while d < dim {
+        q_vec.set(d, queries.get(qi * dim + d))
+        d += 1
+      }
+      let h = search_top_k_quantized(idx, q_vec, k)
+      quant_sink += h[0].id
+      qi += 1
+    }
+    r += 1
+  }
+  let tq1 = Clock.now_ms()
+  let dt_quant_ms = tq1 - tq0
+
+  let tn0 = Clock.now_ms()
+  r = 0
+  let mut nsw_sink = 0
+  while r < rounds {
+    let mut qi = 0
+    while qi < n_queries {
+      let mut d = 0
+      while d < dim {
+        q_vec.set(d, queries.get(qi * dim + d))
+        d += 1
+      }
+      let h = search_nsw_top_k(idx, graph, q_vec, k, ef_search)
+      nsw_sink += h[0].id
+      qi += 1
+    }
+    r += 1
+  }
+  let tn1 = Clock.now_ms()
+  let dt_nsw_q_ms = tn1 - tn0
+
+  let quant_recall_pct = (quant_matches.to_float() * 100.0) / total_possible.to_float()
+  let nsw_recall_pct = (nsw_matches.to_float() * 100.0) / total_possible.to_float()
+  let exact_us = (dt_exact_ms.to_float() * 1000.0) / total_q.to_float()
+  let quant_us = (dt_quant_ms.to_float() * 1000.0) / total_q.to_float()
+  let nsw_us = (dt_nsw_q_ms.to_float() * 1000.0) / total_q.to_float()
+
+  Cli.print("=== Brainstorm std.vec Benchmark (2000 x 64) ===")
+  Cli.print("Indexed: {idx.count} vectors x {idx.dim} dims ({n_topics} semantic topics)")
+  Cli.print("Index build: {dt_idx_ms} ms | NSW build (M={nsw_m}, ef={ef_construct}, edges={edges}): {dt_nsw_ms} ms")
+  Cli.print("")
+  Cli.print("--- Recall@5 (50 queries vs Exact SIMD Cosine) ---")
+  Cli.print("Exact SIMD Cosine:       100.0% ({total_possible}/{total_possible})")
+  Cli.print("Quantized 2-Stage (i8):  {quant_recall_pct}% ({quant_matches}/{total_possible})")
+  Cli.print("NSW Graph (ef={ef_search}):       {nsw_recall_pct}% ({nsw_matches}/{total_possible})")
+  Cli.print("")
+  Cli.print("--- Latency ({total_q} queries, Clock.now_ms) ---")
+  Cli.print("Exact SIMD Cosine:       {dt_exact_ms} ms ({exact_us} us/query, checksum={exact_sink})")
+  Cli.print("Quantized 2-Stage (i8):  {dt_quant_ms} ms ({quant_us} us/query, checksum={quant_sink})")
+  Cli.print("NSW Graph (ef={ef_search}):       {dt_nsw_q_ms} ms ({nsw_us} us/query, checksum={nsw_sink})")
+  Cli.print("")
+  Cli.print("--- Sample Query #0 (topic: systems) Top-5 ---")
+  let mut si = 0
+  while si < sample_exact.len() {
+    let rank = si + 1
+    let e = sample_exact[si]
+    let qh = sample_quant[si]
+    let nh = sample_nsw[si]
+    Cli.print("  #{rank}: exact={e.label} ({e.score}) | quant={qh.label} ({qh.score}) | nsw={nh.label} ({nh.score})")
+    si += 1
+  }
+  0
+}
+

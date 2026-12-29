@@ -1,0 +1,240 @@
+boundary allow { Fs, Cli, Clock }
+use core.sql.exec_sql
+use core.sstable.{sstable_get, sstable_range_scan, load_sstable_into_db, compact_db}
+use core.types.{QueryResult, DbState, db_new}
+use core.wal.{encode_wal_put, encode_wal_del, replay_wal_text, apply_wal_entries}
+
+pub type DbHandle {
+  wal_path: str
+  sst_path: str
+  state: DbState
+  recovered_entries: int
+  ignored_corrupt: int
+}
+
+pub type HandleExecResult {
+  handle: DbHandle
+  result: QueryResult
+}
+
+pub fn open_db(wal_path: str, sst_path: str) -> DbHandle {
+  let mut state = db_new()
+  if Fs.exists(sst_path) {
+    match Fs.read_text(sst_path) {
+      Ok(sst_txt) => {
+        state = load_sstable_into_db(sst_txt)
+      }
+      Err(_) => {}
+    }
+  }
+  let mut recovered = 0
+  let mut ignored = 0
+  if Fs.exists(wal_path) {
+    match Fs.read_text(wal_path) {
+      Ok(wal_txt) => {
+        let rep = replay_wal_text(wal_txt)
+        state = apply_wal_entries(state, rep.entries)
+        recovered = rep.valid_count
+        ignored = rep.corrupted_count
+      }
+      Err(_) => {}
+    }
+  }
+  DbHandle {
+    wal_path: wal_path,
+    sst_path: sst_path,
+    state: state,
+    recovered_entries: recovered,
+    ignored_corrupt: ignored
+  }
+}
+
+pub fn exec_wal_sql(handle: DbHandle, sql: str) -> HandleExecResult {
+  let outcome = exec_sql(handle.state, sql)
+  if outcome.result.ok && outcome.wal_entries.len() > 0 {
+    let mut batch = ""
+    for e in outcome.wal_entries {
+      if e.op == "PUT" {
+        let rec = encode_wal_put(e.lsn, e.key, e.value)
+        batch = "{batch}{rec}"
+      } else if e.op == "DEL" {
+        let rec = encode_wal_del(e.lsn, e.key)
+        batch = "{batch}{rec}"
+      }
+    }
+    match Fs.append_text(handle.wal_path, batch) {
+      Ok(_) => {}
+      Err(err_msg) => {
+        return HandleExecResult {
+          handle: handle,
+          result: QueryResult {
+            ok: false,
+            message: "WAL write failed: {err_msg}",
+            columns: [],
+            rows: [],
+            affected: 0
+          }
+        }
+      }
+    }
+  }
+  HandleExecResult {
+    handle: handle with { state: outcome.state },
+    result: outcome.result
+  }
+}
+
+pub fn compact_handle(handle: DbHandle) -> DbHandle {
+  let compacted = compact_db(handle.state)
+  let _ = Fs.write_text(handle.sst_path, compacted.sstable_data)
+  let _ = Fs.write_text(handle.wal_path, "")
+  handle with { state: compacted }
+}
+
+fn cleanup_file(path: str) -> Unit {
+  if Fs.exists(path) {
+    let _ = Fs.remove(path)
+  }
+}
+
+pub fn main() -> int {
+  let wal_path = "./.brainstorm/demo_std_db.wal"
+  let sst_path = "./.brainstorm/demo_std_db.sst"
+  cleanup_file(wal_path)
+  cleanup_file(sst_path)
+
+  let t_start = Clock.now_ms()
+  let mut db = open_db(wal_path, sst_path)
+
+  let c_res = exec_wal_sql(db, "CREATE TABLE users (id, name, role, score)")
+  db = c_res.handle
+
+  let t_ins0 = Clock.now_ms()
+  let total_rows = 2000
+  let mut i = 1
+  while i <= total_rows {
+    let mut role = "eng"
+    let rem = i - (i / 3) * 3
+    if rem == 1 {
+      role = "ops"
+    } else if rem == 2 {
+      role = "pm"
+    }
+    let sc = i * 10
+    let ins = exec_wal_sql(db, "INSERT INTO users VALUES ({i}, 'user_{i}', '{role}', {sc})")
+    db = ins.handle
+    i += 1
+  }
+  let insert_ms = Clock.now_ms() - t_ins0
+
+  let t_qry0 = Clock.now_ms()
+  let q_all = exec_wal_sql(db, "SELECT * FROM users")
+  let q_pt1 = exec_wal_sql(db, "SELECT * FROM users WHERE id = 1")
+  let q_pt1000 = exec_wal_sql(db, "SELECT * FROM users WHERE id = 1000")
+  let q_pt2000 = exec_wal_sql(db, "SELECT * FROM users WHERE id = 2000")
+  let q_eng = exec_wal_sql(db, "SELECT * FROM users WHERE role = 'eng'")
+  let q_lim10 = exec_wal_sql(db, "SELECT * FROM users WHERE role = 'eng' LIMIT 10")
+  let query_ms = Clock.now_ms() - t_qry0
+
+  let t_upd0 = Clock.now_ms()
+  let upd_res = exec_wal_sql(db, "UPDATE users SET role = 'staff' WHERE id = 1000")
+  db = upd_res.handle
+  let q_staff = exec_wal_sql(db, "SELECT * FROM users WHERE role = 'staff'")
+  let update_ms = Clock.now_ms() - t_upd0
+
+  let t_del0 = Clock.now_ms()
+  let del_res = exec_wal_sql(db, "DELETE FROM users WHERE id = 1500")
+  db = del_res.handle
+  let q_after_del = exec_wal_sql(db, "SELECT * FROM users")
+  let q_gone = exec_wal_sql(db, "SELECT * FROM users WHERE id = 1500")
+  let delete_ms = Clock.now_ms() - t_del0
+
+  // Simulate crash with a deliberately corrupted partial tail write
+  let _ = Fs.append_text(wal_path, "9999|PUT|row:users:009999|v:corrupt_tail|badchecksum123\n")
+
+  // Re-open DB from disk (WAL replay crash recovery)
+  let t_rec0 = Clock.now_ms()
+  let recovered_db = open_db(wal_path, sst_path)
+  let q_rec_all = exec_wal_sql(recovered_db, "SELECT * FROM users")
+  let q_rec_staff = exec_wal_sql(recovered_db, "SELECT * FROM users WHERE role = 'staff'")
+  let q_rec_1500 = exec_wal_sql(recovered_db, "SELECT * FROM users WHERE id = 1500")
+  let recover_ms = Clock.now_ms() - t_rec0
+
+  // Compact to prefix-compressed SSTable, then re-open from SSTable + empty WAL
+  let t_cmp0 = Clock.now_ms()
+  let compacted_db = compact_handle(recovered_db)
+  let sst_bytes = compacted_db.state.sstable_data.len()
+  let reopened_sst = open_db(wal_path, sst_path)
+  let q_sst_all = exec_wal_sql(reopened_sst, "SELECT * FROM users")
+  let q_sst_lim5 = exec_wal_sql(reopened_sst, "SELECT * FROM users LIMIT 5")
+  let q_sst_staff = exec_wal_sql(reopened_sst, "SELECT * FROM users WHERE role = 'staff'")
+  let q_sst_1500 = exec_wal_sql(reopened_sst, "SELECT * FROM users WHERE id = 1500")
+  let range_rows = sstable_range_scan(reopened_sst.state.sstable_data, "row:users:000010", "row:users:000019")
+  let pt_sst_raw = sstable_get(reopened_sst.state.sstable_data, "row:users:000001") ?? ""
+  let compact_ms = Clock.now_ms() - t_cmp0
+
+  let total_ms = Clock.now_ms() - t_start
+
+  cleanup_file(wal_path)
+  cleanup_file(sst_path)
+
+  let n_all = q_all.result.rows.len()
+  let n_pt1 = q_pt1.result.rows.len()
+  let n_pt1000 = q_pt1000.result.rows.len()
+  let n_pt2000 = q_pt2000.result.rows.len()
+  let n_eng = q_eng.result.rows.len()
+  let n_lim10 = q_lim10.result.rows.len()
+  let n_upd = upd_res.result.affected
+  let n_staff = q_staff.result.rows.len()
+  let n_del = del_res.result.affected
+  let n_after_del = q_after_del.result.rows.len()
+  let n_gone = q_gone.result.rows.len()
+  let n_rec_all = q_rec_all.result.rows.len()
+  let n_rec_staff = q_rec_staff.result.rows.len()
+  let n_rec_1500 = q_rec_1500.result.rows.len()
+  let n_sst_all = q_sst_all.result.rows.len()
+  let n_sst_lim5 = q_sst_lim5.result.rows.len()
+  let n_sst_staff = q_sst_staff.result.rows.len()
+  let n_sst_1500 = q_sst_1500.result.rows.len()
+  let n_range = range_rows.len()
+  let n_rec_entries = recovered_db.recovered_entries
+  let n_ign_corrupt = recovered_db.ignored_corrupt
+
+  let ok_all = n_all == 2000
+    && n_pt1 == 1
+    && n_pt1000 == 1
+    && n_pt2000 == 1
+    && n_lim10 == 10
+    && n_upd == 1
+    && n_staff == 1
+    && n_del == 1
+    && n_after_del == 1999
+    && n_gone == 0
+    && n_rec_entries == 2003
+    && n_ign_corrupt == 1
+    && n_rec_all == 1999
+    && n_rec_staff == 1
+    && n_rec_1500 == 0
+    && n_sst_all == 1999
+    && n_sst_lim5 == 5
+    && n_sst_staff == 1
+    && n_sst_1500 == 0
+    && n_range == 10
+    && pt_sst_raw.len() > 0
+
+  Cli.print("=== std.db 2,000-Row Crash-Safe LSM/WAL/SSTable Benchmark ===")
+  Cli.print("Insert 2,000 rows (WAL):     {n_all} rows in {insert_ms} ms")
+  Cli.print("Queries (pt+WHERE+LIMIT 10): pt={n_pt1}/{n_pt1000}/{n_pt2000}, eng={n_eng}, lim={n_lim10} in {query_ms} ms")
+  Cli.print("UPDATE id=1000 -> staff:     affected={n_upd}, staff_rows={n_staff} in {update_ms} ms")
+  Cli.print("DELETE id=1500:              affected={n_del}, remaining={n_after_del} in {delete_ms} ms")
+  Cli.print("Crash + WAL recovery:        valid={n_rec_entries}, ignored_corrupt={n_ign_corrupt}, rows={n_rec_all}, staff={n_rec_staff} in {recover_ms} ms")
+  Cli.print("SSTable compact + reopen:    size={sst_bytes} bytes, rows={n_sst_all}, lim5={n_sst_lim5}, range(10..19)={n_range} in {compact_ms} ms")
+  Cli.print("Total wall time:             {total_ms} ms")
+  if ok_all {
+    Cli.print("Integrity check:             PASS (100% verified)")
+    return 0
+  }
+  Cli.print("Integrity check:             FAIL")
+  1
+}
+
