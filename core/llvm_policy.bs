@@ -1,43 +1,28 @@
 use core.manifest.ManifestInfo
 
-fn hex_digit(n: int) -> str {
-  match n {
-    0 => "0"
-    1 => "1"
-    2 => "2"
-    3 => "3"
-    4 => "4"
-    5 => "5"
-    6 => "6"
-    7 => "7"
-    8 => "8"
-    9 => "9"
-    10 => "A"
-    11 => "B"
-    12 => "C"
-    13 => "D"
-    14 => "E"
-    _ => "F"
-  }
+fn hex_byte(n: int) -> int {
+  if n < 10 { 48 + n } else { 55 + n }
 }
 
 pub fn llvm_escape_bytes(s: str) -> str {
   let n = s.len()
-  let mut parts: List<str> = []
+  let buf = ByteBuf.new()
   let mut i = 0
   while i < n {
     let b = s.byte_at(i)
     if b >= 32 && b <= 126 && b != 34 && b != 92 {
-      parts = parts.push(s.slice(i, i + 1))
+      buf.push(b)
     } else {
-      let hi = hex_digit(b >> 4 & 15)
-      let lo = hex_digit(b & 15)
-      parts = parts.push("\\" + hi + lo)
+      buf.push(92)
+      buf.push(hex_byte((b >> 4) & 15))
+      buf.push(hex_byte(b & 15))
     }
     i = i + 1
   }
-  parts = parts.push("\\00")
-  parts.join("")
+  buf.push(92)
+  buf.push(48)
+  buf.push(48)
+  buf.to_bytes().to_str()
 }
 
 pub fn safe_mod_name(rel: str) -> str {

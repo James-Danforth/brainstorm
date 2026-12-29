@@ -383,7 +383,7 @@ fn find_field_idx(fields: List<FieldDecl>, fname: str) -> int {
 fn find_field_ty(fields: List<FieldDecl>, fname: str) -> str {
   for f in fields {
     if f.name == fname {
-      return f.ty
+      return f.ty.slice(0, f.ty.len())
     }
   }
   "int"
@@ -841,10 +841,13 @@ fn concat_str_part(ctx: IrCtx, acc: str, part: str) -> ExprEmit {
 }
 
 fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
+  if !raw.contains("{") {
+    return intern_str(ctx, raw)
+  }
   let n = raw.len()
   let mut c = ctx
   let mut acc = ""
-  let mut lit_parts: List<str> = []
+  let mut lit_start = 0
   let mut i = 0
   while i < n {
     if raw.byte_at(i) == 123 {
@@ -880,12 +883,11 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             k = k + 1
           }
           if ok {
-            if lit_parts.len() > 0 {
-              let ir = intern_str(c, lit_parts.join(""))
+            if i > lit_start {
+              let ir = intern_str(c, raw.slice(lit_start, i))
               let cr = concat_str_part(ir.ctx, acc, ir.reg)
               c = cr.ctx
               acc = cr.reg
-              lit_parts = []
             }
             let slot = c.locals_slot.get(segs[0]) ?? ""
             let mut ll = c.locals_ll.get(segs[0]) ?? "i64"
@@ -931,6 +933,7 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             c = cr2.ctx
             acc = cr2.reg
             i = j + 1
+            lit_start = i
             continue
           }
         }
@@ -951,12 +954,11 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             if tmp_ast.fns.len() > 0 && tmp_ast.fns[0].body.len() > 0 {
               match tmp_ast.fns[0].body[0] {
                 Stmt.SExpr(sub_ex) => {
-                  if lit_parts.len() > 0 {
-                    let ir = intern_str(c, lit_parts.join(""))
+                  if i > lit_start {
+                    let ir = intern_str(c, raw.slice(lit_start, i))
                     let cr = concat_str_part(ir.ctx, acc, ir.reg)
                     c = cr.ctx
                     acc = cr.reg
-                    lit_parts = []
                   }
                   let ev = emit_expr(c, sub_ex)
                   c = ev.ctx
@@ -981,6 +983,7 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
                   c = cr.ctx
                   acc = cr.reg
                   i = j + 1
+                  lit_start = i
                   continue
                 }
                 _ => {}
@@ -990,11 +993,10 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
         }
       }
     }
-    lit_parts = lit_parts.push(raw.slice(i, i + 1))
     i = i + 1
   }
-  if lit_parts.len() > 0 || acc == "" {
-    let ir = intern_str(c, lit_parts.join(""))
+  if n > lit_start || acc == "" {
+    let ir = intern_str(c, raw.slice(lit_start, n))
     let cr = concat_str_part(ir.ctx, acc, ir.reg)
     c = cr.ctx
     acc = cr.reg

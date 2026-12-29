@@ -193,38 +193,48 @@ fn str_lt(a: str, b: str) -> bool {
   a.len() < b.len()
 }
 
-fn sort_strs(xs: List<str>) -> List<str> {
+fn merge_sorted_strs(a: List<str>, b: List<str>) -> List<str> {
   let mut out: List<str> = []
-  for x in xs {
-    out = out.push(x)
+  let mut i = 0
+  let mut j = 0
+  while i < a.len() && j < b.len() {
+    if str_lt(a[i], b[j]) {
+      out = out.push(a[i])
+      i = i + 1
+    } else {
+      out = out.push(b[j])
+      j = j + 1
+    }
   }
-  let n = out.len()
-  let mut i = 1
-  while i < n {
-    let key = out[i]
-    let mut rebuilt: List<str> = []
-    let mut inserted = false
-    let mut k = 0
-    while k < i {
-      if !inserted && str_lt(key, out[k]) {
-        rebuilt = rebuilt.push(key)
-        inserted = true
-      }
-      rebuilt = rebuilt.push(out[k])
-      k = k + 1
-    }
-    if !inserted {
-      rebuilt = rebuilt.push(key)
-    }
-    let mut m = i + 1
-    while m < n {
-      rebuilt = rebuilt.push(out[m])
-      m = m + 1
-    }
-    out = rebuilt
+  while i < a.len() {
+    out = out.push(a[i])
     i = i + 1
   }
+  while j < b.len() {
+    out = out.push(b[j])
+    j = j + 1
+  }
   out
+}
+
+fn sort_strs(xs: List<str>) -> List<str> {
+  let n = xs.len()
+  if n <= 1 {
+    return xs
+  }
+  let mid = n / 2
+  let mut left: List<str> = []
+  let mut right: List<str> = []
+  let mut i = 0
+  while i < mid {
+    left = left.push(xs[i])
+    i = i + 1
+  }
+  while i < n {
+    right = right.push(xs[i])
+    i = i + 1
+  }
+  merge_sorted_strs(sort_strs(left), sort_strs(right))
 }
 
 fn hash_dep_core(dep_dir: str) -> str {
@@ -457,6 +467,35 @@ fn run_clang_obj(clang: str, src_path: str, obj_path: str, opt_flag: str, extra_
   }
 }
 
+fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
+  let mut parts: List<str> = [entry_rel]
+  for m in mods {
+    parts = parts.push(m.rel_path)
+    for td in m.types {
+      let nf = td.fields.len()
+      parts = parts.push("T:{td.name}:{nf}")
+      for f in td.fields {
+        parts = parts.push("{f.name}:{f.ty}")
+      }
+    }
+    for ed in m.enums {
+      let nv = ed.variants.len()
+      parts = parts.push("E:{ed.name}:{nv}")
+      for v in ed.variants {
+        let np = v.payload.len()
+        parts = parts.push("{v.name}:{np}")
+      }
+    }
+    for fd in m.fns {
+      if fd.is_pub {
+        let np = fd.params.len()
+        parts = parts.push("F:{fd.name}:{np}:{fd.ret_ty}")
+      }
+    }
+  }
+  Crypto.sha256(parts.join("|")).slice(0, 12)
+}
+
 fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {
   let toml_path = join_path(root, "brainstorm.toml")
   let raw_toml = Fs.read_text(toml_path) ?? ""
@@ -465,7 +504,15 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
     return 1
   }
   let manifest = parse_manifest(raw_toml)
-  let mut mods = load_asts(root)
+  let mods = load_asts(root)
+  build_project_with_mods(root, manifest, mods, out_bin, ir_subdir, release, is_lib, as_json, extra_entry_path, extra_entry_src)
+}
+
+fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<ModuleAst>, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {
+  let mut mods: List<ModuleAst> = []
+  for bm in base_mods {
+    mods = mods.push(bm)
+  }
   let entry_rel = if extra_entry_path != "" {
     mods = mods.push(parse_module_ast(extra_entry_path, extra_entry_src))
     extra_entry_path
@@ -514,11 +561,11 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   }
 
   let pol_ll = emit_policy_ll(manifest)
-  let pol_ll_path = "{ir_dir}/bs_policy.ll"
-  let _ = Fs.write_text(pol_ll_path, pol_ll)
   let pol_hash = Crypto.sha256("{opt_flag}:{pol_ll}").slice(0, 12)
   let pol_obj = "{obj_dir}/bs_policy_{pol_hash}.o"
   if !Fs.exists(pol_obj) {
+    let pol_ll_path = "{ir_dir}/bs_policy.ll"
+    let _ = Fs.write_text(pol_ll_path, pol_ll)
     let perr = run_clang_obj(clang, pol_ll_path, pol_obj, opt_flag, "")
     if perr != "" {
       Cli.print("clang bs_policy.ll failed: {perr}")
@@ -526,6 +573,7 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
     }
   }
 
+  let iface_hash = compute_iface_hash(mods, entry_rel)
   let mut objs: List<str> = [rt_obj, pol_obj]
   let mut compiled = 0
   let mut cached = 0
@@ -534,14 +582,14 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
       continue
     }
     let sm = safe_mod_name(m.rel_path)
-    let ll = emit_module_ll(m, entry_rel, mods)
-    let ll_path = "{ir_dir}/{sm}.ll"
-    let _ = Fs.write_text(ll_path, ll)
-    let h = Crypto.sha256("{opt_flag}:{ll}").slice(0, 12)
+    let h = Crypto.sha256("{opt_flag}:{m.hash}:{iface_hash}").slice(0, 12)
     let obj_path = "{obj_dir}/{sm}_{h}.o"
     if Fs.exists(obj_path) {
       cached = cached + 1
     } else {
+      let ll = emit_module_ll(m, entry_rel, mods)
+      let ll_path = "{ir_dir}/{sm}.ll"
+      let _ = Fs.write_text(ll_path, ll)
       let merr = run_clang_obj(clang, ll_path, obj_path, opt_flag, "")
       if merr != "" {
         Cli.print("clang {sm} failed: {merr}")
@@ -555,6 +603,8 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   let is_win = (Env.get("USERPROFILE") ?? "") != ""
   let mut link_args: List<str> = []
   if is_win && Fs.exists("C:\\Program Files\\LLVM\\bin\\lld-link.exe") {
+    link_args = link_args.push("-fuse-ld=lld")
+  } else if !is_win && Fs.exists("/usr/bin/ld.lld") {
     link_args = link_args.push("-fuse-ld=lld")
   }
   if is_lib {
@@ -769,7 +819,7 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
   }
   if do_run {
     let out_bin = join_path(root, "dist/{manifest.name}.exe")
-    let brc = build_project_ex(root, out_bin, "ir", false, false, false, "", "")
+    let brc = build_project_with_mods(root, manifest, asts, out_bin, "ir", false, false, false, "", "")
     if brc != 0 {
       return brc
     }
