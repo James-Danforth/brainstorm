@@ -276,6 +276,328 @@ fn find_variant_payload(enums: List<EnumDef>, ename: str, vname: str) -> List<st
   []
 }
 
+fn find_enum_def(enums: List<EnumDef>, ename: str) -> Option<EnumDef> {
+  for ed in enums {
+    if ed.name == ename {
+      return Option.Some(ed)
+    }
+  }
+  Option.None
+}
+
+fn emit_val_eq(ctx: IrCtx, lreg: str, lll: str, rreg: str, rll: str, bsty: str) -> ExprEmit {
+  let mut c = ctx
+  if bsty == "str" {
+    let lp = coerce(c, lreg, lll, "ptr")
+    let rp = coerce(lp.ctx, rreg, rll, "ptr")
+    let r1 = rp.ctx.reg_n + 1
+    let r2 = rp.ctx.reg_n + 2
+    c = rp.ctx with { reg_n: r2 }
+    c = push_line(c, "  %r{r1} = call i8 @bs_str_eq(ptr {lp.reg}, ptr {rp.reg})")
+    c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
+    return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
+  }
+  if bsty == "float" || lll == "double" {
+    let lp = coerce(c, lreg, lll, "double")
+    let rp = coerce(lp.ctx, rreg, rll, "double")
+    let rn = rp.ctx.reg_n + 1
+    c = push_line(rp.ctx with { reg_n: rn }, "  %r{rn} = fcmp oeq double {lp.reg}, {rp.reg}")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  }
+  if bsty == "int" || bsty == "bool" || lll == "i64" || lll == "i1" {
+    let rv = coerce(c, rreg, rll, lll)
+    let rn = rv.ctx.reg_n + 1
+    c = push_line(rv.ctx with { reg_n: rn }, "  %r{rn} = icmp eq {lll} {lreg}, {rv.reg}")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+  }
+  let lp = coerce(c, lreg, lll, "ptr")
+  let rp = coerce(lp.ctx, rreg, rll, "ptr")
+  c = rp.ctx
+  let flds = find_type_def(c.all_types, bsty)
+  if flds.len() > 0 {
+    let mut acc = "true"
+    let mut i = 0
+    while i < flds.len() {
+      let fty = flds[i].ty
+      let fll = ty_to_ll(fty)
+      let off = 16 + i * 8
+      let r1 = c.reg_n + 1
+      let r2 = c.reg_n + 2
+      let r3 = c.reg_n + 3
+      let r4 = c.reg_n + 4
+      c = c with { reg_n: r4 }
+      c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {lp.reg}, i64 {off}")
+      c = push_line(c, "  %r{r2} = load {fll}, ptr %r{r1}")
+      c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {rp.reg}, i64 {off}")
+      c = push_line(c, "  %r{r4} = load {fll}, ptr %r{r3}")
+      let feq = emit_val_eq(c, "%r{r2}", fll, "%r{r4}", fll, fty)
+      c = feq.ctx
+      if acc == "true" {
+        acc = feq.reg
+      } else {
+        let ra = c.reg_n + 1
+        c = push_line(c with { reg_n: ra }, "  %r{ra} = and i1 {acc}, {feq.reg}")
+        acc = "%r{ra}"
+      }
+      i = i + 1
+    }
+    return ExprEmit { ctx: c, reg: acc, ll: "i1", bsty: "bool" }
+  }
+  let ed_opt = find_enum_def(c.all_enums, bsty)
+  let is_opt = bsty.starts_with("Option<")
+  let is_res = bsty.starts_with("Result<")
+  let is_user_enum = match ed_opt {
+    Option.Some(_) => true
+    Option.None => false
+  }
+  if is_user_enum || is_opt || is_res {
+    let r1 = c.reg_n + 1
+    let r2 = c.reg_n + 2
+    let r3 = c.reg_n + 3
+    let r4 = c.reg_n + 4
+    let r5 = c.reg_n + 5
+    c = c with { reg_n: r5 }
+    c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {lp.reg}, i64 16")
+    c = push_line(c, "  %r{r2} = load i64, ptr %r{r1}")
+    c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {rp.reg}, i64 16")
+    c = push_line(c, "  %r{r4} = load i64, ptr %r{r3}")
+    c = push_line(c, "  %r{r5} = icmp eq i64 %r{r2}, %r{r4}")
+    let mut has_payload = is_opt || is_res
+    if is_user_enum {
+      match ed_opt {
+        Option.Some(ed) => {
+          for v in ed.variants {
+            if v.payload.len() > 0 {
+              has_payload = true
+            }
+          }
+        }
+        Option.None => {}
+      }
+    }
+    if !has_payload {
+      return ExprEmit { ctx: c, reg: "%r{r5}", ll: "i1", bsty: "bool" }
+    }
+    let rslot_n = c.reg_n + 1
+    let rslot = "%r{rslot_n}"
+    let l1 = c.lbl_n + 1
+    let l2 = c.lbl_n + 2
+    let l_same = "eq_same_{l1}"
+    let l_done = "eq_done_{l2}"
+    c = c with { reg_n: rslot_n, lbl_n: l2 }
+    c = push_line(c, "  {rslot} = alloca i1")
+    c = push_line(c, "  store i1 false, ptr {rslot}")
+    c = push_line(c, "  br i1 %r{r5}, label %{l_same}, label %{l_done}")
+    c = push_line(c, "{l_same}:")
+    c = push_line(c, "  store i1 true, ptr {rslot}")
+    if is_opt {
+      let inner = opt_res_inner(bsty)
+      let ill = ty_to_ll(inner)
+      let l3 = c.lbl_n + 1
+      let l_some = "eq_some_{l3}"
+      let r6 = c.reg_n + 1
+      c = c with { reg_n: r6, lbl_n: l3 }
+      c = push_line(c, "  %r{r6} = icmp eq i64 %r{r2}, 1")
+      c = push_line(c, "  br i1 %r{r6}, label %{l_some}, label %{l_done}")
+      c = push_line(c, "{l_some}:")
+      let p1 = c.reg_n + 1
+      let p2 = c.reg_n + 2
+      let p3 = c.reg_n + 3
+      let p4 = c.reg_n + 4
+      c = c with { reg_n: p4 }
+      c = push_line(c, "  %r{p1} = getelementptr inbounds i8, ptr {lp.reg}, i64 24")
+      c = push_line(c, "  %r{p2} = load i64, ptr %r{p1}")
+      c = push_line(c, "  %r{p3} = getelementptr inbounds i8, ptr {rp.reg}, i64 24")
+      c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
+      let cl = coerce(c, "%r{p2}", "i64", ill)
+      let cr = coerce(cl.ctx, "%r{p4}", "i64", ill)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ill, cr.reg, ill, inner)
+      c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
+      c = push_line(c, "  br label %{l_done}")
+    } else if is_res {
+      let ok_ty = opt_res_inner(bsty)
+      let ok_ll = ty_to_ll(ok_ty)
+      let l3 = c.lbl_n + 1
+      let l4 = c.lbl_n + 2
+      let l_ok = "eq_ok_{l3}"
+      let l_err = "eq_err_{l4}"
+      let r6 = c.reg_n + 1
+      c = c with { reg_n: r6, lbl_n: l4 }
+      c = push_line(c, "  %r{r6} = icmp eq i64 %r{r2}, 1")
+      c = push_line(c, "  br i1 %r{r6}, label %{l_ok}, label %{l_err}")
+      c = push_line(c, "{l_ok}:")
+      let p1 = c.reg_n + 1
+      let p2 = c.reg_n + 2
+      let p3 = c.reg_n + 3
+      let p4 = c.reg_n + 4
+      c = c with { reg_n: p4 }
+      c = push_line(c, "  %r{p1} = getelementptr inbounds i8, ptr {lp.reg}, i64 24")
+      c = push_line(c, "  %r{p2} = load i64, ptr %r{p1}")
+      c = push_line(c, "  %r{p3} = getelementptr inbounds i8, ptr {rp.reg}, i64 24")
+      c = push_line(c, "  %r{p4} = load i64, ptr %r{p3}")
+      let cl = coerce(c, "%r{p2}", "i64", ok_ll)
+      let cr = coerce(cl.ctx, "%r{p4}", "i64", ok_ll)
+      let peq = emit_val_eq(cr.ctx, cl.reg, ok_ll, cr.reg, ok_ll, ok_ty)
+      c = push_line(peq.ctx, "  store i1 {peq.reg}, ptr {rslot}")
+      c = push_line(c, "  br label %{l_done}")
+      c = push_line(c, "{l_err}:")
+      let e1 = c.reg_n + 1
+      let e2 = c.reg_n + 2
+      let e3 = c.reg_n + 3
+      let e4 = c.reg_n + 4
+      c = c with { reg_n: e4 }
+      c = push_line(c, "  %r{e1} = getelementptr inbounds i8, ptr {lp.reg}, i64 24")
+      c = push_line(c, "  %r{e2} = load i64, ptr %r{e1}")
+      c = push_line(c, "  %r{e3} = getelementptr inbounds i8, ptr {rp.reg}, i64 24")
+      c = push_line(c, "  %r{e4} = load i64, ptr %r{e3}")
+      let cel = coerce(c, "%r{e2}", "i64", "ptr")
+      let cer = coerce(cel.ctx, "%r{e4}", "i64", "ptr")
+      let eeq = emit_val_eq(cer.ctx, cel.reg, "ptr", cer.reg, "ptr", "str")
+      c = push_line(eeq.ctx, "  store i1 {eeq.reg}, ptr {rslot}")
+      c = push_line(c, "  br label %{l_done}")
+    } else {
+      match ed_opt {
+        Option.Some(ed) => {
+          let mut vi = 0
+          for v in ed.variants {
+            if v.payload.len() > 0 {
+              let lv1 = c.lbl_n + 1
+              let lv2 = c.lbl_n + 2
+              let l_hit = "eq_v_{lv1}"
+              let l_nxt = "eq_vn_{lv2}"
+              let rv = c.reg_n + 1
+              c = c with { reg_n: rv, lbl_n: lv2 }
+              c = push_line(c, "  %r{rv} = icmp eq i64 %r{r2}, {vi}")
+              c = push_line(c, "  br i1 %r{rv}, label %{l_hit}, label %{l_nxt}")
+              c = push_line(c, "{l_hit}:")
+              let mut acc = "true"
+              let mut pi = 0
+              while pi < v.payload.len() {
+                let pty = v.payload[pi]
+                let pll = ty_to_ll(pty)
+                let off = 24 + pi * 8
+                let q1 = c.reg_n + 1
+                let q2 = c.reg_n + 2
+                let q3 = c.reg_n + 3
+                let q4 = c.reg_n + 4
+                c = c with { reg_n: q4 }
+                c = push_line(c, "  %r{q1} = getelementptr inbounds i8, ptr {lp.reg}, i64 {off}")
+                c = push_line(c, "  %r{q2} = load i64, ptr %r{q1}")
+                c = push_line(c, "  %r{q3} = getelementptr inbounds i8, ptr {rp.reg}, i64 {off}")
+                c = push_line(c, "  %r{q4} = load i64, ptr %r{q3}")
+                let cl = coerce(c, "%r{q2}", "i64", pll)
+                let cr = coerce(cl.ctx, "%r{q4}", "i64", pll)
+                let peq = emit_val_eq(cr.ctx, cl.reg, pll, cr.reg, pll, pty)
+                c = peq.ctx
+                if acc == "true" {
+                  acc = peq.reg
+                } else {
+                  let ra = c.reg_n + 1
+                  c = push_line(c with { reg_n: ra }, "  %r{ra} = and i1 {acc}, {peq.reg}")
+                  acc = "%r{ra}"
+                }
+                pi = pi + 1
+              }
+              c = push_line(c, "  store i1 {acc}, ptr {rslot}")
+              c = push_line(c, "  br label %{l_done}")
+              c = push_line(c, "{l_nxt}:")
+            }
+            vi = vi + 1
+          }
+          c = push_line(c, "  br label %{l_done}")
+        }
+        Option.None => {
+          c = push_line(c, "  br label %{l_done}")
+        }
+      }
+    }
+    c = push_line(c, "{l_done}:")
+    let rfin = c.reg_n + 1
+    c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
+    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+  }
+  if bsty.starts_with("List<") {
+    let ety = list_elem_ty(bsty)
+    let ell = ty_to_ll(ety)
+    let l_p1 = c.reg_n + 1
+    let l_l1 = c.reg_n + 2
+    let r_p1 = c.reg_n + 3
+    let r_l1 = c.reg_n + 4
+    let r_eq = c.reg_n + 5
+    let l_len64 = c.reg_n + 6
+    let l_dp = c.reg_n + 7
+    let l_data = c.reg_n + 8
+    let r_dp = c.reg_n + 9
+    let r_data = c.reg_n + 10
+    let rslot_n = c.reg_n + 11
+    let ridx_n = c.reg_n + 12
+    let rslot = "%r{rslot_n}"
+    let ridx = "%r{ridx_n}"
+    let l1 = c.lbl_n + 1
+    let l2 = c.lbl_n + 2
+    let l3 = c.lbl_n + 3
+    let l4 = c.lbl_n + 4
+    let l5 = c.lbl_n + 5
+    let l_cond = "leq_c_{l1}"
+    let l_body = "leq_b_{l2}"
+    let l_next = "leq_n_{l3}"
+    let l_done = "leq_d_{l4}"
+    let l_ok = "leq_ok_{l5}"
+    c = c with { reg_n: ridx_n, lbl_n: l5 }
+    c = push_line(c, "  {rslot} = alloca i1")
+    c = push_line(c, "  store i1 false, ptr {rslot}")
+    c = push_line(c, "  {ridx} = alloca i64")
+    c = push_line(c, "  store i64 0, ptr {ridx}")
+    c = push_line(c, "  %r{l_p1} = getelementptr inbounds i8, ptr {lp.reg}, i64 12")
+    c = push_line(c, "  %r{l_l1} = load i32, ptr %r{l_p1}")
+    c = push_line(c, "  %r{r_p1} = getelementptr inbounds i8, ptr {rp.reg}, i64 12")
+    c = push_line(c, "  %r{r_l1} = load i32, ptr %r{r_p1}")
+    c = push_line(c, "  %r{r_eq} = icmp eq i32 %r{l_l1}, %r{r_l1}")
+    c = push_line(c, "  %r{l_len64} = zext i32 %r{l_l1} to i64")
+    c = push_line(c, "  %r{l_dp} = getelementptr inbounds i8, ptr {lp.reg}, i64 24")
+    c = push_line(c, "  %r{l_data} = load ptr, ptr %r{l_dp}")
+    c = push_line(c, "  %r{r_dp} = getelementptr inbounds i8, ptr {rp.reg}, i64 24")
+    c = push_line(c, "  %r{r_data} = load ptr, ptr %r{r_dp}")
+    c = push_line(c, "  br i1 %r{r_eq}, label %{l_cond}, label %{l_done}")
+    c = push_line(c, "{l_cond}:")
+    let rc1 = c.reg_n + 1
+    let rc2 = c.reg_n + 2
+    c = c with { reg_n: rc2 }
+    c = push_line(c, "  %r{rc1} = load i64, ptr {ridx}")
+    c = push_line(c, "  %r{rc2} = icmp slt i64 %r{rc1}, %r{l_len64}")
+    c = push_line(c, "  br i1 %r{rc2}, label %{l_body}, label %{l_ok}")
+    c = push_line(c, "{l_ok}:")
+    c = push_line(c, "  store i1 true, ptr {rslot}")
+    c = push_line(c, "  br label %{l_done}")
+    c = push_line(c, "{l_body}:")
+    let gp1 = c.reg_n + 1
+    let g1 = c.reg_n + 2
+    let gp2 = c.reg_n + 3
+    let g2 = c.reg_n + 4
+    c = c with { reg_n: g2 }
+    c = push_line(c, "  %r{gp1} = getelementptr inbounds i64, ptr %r{l_data}, i64 %r{rc1}")
+    c = push_line(c, "  %r{g1} = load i64, ptr %r{gp1}")
+    c = push_line(c, "  %r{gp2} = getelementptr inbounds i64, ptr %r{r_data}, i64 %r{rc1}")
+    c = push_line(c, "  %r{g2} = load i64, ptr %r{gp2}")
+    let cl = coerce(c, "%r{g1}", "i64", ell)
+    let cr = coerce(cl.ctx, "%r{g2}", "i64", ell)
+    let eeq = emit_val_eq(cr.ctx, cl.reg, ell, cr.reg, ell, ety)
+    c = push_line(eeq.ctx, "  br i1 {eeq.reg}, label %{l_next}, label %{l_done}")
+    c = push_line(c, "{l_next}:")
+    let rnxt = c.reg_n + 1
+    c = push_line(c with { reg_n: rnxt }, "  %r{rnxt} = add i64 %r{rc1}, 1")
+    c = push_line(c, "  store i64 %r{rnxt}, ptr {ridx}")
+    c = push_line(c, "  br label %{l_cond}")
+    c = push_line(c, "{l_done}:")
+    let rfin = c.reg_n + 1
+    c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr {rslot}")
+    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+  }
+  let rn = c.reg_n + 1
+  c = push_line(c with { reg_n: rn }, "  %r{rn} = icmp eq ptr {lp.reg}, {rp.reg}")
+  ExprEmit { ctx: c, reg: "%r{rn}", ll: "i1", bsty: "bool" }
+}
+
 fn intern_str(ctx: IrCtx, s: str) -> ExprEmit {
   if ctx.str_cache.has(s) {
     let g = ctx.str_cache.get(s) ?? "@.str_1"
@@ -1555,20 +1877,19 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         c = push_line(rp.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_str_concat(ptr {lp.reg}, ptr {rp.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
-      if (op == "==" || op == "!=") && (le.bsty == "str" || re.bsty == "str") {
-        let lp = coerce(c, le.reg, le.ll, "ptr")
-        let rp = coerce(lp.ctx, re.reg, re.ll, "ptr")
-        let r1 = rp.ctx.reg_n + 1
-        let r2 = rp.ctx.reg_n + 2
-        let cmp = if op == "==" {
-          "ne"
+      if (op == "==" || op == "!=") && (le.bsty == "str" || re.bsty == "str" || le.ll == "ptr" || re.ll == "ptr") {
+        let eq_ty = if le.bsty != "" && le.bsty != "ptr" {
+          le.bsty
         } else {
-          "eq"
+          re.bsty
         }
-        c = rp.ctx with { reg_n: r2 }
-        c = push_line(c, "  %r{r1} = call i8 @bs_str_eq(ptr {lp.reg}, ptr {rp.reg})")
-        c = push_line(c, "  %r{r2} = icmp {cmp} i8 %r{r1}, 0")
-        return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
+        let eqr = emit_val_eq(c, le.reg, le.ll, re.reg, re.ll, eq_ty)
+        if op == "==" {
+          return eqr
+        }
+        let rn = eqr.ctx.reg_n + 1
+        let c2 = push_line(eqr.ctx with { reg_n: rn }, "  %r{rn} = xor i1 {eqr.reg}, true")
+        return ExprEmit { ctx: c2, reg: "%r{rn}", ll: "i1", bsty: "bool" }
       }
       let rv = coerce(c, re.reg, re.ll, le.ll)
       let rn = rv.ctx.reg_n + 1

@@ -1,18 +1,37 @@
 ---
 name: brainstorm
-description: Write, sketch, edit, test, and compile Brainstorm (.bs) native LLVM projects via the graph CLI (brief, map, show, impact, apply, put, rename, rm, check, test, build, run). Use whenever creating or modifying Brainstorm code or brainstorm.toml.
+description: Use to write Brainstorm (.bs) code or run the brainstorm CLI. Activate when creating/editing .bs files, brainstorm.toml, or working in a Brainstorm project.
 ---
 
-# Brainstorm
+# Brainstorm Agent Workflow
 
-Pure-by-default native LLVM language (Perceus ARC, incremental `.o`, capability boundaries). Use CLI batch ops instead of reading/writing individual files.
+Brainstorm is a pure-by-default native LLVM language (`core/` is statically pure; `boundaries/` declares `boundary allow { ... }` capabilities). Always drive edits through the `brainstorm` CLI instead of reading/writing files one by one.
 
-## Fast Agent Workflows (Minimum Turns & Tokens)
+## Recommended Paths
 
-- **Greenfield (clear spec, <=12 files) — 1 CLI call:** Pipe `=== file brainstorm.toml ===` + all `=== file core/*.bs ===` + `=== file boundaries/main.bs ===` (omit `use` imports — `apply` auto-wires them!) into **`brainstorm --project <dir> apply --strict --run --json`**. This writes, auto-imports, formats, type-checks, runs all `--strict` `example` tests, builds natively, AND runs the binary in **1 turn**.
-- **Large / ambiguous architecture (15+ files):** Sketch modules/types/signatures first via `map --apply --json` (validates cycles, boundaries, caps, types before writing `todo()` stubs), then fill with `apply --strict --run --json`.
-- **Existing repo:** `brief` (map + `[todo]` + failing traces + failing sources) -> `apply --strict --json` (`=== put file::sym ===`, `=== rename a b ===`, `=== rm sym ===`).
-- **Trust the CLI:** If `apply --strict --run --json` returns `"ok": true`, **stop and report**—never re-read files or re-run `check`/`test`/`run`. Never use `--code '...'` or `print()` debugging.
+### 1. Greenfield Project (clear spec, <=12 modules) — Plan & 1-Shot Batch Apply
+1. Plan your module graph: shared types, pure `core/*.bs` modules with co-located `example` tests, and a thin `boundaries/main.bs`.
+2. Omit `use` imports between project modules (`apply` auto-wires them).
+3. Pipe `=== file brainstorm.toml ===` + all `=== file ... ===` blocks into:
+   ```powershell
+   brainstorm --project <dir> apply --strict --run --json
+   ```
+   One command writes all files, auto-wires imports, formats, type-checks, runs `--strict` `example` tests, compiles natively, and executes the binary.
+
+### 2. Large or Ambiguous Architecture (15+ modules) — Map-First, Then Put
+1. Sketch modules, types, signatures, and capabilities first with `brainstorm --project <dir> map --apply --json` (validates cycles, purity, capabilities, and types before generating `todo()` stubs).
+2. Implement functions in batches using `=== put file::sym ===` blocks piped to `brainstorm --project <dir> apply --strict --run --json`.
+
+### 3. Existing Repository — Brief, Target, Patch
+1. Run `brainstorm --project <dir> brief` (returns the map, `[todo]` items, failing test traces, and failing sources) or `brainstorm --project <dir> search <query>`.
+2. Read only the symbols you need via `show <sym>` and `impact <sym>`.
+3. Patch in one batch via `apply --strict --json` (`=== put file::sym ===`, `=== rename a b ===`, `=== rm sym ===`).
+
+### 4. Trust the CLI
+- If `apply --strict --run --json` returns `"ok": true`, **stop and report**. Never re-read files or re-run `check`/`test`/`run` to double-check.
+- Fix all reported diagnostics in one `apply` batch. Never use `--code '...'` or `print()` debugging.
+
+## Batch `apply` Format
 
 ```powershell
 @'
@@ -37,14 +56,13 @@ example score {
 boundary allow { Cli }
 pub fn main() -> int {
   let c = Cfg { mode: Mode.Fast, n: 5 }
-  let sc = score(c)
-  Cli.print("n={c.n} score={sc}")
+  Cli.print("n={c.n} score={score(c)}")
   0
 }
 '@ | brainstorm --project <dir> apply --strict --run --json
 ```
 
-## Write This | Not
+## Syntax Gotchas (Write This | Not)
 
 | Write | Not |
 | :--- | :--- |
@@ -54,29 +72,14 @@ pub fn main() -> int {
 | `r = r with { k: v }` | `r.k = v` |
 | `xs = xs.push(v)`; `m = m.set(k, v)` | `xs.push(v)` discarded; `m[k] = v` |
 | `x.to_float()`, `f.to_int()` | `x as float`, `int(x)` |
-| `"{x}"`, `"{s.field}"`, `"{xs.len()}"`, `"{a + b}"` (JSON `{"k": 1}` is literal) | `f"{x}"`, `$x` |
+| `"{x}"`, `"{s.field}"`, `"{a + b}"` (JSON `{"k": 1}` is literal) | `f"{x}"`, `$x` |
 | `todo()` / `todo("msg")`; `break`; `continue` | `todo!()`, `loop {}` |
 | `\|x\| e` or `x => e`; `a \|> f(b)`; `x?`; `x ?? fb` | `lambda`, `unwrap()` |
 | `Cli.arg(0)` = 1st user arg | `argv[0]` = exe name |
-| `core/*.bs` pure; `boundaries/*.bs` has `boundary allow { ... }` | I/O in `core/` |
 
-## Stdlib & Host Signatures
+## References (Skip Unless Needed)
 
-```text
-str:     .len()->int .byte_at(int)->int .index_of(str)/.last_index_of(str)->int .trim()/.to_upper()/.to_lower()->str .slice(int,int)->str
-         .replace(str,str)->str .split(str)/.lines()->List<str> .to_int()->Option<int> .contains/.starts_with/.ends_with(str)->bool
-List<T>: [a,b] .len()->int .push(T)->List<T> .join(str)->str xs[i]->T .map(|x|e)->List<U> .filter(|x|b)->List<T>
-Map:     Map.new() .set(str,T)/.remove(str)->Map .get(str)->Option<T> .has(str)->bool .len()->int .keys()->List<str>
-IntMap:  IntMap.new() .set(int,int)/.remove(int)->IntMap .get(int)->Option<int> .has(int)->bool .len()->int .keys()->List<int>
-Buf/Bit: Bytes.alloc(n)/.from_str(s) (.get/.set/.len/.slice/.append/.read_i32/.write_i32/.to_str)
-         ByteBuf.new() (.push/.push_bytes/.len/.to_bytes/.to_list); IntBuf/FloatBuf.alloc(n)/.from(xs) (.get/.set/.len)
-Simd/Par: Simd.dot_i64/dot_i8/sad_u8/add_i64 Simd.dot_f64/l2_f64(a,b,ao,bo,n)->float; Par.num_cpus()->int Par.map_int(xs,fn)->List<int>; & | ^ << >>
-Math/H:  Math.ln/.log2/.exp/.sqrt/.abs(f)->float; Crypto.sha256(s)/.hmac_sha256(k,m)/.random_hex(n)->str
-Json:    Json.is_valid(s)->bool .escape(s)->str .get_str/.get_int/.get_bool/.get_list(s,path)->Option<...>
-Fs:      .read_text/.read_bytes/.list_dir(p)->Result<..,str> .write_text/.append_text/.write_bytes(p,v)/.mkdir/.remove(p)->Result<Unit,str> .exists/.is_dir(p)->bool
-Http/Net: Http.get(u)/.post_json(u,b)->Result<str,str> | Net.listen(p)/.listen_addr(h,p)/.accept(fd)->Result<int,str> .read(fd,n)->Result<str,str> .write(fd,s)->Result<Unit,str> .close(fd) | Proc.exec(cmd,args)->Result<str,str>
-Cli/Env: Cli.print(s) .arg(i)->Option<str> .args()->List<str> .read_stdin()->str | Clock.now_unix()/.now_ms()->int | Env.get(k)->Option<str>
-```
-
-CLI: `init` | `brief` | `map [--apply [--file p]]` | `show` | `impact` | `search <q>` | `pack [out.bspkg]` | `unpack <in.bspkg> [dir]` | `embed <asset> <out.bs> [sym]` | `apply [--file p] [--strict] [--run] [--json]` | `put` | `rename` | `rm` | `fmt` | `check` | `test [--strict]` | `build [--release] [--lib]` | `run [--release] [--dry-run]`
-Stdlib: `use std.<pkg>.*` where `<pkg>` in `bsc`, `db`, `web`, `vec`, `regex`, `crypto` (auto-resolved from `~/.brainstorm/stdlib/`)
+**Do NOT read these files for standard `core/` + `Cli` projects** — everything needed for pure modules, records, enums, `example` tests, `Cli.print`, and 1-shot `apply` is above. Only open a reference if your task specifically requires it:
+- **`references/api.md`** — Only when calling `std.*` packages (`std.bsc`, `std.db`, `std.web`, `std.vec`, `std.regex`, `std.crypto`), `Simd`/`Par`/`Json`/`Crypto`/`Math`, `Bytes`/`ByteBuf`/`IntBuf`/`FloatBuf`, or `Fs`/`Http`/`Net`/`Proc`/`Clock`/`Env`.
+- **`references/cli.md`** — Only when using `pack`, `unpack`, `embed`, `build --lib`, `run --dry-run`, or non-CLI `[capabilities]` in `brainstorm.toml`.
+- **`references/examples.md`** — Only when sketching 15+ module `map --apply` graphs, writing a live `std.web` + `std.db` server, or exporting a `--lib` C-ABI library.
