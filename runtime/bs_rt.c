@@ -2625,6 +2625,47 @@ int64_t bs_net_serve(int64_t server_fd, void* handler_fn) {
 }
 
 #ifndef BS_BUILD_LIB
+#ifdef _WIN32
+static DWORD WINAPI bs_watchdog_thread(LPVOID arg) {
+    int64_t ms = *(int64_t*)arg;
+    free(arg);
+    Sleep((DWORD)ms);
+    fprintf(stderr, "[TIMEOUT] execution exceeded %lldms\n", (long long)ms);
+    _exit(124);
+    return 0;
+}
+#else
+static void* bs_watchdog_thread(void* arg) {
+    int64_t ms = *(int64_t*)arg;
+    free(arg);
+    struct timespec ts;
+    ts.tv_sec = (time_t)(ms / 1000);
+    ts.tv_nsec = (long)((ms % 1000) * 1000000LL);
+    nanosleep(&ts, NULL);
+    fprintf(stderr, "[TIMEOUT] execution exceeded %lldms\n", (long long)ms);
+    _exit(124);
+    return NULL;
+}
+#endif
+
+static void bs_start_watchdog_if_set(void) {
+    const char* env_ms = getenv("BS_TEST_TIMEOUT_MS");
+    if (!env_ms || !env_ms[0]) return;
+    int64_t ms = strtoll(env_ms, NULL, 10);
+    if (ms <= 0) return;
+    int64_t* arg = (int64_t*)malloc(sizeof(int64_t));
+    if (!arg) return;
+    *arg = ms;
+#ifdef _WIN32
+    HANDLE th = CreateThread(NULL, 0, bs_watchdog_thread, arg, 0, NULL);
+    if (th) CloseHandle(th); else free(arg);
+#else
+    pthread_t th;
+    if (pthread_create(&th, NULL, bs_watchdog_thread, arg) == 0) pthread_detach(th);
+    else free(arg);
+#endif
+}
+
 // Entrypoint bridge: calls user's compiled `bs_main()`
 extern int64_t bs_main(void);
 
@@ -2636,6 +2677,7 @@ int main(int argc, char** argv) {
     g_argv = argv;
     const char* dr = getenv("BS_DRY_RUN");
     if (dr && strcmp(dr, "1") == 0) g_dry_run = 1;
+    bs_start_watchdog_if_set();
     int64_t rc = bs_main();
     if (g_security_denials > 0) return 101;
     return (int)rc;

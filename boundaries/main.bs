@@ -11,11 +11,14 @@ use core.llvm_ir.emit_module_ll
 use core.llvm_policy.{emit_policy_ll, safe_mod_name}
 use core.manifest.{ManifestInfo, parse_manifest}
 use core.parser.parse_module_summary
-use core.test_gen.{ExampleCase, extract_examples, generate_test_harness}
+use core.test_gen.{ExampleCase, VerifyBlock, extract_examples, extract_verifies, generate_test_harness, generate_test_harness_ex}
 
 pub fn join_path(root: str, rel: str) -> str {
   let clean_r = root.replace("\\", "/")
-  let clean_p = rel.replace("\\", "/").replace("./", "")
+  let mut clean_p = rel.replace("\\", "/")
+  if clean_p.starts_with("./") {
+    clean_p = clean_p.slice(2, clean_p.len())
+  }
   if clean_r == "" || clean_r == "." {
     return "./{clean_p}"
   }
@@ -132,11 +135,89 @@ fn find_stdlib_dir(root: str) -> str {
   ""
 }
 
+fn find_pkg_cache_dir() -> str {
+  let up = Env.get("USERPROFILE") ?? ""
+  if up != "" {
+    let p = join_path(up, ".brainstorm/pkg")
+    let _ = Fs.mkdir(join_path(up, ".brainstorm"))
+    let _ = Fs.mkdir(p)
+    return p
+  }
+  let hm = Env.get("HOME") ?? ""
+  if hm != "" {
+    let p = join_path(hm, ".brainstorm/pkg")
+    let _ = Fs.mkdir(join_path(hm, ".brainstorm"))
+    let _ = Fs.mkdir(p)
+    return p
+  }
+  ".brainstorm/pkg"
+}
+
+fn normalize_path(p: str) -> str {
+  let clean = p.replace("\\", "/")
+  let parts = clean.split("/")
+  let mut stack: List<str> = []
+  for seg in parts {
+    if seg == "" || seg == "." {
+      if stack.len() == 0 && clean.starts_with("/") {
+        stack = stack.push("")
+      }
+      continue
+    }
+    if seg == ".." && stack.len() > 0 {
+      let mut nxt: List<str> = []
+      let mut k = 0
+      while k < stack.len() - 1 {
+        nxt = nxt.push(stack[k])
+        k = k + 1
+      }
+      stack = nxt
+      continue
+    }
+    stack = stack.push(seg)
+  }
+  stack.join("/")
+}
+
+fn resolve_dep_dir(root: str, dep_name: str, spec: str) -> str {
+  if spec.starts_with("path:") {
+    let p = spec.slice(5, spec.len()).trim()
+    if p.starts_with("/") || p.contains(":") {
+      return normalize_path(p)
+    }
+    return normalize_path(join_path(root, p))
+  }
+  if spec.starts_with("git:") {
+    let body = spec.slice(4, spec.len())
+    let hash_i = body.index_of("#")
+    let url = if hash_i >= 0 { body.slice(0, hash_i) } else { body }
+    let ref_v = if hash_i >= 0 { body.slice(hash_i + 1, body.len()) } else { "" }
+    let safe_ref = if ref_v != "" { ref_v.replace("/", "_").replace("\\", "_") } else { "HEAD" }
+    let cache_root = find_pkg_cache_dir()
+    let dep_parent = join_path(cache_root, dep_name)
+    let _ = Fs.mkdir(dep_parent)
+    let dest = join_path(dep_parent, safe_ref)
+    if Fs.is_dir(dest) {
+      return dest
+    }
+    let mut gargs: List<str> = ["clone", "--depth", "1"]
+    if ref_v != "" {
+      gargs = gargs.push("--branch").push(ref_v)
+    }
+    gargs = gargs.push(url).push(dest)
+    let _ = Proc.exec("git", gargs)
+    if Fs.is_dir(dest) {
+      return dest
+    }
+  }
+  ""
+}
+
 fn load_asts(root: str) -> List<ModuleAst> {
   let files = discover_bs_files_in(root, "")
   let mut mods: List<ModuleAst> = []
   let mut pkgs: List<str> = []
-  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto"]
+  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media"]
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     for sp in std_names {
@@ -158,6 +239,24 @@ fn load_asts(root: str) -> List<ModuleAst> {
           if bf.ends_with(".bs") {
             let bsrc = Fs.read_text(join_path(pkg_core, bf)) ?? ""
             mods = mods.push(parse_module_ast("std/{sp}/{bf}", bsrc))
+          }
+        }
+      }
+    }
+  }
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  if raw_toml.contains("[dependencies]") {
+    let manifest = parse_manifest(raw_toml)
+    for dname in manifest.deps.keys() {
+      let spec = manifest.deps.get(dname) ?? ""
+      let dep_dir = resolve_dep_dir(root, dname, spec)
+      if dep_dir != "" {
+        let dep_core = join_path(dep_dir, "core")
+        let dfiles = Fs.list_dir(dep_core) ?? []
+        for df in dfiles {
+          if df.ends_with(".bs") {
+            let dsrc = Fs.read_text(join_path(dep_core, df)) ?? ""
+            mods = mods.push(parse_module_ast("{dname}/{df}", dsrc))
           }
         }
       }
@@ -350,23 +449,38 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
 fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
   let files = discover_bs_files_in(root, "")
   let mut all_cases: List<ExampleCase> = []
+  let mut all_verifies: List<VerifyBlock> = []
+  let mut mod_exports: Map<str, List<str>> = Map.new()
   let mut priv_errs: List<str> = []
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     let cs = extract_examples(f, src)
-    if cs.len() > 0 {
+    let vs = extract_verifies(f, src)
+    if cs.len() > 0 || vs.len() > 0 {
       let ast = parse_module_ast(f, src)
       let mut pub_fns: Map<str, str> = Map.new()
+      let mut exps: List<str> = []
       for fd in ast.fns {
         if fd.is_pub {
           pub_fns = pub_fns.set(fd.name, "1")
+          exps = exps.push(fd.name)
         }
       }
+      for td in ast.types {
+        if td.is_pub { exps = exps.push(td.name) }
+      }
+      for ed in ast.enums {
+        if ed.is_pub { exps = exps.push(ed.name) }
+      }
+      mod_exports = mod_exports.set(f, exps)
       for c in cs {
         if !pub_fns.has(c.fn_name) {
           priv_errs = priv_errs.push("ERROR: E0209 {f}::{c.fn_name}: example block targets private function — mark it `pub fn`")
         }
         all_cases = all_cases.push(c)
+      }
+      for v in vs {
+        all_verifies = all_verifies.push(v)
       }
     }
   }
@@ -376,7 +490,7 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
     }
     return 1
   }
-  if all_cases.len() == 0 {
+  if all_cases.len() == 0 && all_verifies.len() == 0 {
     if as_json {
       Cli.print("{\"ok\":true,\"passed\":0,\"failed\":0,\"cached\":0}")
     } else {
@@ -384,7 +498,7 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
     }
     return 0
   }
-  let harness = generate_test_harness(all_cases, filter_sym, as_json)
+  let harness = generate_test_harness_ex(all_cases, all_verifies, mod_exports, filter_sym, as_json)
   let test_bin = join_path(root, ".brainstorm/bs_test_runner.exe")
   let rc = build_project_ex(root, test_bin, "test_ir", false, false, false, "_bs_test_runner.bs", harness)
   if rc != 0 {
@@ -546,9 +660,41 @@ fn print_help() {
   Cli.print("  run [--release|--dry-run] Build and execute project")
   Cli.print("")
   Cli.print("MAINTENANCE:")
+  Cli.print("  deps                   Resolve/fetch [dependencies] and write brainstorm.lock")
   Cli.print("  upgrade                Upgrade brainstorm, runtime, and stdlib to latest release")
   Cli.print("  -V, --version          Print version information")
   Cli.print("  -h, --help             Print this help message")
+}
+
+fn cmd_deps(root: str) -> int {
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let manifest = parse_manifest(raw_toml)
+  let keys = manifest.deps.keys()
+  if keys.len() == 0 {
+    Cli.print("No [dependencies] declared in brainstorm.toml")
+    return 0
+  }
+  let mut lock_lines: List<str> = ["# Auto-generated by brainstorm deps"]
+  for dname in keys {
+    let spec = manifest.deps.get(dname) ?? ""
+    let dir = resolve_dep_dir(root, dname, spec)
+    if dir == "" {
+      Cli.print("error: failed to resolve dependency `{dname}` ({spec})")
+      return 1
+    }
+    let mut rev = "local"
+    if spec.starts_with("git:") {
+      match Proc.exec("git", ["-C", dir, "rev-parse", "HEAD"]) {
+        Result.Ok(s) => { rev = s.trim() }
+        Result.Err(_) => {}
+      }
+    }
+    lock_lines = lock_lines.push("{dname} = \"{spec}\" # rev={rev}")
+    Cli.print("  {dname} -> {dir} ({rev})")
+  }
+  let _ = Fs.write_text(join_path(root, "brainstorm.lock"), lock_lines.join("\n") + "\n")
+  Cli.print("Resolved {keys.len()} dependencies -> brainstorm.lock")
+  0
 }
 
 fn cmd_upgrade() -> int {
@@ -687,6 +833,10 @@ pub fn main() -> int {
   if cmd == "help" {
     print_help()
     return 0
+  }
+
+  if cmd == "deps" {
+    return cmd_deps(root)
   }
 
   if cmd == "upgrade" {
