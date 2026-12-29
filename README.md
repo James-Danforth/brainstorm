@@ -102,11 +102,14 @@ brainstorm --project my-app run --release
 
 ## Documentation
 
-- [Documentation Index](docs/README.md)
-- [Language Reference](docs/language.md) — syntax, types, Perceus ARC, capabilities, `example` tests
-- [CLI & Graph Workflow Guide](docs/cli.md) — `map`, `apply`, `search`, `pack`, `embed`, `build --lib`, error codes
-- [Standard Library Reference](docs/stdlib.md) — built-in types, SIMD/Par, and all 6 `std.*` packages
-- [Compiler & Runtime Architecture](docs/architecture.md) — self-hosting, LLVM IR, `bs_rt.c`, IDE extension
+- **[Documentation Index](docs/README.md)**
+- **[Getting Started](docs/getting-started.md)** — install, `brainstorm init`, pure `core/` + `example` tests, `boundaries/`, `--release`
+- **[Language Reference](docs/language.md)** — full syntax, types, operator precedence, Perceus ARC `with`, exhaustive `match`, `?`/`??`, `example` tests
+- **[CLI Reference](docs/cli.md)** — every subcommand, batch `apply` grammar, JSON schemas, and full diagnostic catalog (`E0201`–`E0304`)
+- **[Graph-First Workflows](docs/workflows.md)** — 1-shot `apply`, `map --apply` sketching, refactoring playbooks, `.bspkg`, `embed`, `--lib` FFI, AI skills
+- **[Standard Library Reference](docs/stdlib.md)** — built-in types, `Simd`/`Par`/`Json`/`Crypto`, host capabilities, and all 6 `std.*` packages
+- **[Security & Capabilities](docs/security.md)** — two-layer static + runtime sandboxing, `brainstorm.toml` policies, `--dry-run`, runtime hardening
+- **[Compiler & Runtime Architecture](docs/architecture.md)** — 14-module self-hosted pipeline, Perceus ARC, entry-block `alloca` hoisting, `.o` cache, 4-target CI
 
 ---
 
