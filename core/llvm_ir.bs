@@ -2986,16 +2986,16 @@ fn emit_block(ctx: IrCtx, stmts: List<Stmt>) -> ExprEmit {
       _ => false
     }
   }
-  if !c.terminated && c.owned_ptrs.len() > saved_owned {
+  if !c.terminated {
     if last_ll == "ptr" && last_borrowed {
       c = push_line(c, "  call void @bs_inc_rc(ptr {last_reg})")
     }
-    let keep = if last_ll == "ptr" { last_reg } else { "" }
-    c = emit_drops_from(c, saved_owned, keep)
-    c = c with { owned_ptrs: truncate_ptrs(c.owned_ptrs, saved_owned) }
-  } else {
-    c = c with { owned_ptrs: truncate_ptrs(c.owned_ptrs, saved_owned) }
+    if c.owned_ptrs.len() > saved_owned {
+      let keep = if last_ll == "ptr" { last_reg } else { "" }
+      c = emit_drops_from(c, saved_owned, keep)
+    }
   }
+  c = c with { owned_ptrs: truncate_ptrs(c.owned_ptrs, saved_owned) }
   ExprEmit { ctx: c, reg: last_reg, ll: last_ll, bsty: last_ty }
 }
 
