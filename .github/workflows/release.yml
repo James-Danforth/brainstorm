@@ -41,6 +41,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          if ("$env:GITHUB_REF" -like "refs/tags/v*") {
+            $tagVer = "$env:GITHUB_REF_NAME".TrimStart("v")
+            (Get-Content "brainstorm.toml" -Raw) -replace 'version\s*=\s*"[^"]+"', "version = `"$tagVer`"" | Set-Content "brainstorm.toml" -NoNewline
+          }
           $clang = if (Test-Path "C:\Program Files\LLVM\bin\clang.exe") { "C:\Program Files\LLVM\bin\clang.exe" } else { "clang" }
           New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime" | Out-Null
           New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\stdlib" | Out-Null
@@ -74,6 +78,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            sed -i.bak -E "s/^version *= *\"[^\"]+\"/version = \"${TAG_VER}\"/" brainstorm.toml && rm -f brainstorm.toml.bak
+          fi
           mkdir -p "$HOME/.brainstorm/runtime" "$HOME/.brainstorm/stdlib"
           cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
           cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
