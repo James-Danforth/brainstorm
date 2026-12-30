@@ -36,6 +36,17 @@ Crypto:   Crypto.sha256(s)->str .hmac_sha256(k, m)->str .kdf_sha256(pass, salt, 
 Bitwise:  & | ^ << >>
 ```
 
+## Language Rules & Type/Testing Semantics (Quick Reference)
+
+- **Generics:** `pub type Box<T> { val: T }` and `pub fn id<T>(x: T) -> T { x }` (monomorphized / boxed at compile time; single-letter uppercase type params `T`, `U`, `K`, `V`).
+- **String interpolation:** `"{x}"` and `"{rec.field}"` work directly. Bind function/method calls (`let n = xs.len()`) to a `let` before interpolating (`"{n}"`).
+- **Compile-time package version:** `Env.version() -> str` returns `[package] version` baked from `brainstorm.toml` — allowed in both `core/` and `boundaries/` **without** `boundary allow { Env }`.
+- **Testing rules (`example` vs `verify`):**
+  - `example <fn> { given a, b -> expected }` checks structural equality for primitives (`int`, `float`, `bool`, `str`), `List`, `Option`, and `Result`.
+  - For functions returning complex records containing `Map`s, use `verify <name> { let ...; assert(cond) }`.
+  - **Helper visibility (`E0209`/`E0210`):** Because the test harness compiles as a separate module, any helper function called inside `example` or `verify` MUST be `pub fn` (or inlined).
+- **Performance primitives:** Prefer `StrBuf` over loop `+` concatenation, `IntBuf`/`FloatBuf` for dense numeric arrays, `BitSet` (1 bit/item) for dense visited sets, and `Arena.begin()`/`Arena.end()` for scoped temporary allocations.
+
 ## Capability-Gated Host Modules (`boundaries/` Only)
 
 Require `boundary allow { ... }` in the module and matching `[capabilities]` in `brainstorm.toml`:
@@ -43,8 +54,8 @@ Require `boundary allow { ... }` in the module and matching `[capabilities]` in 
 ```text
 Cli:      Cli.print(s) .arg(i)->Option<str> .args()->List<str> .read_stdin()->str
 Clock:    Clock.now_unix()->int .now_ms()->int
-Env:      Env.get(k)->Option<str>
-Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Result<.., str>
+Env:      Env.get(k)->Option<str> | Env.version()->str (pure compile-time constant; no Env cap needed)
+Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Option<..> / Result<.., str>
           Fs.write_text/.append_text/.write_bytes(p, v)->Result<Unit, str>
           Fs.mkdir/.remove(p)->Result<Unit, str> | Fs.exists/.is_dir(p)->bool
 Http:     Http.get(url)->Result<str, str> | Http.post_json(url, body)->Result<str, str>
@@ -54,8 +65,8 @@ Net:      Net.listen(port)/.listen_addr(host, port)/.accept(fd)->Result<int, str
           Net.read(fd, n)->Result<str, str> .write(fd, s)->Result<Unit, str>
           Net.read_bytes(fd, n)->Result<Bytes, str> .write_bytes(fd, b: Bytes)->Result<Unit, str>
           Net.close(fd)
-Proc:     Proc.exec(cmd, args: List<str>)->Result<str, str>
-          Proc.exec_batch(cmd, arg_lists: List<List<str>>)->Result<str, str>
+Proc:     Proc.exec(cmd: str, args: List<str>)->Result<str, str>
+          Proc.exec_batch(cmd: str, arg_lists: List<List<str>>)->Result<str, str>
 ```
 
 ## Auto-Resolved `std.*` Packages (`~/.brainstorm/stdlib/`)
