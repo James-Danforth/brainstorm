@@ -1084,6 +1084,13 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
     return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
   }
+  if cap == "Fs" && method == "mmap" {
+    let a = emit_expr(c, args[0])
+    let p = coerce(a.ctx, a.reg, a.ll, "ptr")
+    let rn = p.ctx.reg_n + 1
+    c = push_line(p.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_fs_mmap(ptr {p.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<Mmap, str>" }
+  }
   if cap == "Fs" && (method == "read_text" || method == "read_bytes" || method == "list_dir" || method == "mkdir" || method == "remove") {
     let a = emit_expr(c, args[0])
     let p = coerce(a.ctx, a.reg, a.ll, "ptr")
@@ -1597,6 +1604,14 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       let tp = coerce(c, te.reg, te.ll, "ptr")
       c = tp.ctx
       if field == "len" {
+        if te.bsty == "Mmap" {
+          let r1 = c.reg_n + 1
+          let r2 = c.reg_n + 2
+          c = c with { reg_n: r2 }
+          c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {tp.reg}, i64 24")
+          c = push_line(c, "  %r{r2} = load i64, ptr %r{r1}")
+          return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i64", bsty: "int" }
+        }
         if te.bsty == "IntMap" {
           let rn = c.reg_n + 1
           c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_intmap_len(ptr {tp.reg})")
@@ -2036,6 +2051,26 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rn = p0.ctx.reg_n + 1
         c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_map_remove(ptr {tp.reg}, ptr {p0.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: te.bsty }
+      }
+      if field == "index_of_from" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        let a1 = emit_expr(p0.ctx, args[1])
+        let p1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let rn = p1.ctx.reg_n + 1
+        c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_str_index_of_from(ptr {tp.reg}, ptr {p0.reg}, i64 {p1.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "count_byte" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let a1 = emit_expr(p0.ctx, args[1])
+        let p1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let a2 = emit_expr(p1.ctx, args[2])
+        let p2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+        let rn = p2.ctx.reg_n + 1
+        c = push_line(p2.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_str_count_byte(ptr {tp.reg}, i64 {p0.reg}, i64 {p1.reg}, i64 {p2.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
       }
       if field == "index_of" || field == "last_index_of" {
         let a0 = emit_expr(c, args[0])
