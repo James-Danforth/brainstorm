@@ -1,0 +1,48 @@
+boundary allow { Cli, Ffi }
+
+extern "C" fn strlen(s: RawPtr) -> int
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+
+pub fn main() -> int {
+  let s = "brainstorm-ffi"
+  let sp = RawPtr.from_str(s)
+  let slen = strlen(sp)
+  if slen != 14 {
+    Cli.print("FAIL: strlen={slen}")
+    return 1
+  }
+
+  let buf = malloc(32)
+  if buf.is_null() {
+    Cli.print("FAIL: malloc returned null")
+    return 1
+  }
+
+  buf.write_u8(72)
+  buf.offset(1).write_u8(105)
+  buf.offset(2).write_u8(33)
+  let hi = buf.to_str(3)
+  if hi != "Hi!" {
+    free(buf)
+    Cli.print("FAIL: to_str={hi}")
+    return 1
+  }
+
+  buf.offset(8).write_i64(9876543210)
+  let v = buf.offset(8).read_i64()
+  free(buf)
+  if v != 9876543210 {
+    Cli.print("FAIL: read_i64={v}")
+    return 1
+  }
+
+  let nul = RawPtr.null()
+  if !nul.is_null() {
+    Cli.print("FAIL: null check")
+    return 1
+  }
+
+  Cli.print("FFI SMOKE OK: strlen={slen} hi={hi} i64={v}")
+  0
+}

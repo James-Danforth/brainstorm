@@ -4261,7 +4261,7 @@ if_x_6:
   store ptr %r33, ptr %r34
   call void @bs_inc_rc(ptr %r33)
   %r35 = load ptr, ptr %r30
-  %r36 = getelementptr inbounds i8, ptr %r35, i64 104
+  %r36 = getelementptr inbounds i8, ptr %r35, i64 112
   %r37 = load ptr, ptr %r36
   %r38 = call ptr @bs_map_keys(ptr %r37)
   %r39 = call ptr @bs_fn_boundaries_main_bs_sort_strs(ptr %r38)
@@ -4294,7 +4294,7 @@ if_e_14:
 if_x_15:
   %r57 = load i64, ptr %r56
   %r58 = load ptr, ptr %r30
-  %r59 = getelementptr inbounds i8, ptr %r58, i64 104
+  %r59 = getelementptr inbounds i8, ptr %r58, i64 112
   %r60 = load ptr, ptr %r59
   %r61 = load ptr, ptr %r46
   %r62 = call ptr @bs_map_get(ptr %r60, ptr %r61)
@@ -7015,7 +7015,7 @@ if_x_70:
   %r400 = load ptr, ptr %r114
   %r401 = call ptr @bs_str_concat(ptr %r400, ptr @.str_30)
   %r402 = load ptr, ptr %r380
-  %r403 = getelementptr inbounds i8, ptr %r402, i64 72
+  %r403 = getelementptr inbounds i8, ptr %r402, i64 80
   %r404 = load ptr, ptr %r403
   %r405 = call ptr @bs_str_concat(ptr %r401, ptr %r404)
   %r406 = call ptr @bs_str_concat(ptr %r405, ptr @.str_30)
@@ -7537,7 +7537,7 @@ f_e_126:
   br i1 %r697, label %if_t_127, label %if_e_128
 if_t_127:
   %r699 = load ptr, ptr %r2
-  %r700 = getelementptr inbounds i8, ptr %r699, i64 88
+  %r700 = getelementptr inbounds i8, ptr %r699, i64 96
   %r701 = load ptr, ptr %r700
   %r702 = getelementptr inbounds i8, ptr %r701, i64 12
   %r703 = load i32, ptr %r702
@@ -10197,7 +10197,7 @@ coal_end_3:
   %r17 = call ptr @bs_fn_core_manifest_bs_parse_manifest(ptr %r16)
   store ptr %r17, ptr %r18
   %r19 = load ptr, ptr %r18
-  %r20 = getelementptr inbounds i8, ptr %r19, i64 104
+  %r20 = getelementptr inbounds i8, ptr %r19, i64 112
   %r21 = load ptr, ptr %r20
   %r22 = call ptr @bs_map_keys(ptr %r21)
   %r23 = getelementptr inbounds i8, ptr %r22, i64 12

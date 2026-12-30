@@ -101,5 +101,6 @@ pub type ModuleAst {
   types: List<TypeDef>
   enums: List<EnumDef>
   fns: List<FnDef>
+  externs: List<FnDef>
   hash: str
 }

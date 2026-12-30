@@ -966,7 +966,7 @@ if_x_9:
   store ptr %r68, ptr %r3
   %r69 = load ptr, ptr %r3
   %r70 = load ptr, ptr %r1
-  %r71 = getelementptr inbounds i8, ptr %r70, i64 64
+  %r71 = getelementptr inbounds i8, ptr %r70, i64 72
   %r72 = load ptr, ptr %r71
   %r73 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_35, ptr %r72)
   call void @bs_inc_rc(ptr %r73)
@@ -975,7 +975,7 @@ if_x_9:
   store ptr %r75, ptr %r3
   %r76 = load ptr, ptr %r3
   %r77 = load ptr, ptr %r1
-  %r78 = getelementptr inbounds i8, ptr %r77, i64 72
+  %r78 = getelementptr inbounds i8, ptr %r77, i64 80
   %r79 = load ptr, ptr %r78
   %r80 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_36, ptr %r79)
   call void @bs_inc_rc(ptr %r80)
@@ -984,7 +984,7 @@ if_x_9:
   store ptr %r82, ptr %r3
   %r83 = load ptr, ptr %r3
   %r84 = load ptr, ptr %r1
-  %r85 = getelementptr inbounds i8, ptr %r84, i64 80
+  %r85 = getelementptr inbounds i8, ptr %r84, i64 88
   %r86 = load ptr, ptr %r85
   %r87 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_37, ptr %r86)
   call void @bs_inc_rc(ptr %r87)
@@ -993,7 +993,7 @@ if_x_9:
   store ptr %r89, ptr %r3
   %r90 = load ptr, ptr %r3
   %r91 = load ptr, ptr %r1
-  %r92 = getelementptr inbounds i8, ptr %r91, i64 88
+  %r92 = getelementptr inbounds i8, ptr %r91, i64 96
   %r93 = load ptr, ptr %r92
   %r94 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_38, ptr %r93)
   call void @bs_inc_rc(ptr %r94)
@@ -1002,7 +1002,7 @@ if_x_9:
   store ptr %r96, ptr %r3
   %r97 = load ptr, ptr %r3
   %r98 = load ptr, ptr %r1
-  %r99 = getelementptr inbounds i8, ptr %r98, i64 96
+  %r99 = getelementptr inbounds i8, ptr %r98, i64 104
   %r100 = load ptr, ptr %r99
   %r101 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_39, ptr %r100)
   call void @bs_inc_rc(ptr %r101)

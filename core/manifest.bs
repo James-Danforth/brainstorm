@@ -5,6 +5,7 @@ pub type ManifestInfo {
   cli: bool
   clock: bool
   net: bool
+  ffi: bool
   fs_read: List<str>
   fs_write: List<str>
   env_vars: List<str>
@@ -64,6 +65,7 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
   let mut cli = false
   let mut clock = false
   let mut net = false
+  let mut ffi = false
   let mut fs_read: List<str> = []
   let mut fs_write: List<str> = []
   let mut env_vars: List<str> = []
@@ -126,6 +128,8 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
       clock = true
     } else if line == "net = true" {
       net = true
+    } else if line == "ffi = true" {
+      ffi = true
     } else if section == "[capabilities.fs]" && line.starts_with("read =") {
       fs_read = parse_str_array(line)
     } else if section == "[capabilities.fs]" && line.starts_with("write =") {
@@ -138,7 +142,7 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
       proc_cmds = parse_str_array(line)
     }
   }
-  ManifestInfo { name: name, version: version, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds, deps: deps }
+  ManifestInfo { name: name, version: version, entry: entry, cli: cli, clock: clock, net: net, ffi: ffi, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds, deps: deps }
 }
 
 pub fn manifest_allows(m: ManifestInfo, cap: str) -> bool {
@@ -146,6 +150,7 @@ pub fn manifest_allows(m: ManifestInfo, cap: str) -> bool {
     "Cli" => m.cli
     "Clock" => m.clock
     "Net" => m.net
+    "Ffi" => m.ffi
     "Fs" => m.fs_read.len() > 0 || m.fs_write.len() > 0
     "Http" => m.http_hosts.len() > 0
     "Env" => m.env_vars.len() > 0

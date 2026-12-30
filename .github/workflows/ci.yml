@@ -61,6 +61,8 @@ jobs:
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+          .\dist\brainstorm.exe --project "runtime\ffi_smoke" run --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 17 Stdlibs (Unix)
         if: runner.os != 'Windows'
@@ -89,3 +91,4 @@ jobs:
           for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls; do
             "$BIN" --project "stdlib/$pkg" test --strict
           done
+          "$BIN" --project "runtime/ffi_smoke" run --release
