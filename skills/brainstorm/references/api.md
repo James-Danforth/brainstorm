@@ -57,6 +57,7 @@ Cli:      Cli.print(s) .arg(i)->Option<str> .args()->List<str> .read_stdin()->st
 Clock:    Clock.now_unix()->int .now_ms()->int
 Env:      Env.get(k)->Option<str> | Env.version()->str (pure compile-time constant; no Env cap needed)
 Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Option<..> / Result<.., str>
+          Fs.search_file(p, needle, mode: int)->Result<str, str> (0=lines, 1=count, 2=exists; mmap + MT SIMD)
           Fs.write_text/.append_text/.write_bytes(p, v)->Result<Unit, str>
           Fs.mkdir/.remove(p)->Result<Unit, str> | Fs.exists/.is_dir(p)->bool
 Http:     Http.get(url)->Result<str, str> | Http.post_json(url, body)->Result<str, str>

@@ -36,6 +36,7 @@
 #include <pthread.h>
 #include <spawn.h>
 #include <strings.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -1538,6 +1539,312 @@ void* bs_fs_read(void* path_s) {
     ((BsHeader*)s)->meta = (uint32_t)nread;
     fclose(f);
     return bs_enum_new(1, (int64_t)(uintptr_t)s);
+}
+
+typedef struct {
+    const char* data;
+    size_t start;
+    size_t end;
+    const char* needle;
+    size_t nlen;
+    int64_t mode; // 0=lines, 1=count, 2=exists
+    int64_t count;
+    int64_t total_lines;
+    char* out;
+    size_t out_len;
+    size_t out_cap;
+} FsSearchChunk;
+
+static inline void chunk_append(FsSearchChunk* c, const char* s, size_t n) {
+    if (n == 0) return;
+    if (c->out_len + n + 1 > c->out_cap) {
+        size_t ncap = c->out_cap ? c->out_cap * 2 : 4096;
+        while (ncap < c->out_len + n + 1) ncap *= 2;
+        char* nb = (char*)realloc(c->out, ncap);
+        if (!nb) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
+        c->out = nb;
+        c->out_cap = ncap;
+    }
+    memcpy(c->out + c->out_len, s, n);
+    c->out_len += n;
+}
+
+static void fs_search_run_chunk(FsSearchChunk* c) {
+    const char* base = c->data;
+    const char* cur = base + c->start;
+    const char* end = base + c->end;
+    const char* needle = c->needle;
+    size_t nlen = c->nlen;
+    if (nlen == 0 || (size_t)(end - cur) < nlen) return;
+
+    unsigned char first = (unsigned char)needle[0];
+    unsigned char last = (unsigned char)needle[nlen - 1];
+    const char* limit = end - nlen + 1;
+    int64_t count = 0;
+
+    if (c->mode == 2) {
+        while (cur < limit) {
+            const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+            if (!hit) break;
+            if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
+                (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
+                c->count = 1;
+                return;
+            }
+            cur = hit + 1;
+        }
+        return;
+    }
+
+    if (c->mode == 1) {
+        while (cur < limit) {
+            const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+            if (!hit) break;
+            if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
+                (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
+                count++;
+                const char* nl = (const char*)memchr(hit + nlen, '\n', (size_t)(end - (hit + nlen)));
+                if (!nl) break;
+                cur = nl + 1;
+            } else {
+                cur = hit + 1;
+            }
+        }
+        c->count = count;
+        return;
+    }
+
+    // mode == 0: emit "<rel_line>:<text>\n" and count total newlines in chunk
+    const char* scan_nl = base + c->start;
+    int64_t rel_line = 1;
+    while (cur < limit) {
+        const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+        if (!hit) break;
+        if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
+            (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
+            const char* ls = hit;
+            while (ls > base + c->start && ls[-1] != '\n') ls--;
+            while (scan_nl < ls) {
+                const char* p = (const char*)memchr(scan_nl, '\n', (size_t)(ls - scan_nl));
+                if (!p) break;
+                rel_line++;
+                scan_nl = p + 1;
+            }
+            const char* le = (const char*)memchr(hit + nlen, '\n', (size_t)(end - (hit + nlen)));
+            if (!le) le = end;
+            const char* trim_le = le;
+            if (trim_le > ls && trim_le[-1] == '\r') trim_le--;
+            char lbuf[32];
+            int ln = snprintf(lbuf, sizeof(lbuf), "%lld:", (long long)rel_line);
+            chunk_append(c, lbuf, (size_t)ln);
+            chunk_append(c, ls, (size_t)(trim_le - ls));
+            chunk_append(c, "\n", 1);
+            count++;
+            if (le >= end) break;
+            cur = le + 1;
+        } else {
+            cur = hit + 1;
+        }
+    }
+    while (scan_nl < end) {
+        const char* p = (const char*)memchr(scan_nl, '\n', (size_t)(end - scan_nl));
+        if (!p) break;
+        rel_line++;
+        scan_nl = p + 1;
+    }
+    c->count = count;
+    c->total_lines = rel_line - 1;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI fs_search_worker(LPVOID arg) {
+    fs_search_run_chunk((FsSearchChunk*)arg);
+    return 0;
+}
+#else
+static void* fs_search_worker(void* arg) {
+    fs_search_run_chunk((FsSearchChunk*)arg);
+    return NULL;
+}
+#endif
+
+static int64_t bs_par_num_cpus_fast(void) {
+#ifdef _WIN32
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return (int64_t)(si.dwNumberOfProcessors > 0 ? si.dwNumberOfProcessors : 1);
+#else
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return (int64_t)(n > 0 ? n : 1);
+#endif
+}
+
+void* bs_fs_search_file(void* path_s, void* needle_s, int64_t mode) {
+    const char* p = bs_str_cstr(path_s, NULL);
+    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
+        fprintf(stderr, "[SECURITY DENIED] Fs.search_file(`%s`) denied by brainstorm.toml\n", p);
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    int64_t nlen = 0;
+    const char* needle = bs_str_cstr(needle_s, &nlen);
+    if (nlen <= 0) return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+
+    const char* data = NULL;
+    size_t sz = 0;
+#ifdef _WIN32
+    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    LARGE_INTEGER fsz;
+    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart <= 0) {
+        CloseHandle(hFile);
+        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+    }
+    sz = (size_t)fsz.QuadPart;
+    HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
+    if (!hMap) {
+        CloseHandle(hFile);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+    }
+    data = (const char*)MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+    if (!data) {
+        CloseHandle(hMap);
+        CloseHandle(hFile);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
+    }
+#else
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size <= 0) {
+        close(fd);
+        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+    }
+    sz = (size_t)st.st_size;
+    void* mapped = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (mapped == MAP_FAILED) {
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+    }
+    data = (const char*)mapped;
+#endif
+
+    // Skip binary files (NUL byte in first 512 bytes)
+    size_t probe = sz < 512 ? sz : 512;
+    if (memchr(data, 0, probe) != NULL) {
+#ifdef _WIN32
+        UnmapViewOfFile(data);
+        CloseHandle(hMap);
+        CloseHandle(hFile);
+#else
+        munmap((void*)data, sz);
+#endif
+        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
+    }
+
+    int64_t nthreads = 1;
+    if (sz >= (1024 * 1024)) {
+        nthreads = bs_par_num_cpus_fast();
+        if (nthreads > 16) nthreads = 16;
+        if (nthreads < 1) nthreads = 1;
+    }
+
+    FsSearchChunk chunks[16];
+    memset(chunks, 0, sizeof(chunks));
+    size_t prev_end = 0;
+    int64_t actual_chunks = 0;
+    for (int64_t t = 0; t < nthreads && prev_end < sz; t++) {
+        size_t target_end = (t == nthreads - 1) ? sz : ((size_t)(t + 1) * sz) / (size_t)nthreads;
+        if (target_end < prev_end) target_end = prev_end;
+        if (target_end < sz) {
+            const char* nl = (const char*)memchr(data + target_end, '\n', sz - target_end);
+            target_end = nl ? (size_t)(nl - data) + 1 : sz;
+        }
+        chunks[actual_chunks].data = data;
+        chunks[actual_chunks].start = prev_end;
+        chunks[actual_chunks].end = target_end;
+        chunks[actual_chunks].needle = needle;
+        chunks[actual_chunks].nlen = (size_t)nlen;
+        chunks[actual_chunks].mode = mode;
+        prev_end = target_end;
+        actual_chunks++;
+    }
+
+    if (actual_chunks == 1) {
+        fs_search_run_chunk(&chunks[0]);
+    } else {
+#ifdef _WIN32
+        HANDLE th[16];
+        for (int64_t t = 0; t < actual_chunks; t++) {
+            th[t] = CreateThread(NULL, 0, fs_search_worker, &chunks[t], 0, NULL);
+        }
+        WaitForMultipleObjects((DWORD)actual_chunks, th, TRUE, INFINITE);
+        for (int64_t t = 0; t < actual_chunks; t++) CloseHandle(th[t]);
+#else
+        pthread_t th[16];
+        for (int64_t t = 0; t < actual_chunks; t++) {
+            pthread_create(&th[t], NULL, fs_search_worker, &chunks[t]);
+        }
+        for (int64_t t = 0; t < actual_chunks; t++) pthread_join(th[t], NULL);
+#endif
+    }
+
+    void* res_str = (void*)&BS_EMPTY_STR;
+    if (mode == 2) {
+        int found = 0;
+        for (int64_t t = 0; t < actual_chunks; t++) if (chunks[t].count > 0) { found = 1; break; }
+        if (found) res_str = bs_str_new("1", 1);
+    } else if (mode == 1) {
+        int64_t total = 0;
+        for (int64_t t = 0; t < actual_chunks; t++) total += chunks[t].count;
+        if (total > 0) res_str = bs_int_to_str(total);
+    } else {
+        // Combine chunk outputs, adjusting relative line numbers by cumulative prior lines
+        size_t est = 0;
+        for (int64_t t = 0; t < actual_chunks; t++) est += chunks[t].out_len + (size_t)chunks[t].count * 12;
+        if (est > 0) {
+            FsSearchChunk merged;
+            memset(&merged, 0, sizeof(merged));
+            int64_t line_off = 0;
+            for (int64_t t = 0; t < actual_chunks; t++) {
+                if (chunks[t].out_len > 0) {
+                    if (line_off == 0) {
+                        chunk_append(&merged, chunks[t].out, chunks[t].out_len);
+                    } else {
+                        const char* q = chunks[t].out;
+                        const char* qend = q + chunks[t].out_len;
+                        while (q < qend) {
+                            char* colon = (char*)memchr(q, ':', (size_t)(qend - q));
+                            if (!colon) break;
+                            int64_t rl = strtoll(q, NULL, 10) + line_off;
+                            const char* nl = (const char*)memchr(colon + 1, '\n', (size_t)(qend - (colon + 1)));
+                            const char* lend = nl ? nl + 1 : qend;
+                            char lbuf[32];
+                            int ln = snprintf(lbuf, sizeof(lbuf), "%lld:", (long long)rl);
+                            chunk_append(&merged, lbuf, (size_t)ln);
+                            chunk_append(&merged, colon + 1, (size_t)(lend - (colon + 1)));
+                            q = lend;
+                        }
+                    }
+                }
+                line_off += chunks[t].total_lines;
+            }
+            if (merged.out_len > 0) {
+                res_str = bs_str_new(merged.out, (int64_t)merged.out_len);
+            }
+            free(merged.out);
+        }
+        for (int64_t t = 0; t < actual_chunks; t++) free(chunks[t].out);
+    }
+
+#ifdef _WIN32
+    UnmapViewOfFile(data);
+    CloseHandle(hMap);
+    CloseHandle(hFile);
+#else
+    munmap((void*)data, sz);
+#endif
+    return bs_enum_new(1, (int64_t)(uintptr_t)res_str);
 }
 
 static void ensure_parent_dirs(const char* path) {

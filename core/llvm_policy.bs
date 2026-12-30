@@ -223,6 +223,7 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare i64 @bs_clock_now_unix()")
   d = d.push("declare i64 @bs_clock_now_ms()")
   d = d.push("declare ptr @bs_fs_read(ptr)")
+  d = d.push("declare ptr @bs_fs_search_file(ptr, ptr, i64)")
   d = d.push("declare ptr @bs_fs_write(ptr, ptr)")
   d = d.push("declare ptr @bs_fs_append(ptr, ptr)")
   d = d.push("declare ptr @bs_fs_read_bytes(ptr)")

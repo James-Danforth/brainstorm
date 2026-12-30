@@ -1083,6 +1083,17 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
     return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
   }
+  if cap == "Fs" && method == "search_file" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let a2 = emit_expr(p1.ctx, args[2])
+    let p2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+    let rn = p2.ctx.reg_n + 1
+    c = push_line(p2.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_fs_search_file(ptr {p0.reg}, ptr {p1.reg}, i64 {p2.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
   if cap == "Fs" && (method == "read_text" || method == "read_bytes" || method == "list_dir" || method == "mkdir" || method == "remove") {
     let a = emit_expr(c, args[0])
     let p = coerce(a.ctx, a.reg, a.ll, "ptr")
