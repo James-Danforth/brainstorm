@@ -1,0 +1,171 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+fn strbuf_reserve(sb: RawPtr, need: int) {
+  if need > 2147483646 {
+    exit(1)
+  }
+  let mut cap = sb.offset(32).read_i64()
+  if need <= cap {
+    return
+  }
+  while cap < need {
+    cap = cap * 2
+  }
+  let old_data = sb.offset(16).read_ptr()
+  let nd = realloc(old_data, cap)
+  if nd.is_null() {
+    exit(1)
+  }
+  sb.offset(16).write_ptr(nd)
+  sb.offset(32).write_i64(cap)
+}
+
+export "C" fn bs_strbuf_new() -> RawPtr {
+  let sb = bs_alloc(11, 0, 24)
+  let cap = 128
+  let data = malloc(cap)
+  if data.is_null() {
+    exit(1)
+  }
+  sb.offset(16).write_ptr(data)
+  sb.offset(24).write_i64(0)
+  sb.offset(32).write_i64(cap)
+  sb
+}
+
+export "C" fn bs_strbuf_push(sb: RawPtr, s_ptr: RawPtr) {
+  if sb.is_null() || s_ptr.is_null() {
+    return
+  }
+  let add = s_ptr.offset(12).read_i32()
+  if add <= 0 {
+    return
+  }
+  let len = sb.offset(24).read_i64()
+  let nlen = len + add
+  strbuf_reserve(sb, nlen)
+  let dst = sb.offset(16).read_ptr().offset(len)
+  let _ = memcpy(dst, s_ptr.offset(16), add)
+  sb.offset(24).write_i64(nlen)
+  sb.offset(12).write_i32(nlen)
+}
+
+export "C" fn bs_strbuf_push_line(sb: RawPtr, s_ptr: RawPtr) {
+  if sb.is_null() {
+    return
+  }
+  let mut add = 0
+  if !s_ptr.is_null() {
+    add = s_ptr.offset(12).read_i32()
+  }
+  let len = sb.offset(24).read_i64()
+  let nlen = len + add + 1
+  strbuf_reserve(sb, nlen)
+  let dst = sb.offset(16).read_ptr().offset(len)
+  if add > 0 {
+    let _ = memcpy(dst, s_ptr.offset(16), add)
+  }
+  dst.offset(add).write_u8(10)
+  sb.offset(24).write_i64(nlen)
+  sb.offset(12).write_i32(nlen)
+}
+
+export "C" fn bs_strbuf_push_int(sb: RawPtr, v: int) {
+  if sb.is_null() {
+    return
+  }
+  let len = sb.offset(24).read_i64()
+  strbuf_reserve(sb, len + 24)
+  let data = sb.offset(16).read_ptr()
+  let mut pos = len
+  let mut q = v
+  if v < 0 {
+    data.offset(pos).write_u8(45)
+    pos = pos + 1
+    let dstart = pos
+    let rem = -(v % 10)
+    data.offset(pos).write_u8(48 + rem)
+    pos = pos + 1
+    q = -(v / 10)
+    while q > 0 {
+      data.offset(pos).write_u8(48 + (q % 10))
+      pos = pos + 1
+      q = q / 10
+    }
+    let mut lo = dstart
+    let mut hi = pos - 1
+    while lo < hi {
+      let a = data.offset(lo).read_u8()
+      let b = data.offset(hi).read_u8()
+      data.offset(lo).write_u8(b)
+      data.offset(hi).write_u8(a)
+      lo = lo + 1
+      hi = hi - 1
+    }
+  } else {
+    let dstart = pos
+    if q == 0 {
+      data.offset(pos).write_u8(48)
+      pos = pos + 1
+    } else {
+      while q > 0 {
+        data.offset(pos).write_u8(48 + (q % 10))
+        pos = pos + 1
+        q = q / 10
+      }
+      let mut lo = dstart
+      let mut hi = pos - 1
+      while lo < hi {
+        let a = data.offset(lo).read_u8()
+        let b = data.offset(hi).read_u8()
+        data.offset(lo).write_u8(b)
+        data.offset(hi).write_u8(a)
+        lo = lo + 1
+        hi = hi - 1
+      }
+    }
+  }
+  sb.offset(24).write_i64(pos)
+  sb.offset(12).write_i32(pos)
+}
+
+export "C" fn bs_strbuf_push_byte(sb: RawPtr, b: int) {
+  if sb.is_null() {
+    return
+  }
+  let len = sb.offset(24).read_i64()
+  let nlen = len + 1
+  strbuf_reserve(sb, nlen)
+  sb.offset(16).read_ptr().offset(len).write_u8(b & 255)
+  sb.offset(24).write_i64(nlen)
+  sb.offset(12).write_i32(nlen)
+}
+
+export "C" fn bs_strbuf_len(sb: RawPtr) -> int {
+  if sb.is_null() {
+    return 0
+  }
+  sb.offset(24).read_i64()
+}
+
+export "C" fn bs_strbuf_to_str(sb: RawPtr) -> RawPtr {
+  if sb.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  bs_str_new(sb.offset(16).read_ptr(), sb.offset(24).read_i64())
+}
+
+export "C" fn bs_strbuf_clear(sb: RawPtr) {
+  if sb.is_null() {
+    return
+  }
+  sb.offset(24).write_i64(0)
+  sb.offset(12).write_i32(0)
+}
