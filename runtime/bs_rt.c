@@ -1,4 +1,4 @@
-// Brainstorm v2 Native Runtime (C99) â€” Perceus ARC + Flat Buffers + Stdlib + Capability Sandbox
+// Brainstorm v2 Native Runtime (C99) — Perceus ARC + Flat Buffers + Stdlib + Capability Sandbox
 #ifndef _WIN32
 #ifdef __APPLE__
 #ifndef _DARWIN_C_SOURCE
@@ -73,6 +73,7 @@ extern char** environ;
 #define BS_KIND_STRBUF   11
 #define BS_KIND_ENUM2    12
 #define BS_KIND_BITSET   13
+#define BS_KIND_MMAP     14
 
 #ifdef _WIN32
 #define BS_TLS __declspec(thread)
@@ -233,7 +234,11 @@ void bs_inc_rc(void* ptr) {
     if (!ptr) return;
     BsHeader* hdr = (BsHeader*)ptr;
     if (hdr->rc > 0) {
-        hdr->rc += 1;
+#ifdef _WIN32
+        InterlockedIncrement64(&hdr->rc);
+#else
+        __atomic_add_fetch(&hdr->rc, 1, __ATOMIC_RELAXED);
+#endif
     }
 }
 
@@ -241,8 +246,12 @@ void bs_dec_rc(void* ptr) {
     if (!ptr) return;
     BsHeader* hdr = (BsHeader*)ptr;
     if (hdr->rc <= 0) return; // immortal or already zero
-    hdr->rc -= 1;
-    if (hdr->rc == 0) {
+#ifdef _WIN32
+    int64_t next_rc = InterlockedDecrement64(&hdr->rc);
+#else
+    int64_t next_rc = __atomic_sub_fetch(&hdr->rc, 1, __ATOMIC_ACQ_REL);
+#endif
+    if (next_rc == 0) {
         if (hdr->kind == BS_KIND_ENUM2) {
             if (g_enum_pool_top < BS_ENUM_POOL_MAX) {
                 g_enum_pool[g_enum_pool_top++] = hdr;
@@ -250,6 +259,17 @@ void bs_dec_rc(void* ptr) {
             }
             free(hdr);
             return;
+        } else if (hdr->kind == BS_KIND_MMAP) {
+            int64_t* body = (int64_t*)(hdr + 1);
+            void* data = (void*)(uintptr_t)body[0];
+#ifdef _WIN32
+            if (data) UnmapViewOfFile(data);
+            if (body[2]) CloseHandle((HANDLE)(uintptr_t)body[2]);
+            if (body[3]) CloseHandle((HANDLE)(uintptr_t)body[3]);
+#else
+            size_t sz = (size_t)body[1];
+            if (data && sz > 0) munmap(data, sz);
+#endif
         } else if (hdr->kind == BS_KIND_MAP) {
             // Open-addressing hash map: { len, cap, keys_ptr, vals_ptr, hashes_ptr, used }
             int64_t* body = (int64_t*)(hdr + 1);
@@ -1541,885 +1561,149 @@ void* bs_fs_read(void* path_s) {
     return bs_enum_new(1, (int64_t)(uintptr_t)s);
 }
 
-typedef struct {
-    const char* data;
-    size_t start;
-    size_t end;
-    const char* needle;
-    size_t nlen;
-    int64_t mode; // 0=lines, 1=count, 2=exists
-    int64_t count;
-    int64_t total_lines;
-    char* out;
-    size_t out_len;
-    size_t out_cap;
-} FsSearchChunk;
-
-static inline void chunk_append(FsSearchChunk* c, const char* s, size_t n) {
-    if (n == 0) return;
-    if (c->out_len + n + 1 > c->out_cap) {
-        size_t ncap = c->out_cap ? c->out_cap * 2 : 4096;
-        while (ncap < c->out_len + n + 1) ncap *= 2;
-        char* nb = (char*)realloc(c->out, ncap);
-        if (!nb) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
-        c->out = nb;
-        c->out_cap = ncap;
+// ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
+void* bs_fs_mmap(void* path_s) {
+    const char* p = bs_str_cstr(path_s, NULL);
+    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
+        fprintf(stderr, "[SECURITY DENIED] Fs.mmap(`%s`) denied by brainstorm.toml\n", p);
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
     }
-    memcpy(c->out + c->out_len, s, n);
-    c->out_len += n;
+    void* data = NULL;
+    int64_t sz = 0;
+    int64_t h1 = 0, h2 = 0;
+#ifdef _WIN32
+    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    LARGE_INTEGER fsz;
+    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart < 0) {
+        CloseHandle(hFile);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("stat failed", 11));
+    }
+    sz = (int64_t)fsz.QuadPart;
+    if (sz > 0) {
+        HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
+        if (!hMap) {
+            CloseHandle(hFile);
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+        }
+        data = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+        if (!data) {
+            CloseHandle(hMap);
+            CloseHandle(hFile);
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
+        }
+        h1 = (int64_t)(uintptr_t)hMap;
+        h2 = (int64_t)(uintptr_t)hFile;
+    } else {
+        CloseHandle(hFile);
+    }
+#else
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size < 0) {
+        close(fd);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("stat failed", 11));
+    }
+    sz = (int64_t)st.st_size;
+    if (sz > 0) {
+        void* mapped = mmap(NULL, (size_t)sz, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (mapped == MAP_FAILED) {
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+        }
+        data = mapped;
+    } else {
+        close(fd);
+    }
+#endif
+    void* mm = bs_alloc_raw(BS_KIND_MMAP, 0, 32);
+    int64_t* body = (int64_t*)((char*)mm + sizeof(BsHeader));
+    body[0] = (int64_t)(uintptr_t)data;
+    body[1] = sz;
+    body[2] = h1;
+    body[3] = h2;
+    return bs_enum_new(1, (int64_t)(uintptr_t)mm);
 }
 
-static void fs_search_run_chunk(FsSearchChunk* c) {
-    const char* base = c->data;
-    const char* cur = base + c->start;
-    const char* end = base + c->end;
-    const char* needle = c->needle;
-    size_t nlen = c->nlen;
-    if (nlen == 0 || (size_t)(end - cur) < nlen) return;
-
-    unsigned char first = (unsigned char)needle[0];
-    unsigned char last = (unsigned char)needle[nlen - 1];
-    const char* limit = end - nlen + 1;
-    int64_t count = 0;
-
-    if (c->mode == 2) {
-        while (cur < limit) {
-            const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
-            if (!hit) break;
-            if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
-                (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
-                c->count = 1;
-                return;
-            }
-            cur = hit + 1;
-        }
-        return;
+int64_t bs_mmap_find_range(void* mm_ptr, void* sub_ptr, int64_t start, int64_t end) {
+    if (!mm_ptr) return -1;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    int64_t sublen = 0;
+    const char* sub = bs_str_cstr(sub_ptr, &sublen);
+    if (!s) return -1;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (sublen == 0) return (start <= end) ? start : -1;
+    if (start + sublen > end) return -1;
+    unsigned char first = (unsigned char)sub[0];
+    if (sublen == 1) {
+        const char* hit = (const char*)memchr(s + start, first, (size_t)(end - start));
+        return hit ? (int64_t)(hit - s) : -1;
     }
-
-    if (c->mode == 1) {
-        while (cur < limit) {
-            const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
-            if (!hit) break;
-            if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
-                (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
-                count++;
-                const char* nl = (const char*)memchr(hit + nlen, '\n', (size_t)(end - (hit + nlen)));
-                if (!nl) break;
-                cur = nl + 1;
-            } else {
-                cur = hit + 1;
-            }
-        }
-        c->count = count;
-        return;
-    }
-
-    // mode == 0: emit "<rel_line>:<text>\n" and count total newlines in chunk
-    const char* scan_nl = base + c->start;
-    int64_t rel_line = 1;
+    unsigned char last = (unsigned char)sub[sublen - 1];
+    const char* cur = s + start;
+    const char* limit = s + end - sublen + 1;
     while (cur < limit) {
         const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+        if (!hit) return -1;
+        if ((unsigned char)hit[sublen - 1] == last &&
+            (sublen == 2 || memcmp(hit + 1, sub + 1, (size_t)(sublen - 2)) == 0)) {
+            return (int64_t)(hit - s);
+        }
+        cur = hit + 1;
+    }
+    return -1;
+}
+
+int64_t bs_mmap_find_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    if (!mm_ptr) return -1;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return -1;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return -1;
+    const char* hit = (const char*)memchr(s + start, (unsigned char)(byte_val & 0xFF), (size_t)(end - start));
+    return hit ? (int64_t)(hit - s) : -1;
+}
+
+int64_t bs_mmap_count_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    if (!mm_ptr) return 0;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return 0;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return 0;
+    unsigned char target = (unsigned char)(byte_val & 0xFF);
+    int64_t cnt = 0;
+    const char* cur = s + start;
+    const char* lim = s + end;
+    while (cur < lim) {
+        const char* hit = (const char*)memchr(cur, target, (size_t)(lim - cur));
         if (!hit) break;
-        if (nlen == 1 || ((unsigned char)hit[nlen - 1] == last &&
-            (nlen == 2 || memcmp(hit + 1, needle + 1, nlen - 2) == 0))) {
-            const char* ls = hit;
-            while (ls > base + c->start && ls[-1] != '\n') ls--;
-            while (scan_nl < ls) {
-                const char* p = (const char*)memchr(scan_nl, '\n', (size_t)(ls - scan_nl));
-                if (!p) break;
-                rel_line++;
-                scan_nl = p + 1;
-            }
-            const char* le = (const char*)memchr(hit + nlen, '\n', (size_t)(end - (hit + nlen)));
-            if (!le) le = end;
-            const char* trim_le = le;
-            if (trim_le > ls && trim_le[-1] == '\r') trim_le--;
-            char lbuf[32];
-            int ln = snprintf(lbuf, sizeof(lbuf), "%lld:", (long long)rel_line);
-            chunk_append(c, lbuf, (size_t)ln);
-            chunk_append(c, ls, (size_t)(trim_le - ls));
-            chunk_append(c, "\n", 1);
-            count++;
-            if (le >= end) break;
-            cur = le + 1;
-        } else {
-            cur = hit + 1;
-        }
+        cnt++;
+        cur = hit + 1;
     }
-    while (scan_nl < end) {
-        const char* p = (const char*)memchr(scan_nl, '\n', (size_t)(end - scan_nl));
-        if (!p) break;
-        rel_line++;
-        scan_nl = p + 1;
-    }
-    c->count = count;
-    c->total_lines = rel_line - 1;
+    return cnt;
 }
 
-#ifdef _WIN32
-static DWORD WINAPI fs_search_worker(LPVOID arg) {
-    fs_search_run_chunk((FsSearchChunk*)arg);
-    return 0;
-}
-#else
-static void* fs_search_worker(void* arg) {
-    fs_search_run_chunk((FsSearchChunk*)arg);
-    return NULL;
-}
-#endif
-
-static int64_t bs_par_num_cpus_fast(void) {
-#ifdef _WIN32
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    return (int64_t)(si.dwNumberOfProcessors > 0 ? si.dwNumberOfProcessors : 1);
-#else
-    long n = sysconf(_SC_NPROCESSORS_ONLN);
-    return (int64_t)(n > 0 ? n : 1);
-#endif
-}
-
-void* bs_fs_search_file(void* path_s, void* needle_s, int64_t mode) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.search_file(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    int64_t nlen = 0;
-    const char* needle = bs_str_cstr(needle_s, &nlen);
-    if (nlen <= 0) return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-
-    const char* data = NULL;
-    size_t sz = 0;
-#ifdef _WIN32
-    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    LARGE_INTEGER fsz;
-    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart <= 0) {
-        CloseHandle(hFile);
-        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-    }
-    sz = (size_t)fsz.QuadPart;
-    HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
-    if (!hMap) {
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
-    if (!data) {
-        CloseHandle(hMap);
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
-    }
-#else
-    int fd = open(p, O_RDONLY);
-    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    struct stat st;
-    if (fstat(fd, &st) != 0 || st.st_size <= 0) {
-        close(fd);
-        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-    }
-    sz = (size_t)st.st_size;
-    void* mapped = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (mapped == MAP_FAILED) {
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)mapped;
-#endif
-
-    // Skip binary files (NUL byte in first 512 bytes)
-    size_t probe = sz < 512 ? sz : 512;
-    if (memchr(data, 0, probe) != NULL) {
-#ifdef _WIN32
-        UnmapViewOfFile(data);
-        CloseHandle(hMap);
-        CloseHandle(hFile);
-#else
-        munmap((void*)data, sz);
-#endif
-        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-    }
-
-    int64_t nthreads = 1;
-    if (sz >= (1024 * 1024)) {
-        nthreads = bs_par_num_cpus_fast();
-        if (nthreads > 16) nthreads = 16;
-        if (nthreads < 1) nthreads = 1;
-    }
-
-    FsSearchChunk chunks[16];
-    memset(chunks, 0, sizeof(chunks));
-    size_t prev_end = 0;
-    int64_t actual_chunks = 0;
-    for (int64_t t = 0; t < nthreads && prev_end < sz; t++) {
-        size_t target_end = (t == nthreads - 1) ? sz : ((size_t)(t + 1) * sz) / (size_t)nthreads;
-        if (target_end < prev_end) target_end = prev_end;
-        if (target_end < sz) {
-            const char* nl = (const char*)memchr(data + target_end, '\n', sz - target_end);
-            target_end = nl ? (size_t)(nl - data) + 1 : sz;
-        }
-        chunks[actual_chunks].data = data;
-        chunks[actual_chunks].start = prev_end;
-        chunks[actual_chunks].end = target_end;
-        chunks[actual_chunks].needle = needle;
-        chunks[actual_chunks].nlen = (size_t)nlen;
-        chunks[actual_chunks].mode = mode;
-        prev_end = target_end;
-        actual_chunks++;
-    }
-
-    if (actual_chunks == 1) {
-        fs_search_run_chunk(&chunks[0]);
-    } else {
-#ifdef _WIN32
-        HANDLE th[16];
-        for (int64_t t = 0; t < actual_chunks; t++) {
-            th[t] = CreateThread(NULL, 0, fs_search_worker, &chunks[t], 0, NULL);
-        }
-        WaitForMultipleObjects((DWORD)actual_chunks, th, TRUE, INFINITE);
-        for (int64_t t = 0; t < actual_chunks; t++) CloseHandle(th[t]);
-#else
-        pthread_t th[16];
-        for (int64_t t = 0; t < actual_chunks; t++) {
-            pthread_create(&th[t], NULL, fs_search_worker, &chunks[t]);
-        }
-        for (int64_t t = 0; t < actual_chunks; t++) pthread_join(th[t], NULL);
-#endif
-    }
-
-    void* res_str = (void*)&BS_EMPTY_STR;
-    if (mode == 2) {
-        int found = 0;
-        for (int64_t t = 0; t < actual_chunks; t++) if (chunks[t].count > 0) { found = 1; break; }
-        if (found) res_str = bs_str_new("1", 1);
-    } else if (mode == 1) {
-        int64_t total = 0;
-        for (int64_t t = 0; t < actual_chunks; t++) total += chunks[t].count;
-        if (total > 0) res_str = bs_int_to_str(total);
-    } else {
-        // Combine chunk outputs, adjusting relative line numbers by cumulative prior lines
-        size_t est = 0;
-        for (int64_t t = 0; t < actual_chunks; t++) est += chunks[t].out_len + (size_t)chunks[t].count * 12;
-        if (est > 0) {
-            FsSearchChunk merged;
-            memset(&merged, 0, sizeof(merged));
-            int64_t line_off = 0;
-            for (int64_t t = 0; t < actual_chunks; t++) {
-                if (chunks[t].out_len > 0) {
-                    if (line_off == 0) {
-                        chunk_append(&merged, chunks[t].out, chunks[t].out_len);
-                    } else {
-                        const char* q = chunks[t].out;
-                        const char* qend = q + chunks[t].out_len;
-                        while (q < qend) {
-                            char* colon = (char*)memchr(q, ':', (size_t)(qend - q));
-                            if (!colon) break;
-                            int64_t rl = strtoll(q, NULL, 10) + line_off;
-                            const char* nl = (const char*)memchr(colon + 1, '\n', (size_t)(qend - (colon + 1)));
-                            const char* lend = nl ? nl + 1 : qend;
-                            char lbuf[32];
-                            int ln = snprintf(lbuf, sizeof(lbuf), "%lld:", (long long)rl);
-                            chunk_append(&merged, lbuf, (size_t)ln);
-                            chunk_append(&merged, colon + 1, (size_t)(lend - (colon + 1)));
-                            q = lend;
-                        }
-                    }
-                }
-                line_off += chunks[t].total_lines;
-            }
-            if (merged.out_len > 0) {
-                res_str = bs_str_new(merged.out, (int64_t)merged.out_len);
-            }
-            free(merged.out);
-        }
-        for (int64_t t = 0; t < actual_chunks; t++) free(chunks[t].out);
-    }
-
-#ifdef _WIN32
-    UnmapViewOfFile(data);
-    CloseHandle(hMap);
-    CloseHandle(hFile);
-#else
-    munmap((void*)data, sz);
-#endif
-    return bs_enum_new(1, (int64_t)(uintptr_t)res_str);
-}
-// ---- Zero-DOM On-Demand NDJSON Field Extractor & Parallel Filter (`Fs.query_ndjson`) ----
-// filter_op: 0=none, 1=(==), 2=(!=), 3=(>), 4=(>=), 5=(<), 6=(<=)
-typedef struct {
-    const char* data;
-    size_t start;
-    size_t end;
-    const char* fkey;
-    size_t fkey_len;
-    int64_t fop;
-    const char* fval;
-    size_t fval_len;
-    double fval_num;
-    int fval_is_num;
-    const char* ekey;
-    size_t ekey_len;
-    int64_t raw_out;
-    int64_t matched;
-    char* out;
-    size_t out_len;
-    size_t out_cap;
-} NdjsonChunk;
-
-static inline void ndjson_append(NdjsonChunk* c, const char* s, size_t n) {
-    if (n == 0) return;
-    if (c->out_len + n + 1 > c->out_cap) {
-        size_t ncap = c->out_cap ? c->out_cap * 2 : 8192;
-        while (ncap < c->out_len + n + 1) ncap *= 2;
-        char* nb = (char*)realloc(c->out, ncap);
-        if (!nb) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
-        c->out = nb;
-        c->out_cap = ncap;
-    }
-    memcpy(c->out + c->out_len, s, n);
-    c->out_len += n;
-}
-
-static inline int ndjson_find_field_in_line(
-    const char* ls, const char* le,
-    const char* key, size_t klen,
-    const char** val_s, const char** val_e, int* is_str
-) {
-    const char* cur = ls;
-    while (cur < le) {
-        const char* q = (const char*)memchr(cur, '"', (size_t)(le - cur));
-        if (!q || q + 1 + klen >= le) return 0;
-        const char* ks = q + 1;
-        // Fast check: exact key match followed by closing quote
-        if (ks[klen] == '"' && memcmp(ks, key, klen) == 0) {
-            const char* p = ks + klen + 1;
-            while (p < le && (*p == ' ' || *p == '\t')) p++;
-            if (p < le && *p == ':') {
-                p++;
-                while (p < le && (*p == ' ' || *p == '\t')) p++;
-                if (p >= le) return 0;
-                if (*p == '"') {
-                    const char* vs = p + 1;
-                    const char* ve = vs;
-                    while (ve < le && *ve != '"') {
-                        if (*ve == '\\' && ve + 1 < le) ve += 2;
-                        else ve++;
-                    }
-                    *val_s = vs;
-                    *val_e = ve;
-                    *is_str = 1;
-                    return 1;
-                } else {
-                    const char* vs = p;
-                    const char* ve = p;
-                    while (ve < le && *ve != ',' && *ve != '}' && *ve != ']' && *ve != ' ' && *ve != '\t' && *ve != '\r' && *ve != '\n') {
-                        ve++;
-                    }
-                    *val_s = vs;
-                    *val_e = ve;
-                    *is_str = 0;
-                    return 1;
-                }
-            }
-        }
-        // Skip past this string token cleanly
-        const char* endq = ks;
-        while (endq < le && *endq != '"') {
-            if (*endq == '\\' && endq + 1 < le) endq += 2;
-            else endq++;
-        }
-        cur = (endq < le) ? endq + 1 : le;
-    }
-    return 0;
-}
-
-static void ndjson_run_chunk(NdjsonChunk* c) {
-    const char* cur = c->data + c->start;
-    const char* end = c->data + c->end;
-    int64_t matched = 0;
-
-    while (cur < end) {
-        const char* nl = (const char*)memchr(cur, '\n', (size_t)(end - cur));
-        const char* le = nl ? nl : end;
-        const char* ltrim = le;
-        if (ltrim > cur && ltrim[-1] == '\r') ltrim--;
-        while (cur < ltrim && (*cur == ' ' || *cur == '\t')) cur++;
-
-        if (cur < ltrim && *cur == '{') {
-            int ok = 1;
-            if (c->fop != 0 && c->fkey_len > 0) {
-                const char* vs = NULL;
-                const char* ve = NULL;
-                int is_s = 0;
-                if (!ndjson_find_field_in_line(cur, ltrim, c->fkey, c->fkey_len, &vs, &ve, &is_s)) {
-                    ok = 0;
-                } else {
-                    size_t vlen = (size_t)(ve - vs);
-                    if (c->fop == 1) {
-                        ok = (vlen == c->fval_len && memcmp(vs, c->fval, vlen) == 0);
-                    } else if (c->fop == 2) {
-                        ok = !(vlen == c->fval_len && memcmp(vs, c->fval, vlen) == 0);
-                    } else if (c->fval_is_num && !is_s) {
-                        char nbuf[64];
-                        size_t clen = vlen < 63 ? vlen : 63;
-                        memcpy(nbuf, vs, clen);
-                        nbuf[clen] = '\0';
-                        double num = strtod(nbuf, NULL);
-                        if (c->fop == 3) ok = (num > c->fval_num);
-                        else if (c->fop == 4) ok = (num >= c->fval_num);
-                        else if (c->fop == 5) ok = (num < c->fval_num);
-                        else if (c->fop == 6) ok = (num <= c->fval_num);
-                    } else {
-                        ok = 0;
-                    }
-                }
-            }
-
-            if (ok) {
-                matched++;
-                if (c->ekey_len == 0) {
-                    ndjson_append(c, cur, (size_t)(ltrim - cur));
-                    ndjson_append(c, "\n", 1);
-                } else {
-                    const char* es = NULL;
-                    const char* ee = NULL;
-                    int eis_s = 0;
-                    if (ndjson_find_field_in_line(cur, ltrim, c->ekey, c->ekey_len, &es, &ee, &eis_s)) {
-                        if (eis_s && !c->raw_out) {
-                            ndjson_append(c, "\"", 1);
-                            ndjson_append(c, es, (size_t)(ee - es));
-                            ndjson_append(c, "\"\n", 2);
-                        } else {
-                            ndjson_append(c, es, (size_t)(ee - es));
-                            ndjson_append(c, "\n", 1);
-                        }
-                    } else {
-                        ndjson_append(c, "null\n", 5);
-                    }
-                }
-            }
-        }
-        if (!nl) break;
-        cur = nl + 1;
-    }
-    c->matched = matched;
-}
-
-#ifdef _WIN32
-static DWORD WINAPI ndjson_worker(LPVOID arg) {
-    ndjson_run_chunk((NdjsonChunk*)arg);
-    return 0;
-}
-#else
-static void* ndjson_worker(void* arg) {
-    ndjson_run_chunk((NdjsonChunk*)arg);
-    return NULL;
-}
-#endif
-
-void* bs_fs_query_ndjson(void* path_s, void* fkey_s, int64_t fop, void* fval_s, void* ekey_s, int64_t raw_out) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.query_ndjson(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-
-    const char* data = NULL;
-    size_t sz = 0;
-#ifdef _WIN32
-    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    LARGE_INTEGER fsz;
-    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart <= 0) {
-        CloseHandle(hFile);
-        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-    }
-    sz = (size_t)fsz.QuadPart;
-    HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
-    if (!hMap) {
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
-    if (!data) {
-        CloseHandle(hMap);
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
-    }
-#else
-    int fd = open(p, O_RDONLY);
-    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    struct stat st;
-    if (fstat(fd, &st) != 0 || st.st_size <= 0) {
-        close(fd);
-        return bs_enum_new(1, (int64_t)(uintptr_t)&BS_EMPTY_STR);
-    }
-    sz = (size_t)st.st_size;
-    void* mapped = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (mapped == MAP_FAILED) {
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)mapped;
-#endif
-
-    int64_t fkey_len = 0, fval_len = 0, ekey_len = 0;
-    const char* fkey = bs_str_cstr(fkey_s, &fkey_len);
-    const char* fval = bs_str_cstr(fval_s, &fval_len);
-    const char* ekey = bs_str_cstr(ekey_s, &ekey_len);
-    char* endp = NULL;
-    double fval_num = (fval_len > 0) ? strtod(fval, &endp) : 0.0;
-    int fval_is_num = (fval_len > 0 && endp && *endp == '\0');
-
-    int64_t nthreads = 1;
-    if (sz >= (256 * 1024)) {
-        nthreads = bs_par_num_cpus_fast();
-        if (nthreads > 16) nthreads = 16;
-        if (nthreads < 1) nthreads = 1;
-    }
-
-    NdjsonChunk chunks[16];
-    memset(chunks, 0, sizeof(chunks));
-    size_t prev_end = 0;
-    int64_t actual = 0;
-    for (int64_t t = 0; t < nthreads && prev_end < sz; t++) {
-        size_t target_end = (t == nthreads - 1) ? sz : ((size_t)(t + 1) * sz) / (size_t)nthreads;
-        if (target_end < prev_end) target_end = prev_end;
-        if (target_end < sz) {
-            const char* nl = (const char*)memchr(data + target_end, '\n', sz - target_end);
-            target_end = nl ? (size_t)(nl - data) + 1 : sz;
-        }
-        chunks[actual].data = data;
-        chunks[actual].start = prev_end;
-        chunks[actual].end = target_end;
-        chunks[actual].fkey = fkey;
-        chunks[actual].fkey_len = (size_t)fkey_len;
-        chunks[actual].fop = fop;
-        chunks[actual].fval = fval;
-        chunks[actual].fval_len = (size_t)fval_len;
-        chunks[actual].fval_num = fval_num;
-        chunks[actual].fval_is_num = fval_is_num;
-        chunks[actual].ekey = ekey;
-        chunks[actual].ekey_len = (size_t)ekey_len;
-        chunks[actual].raw_out = raw_out;
-        prev_end = target_end;
-        actual++;
-    }
-
-    if (actual == 1) {
-        ndjson_run_chunk(&chunks[0]);
-    } else {
-#ifdef _WIN32
-        HANDLE th[16];
-        for (int64_t t = 0; t < actual; t++) {
-            th[t] = CreateThread(NULL, 0, ndjson_worker, &chunks[t], 0, NULL);
-        }
-        WaitForMultipleObjects((DWORD)actual, th, TRUE, INFINITE);
-        for (int64_t t = 0; t < actual; t++) CloseHandle(th[t]);
-#else
-        pthread_t th[16];
-        for (int64_t t = 0; t < actual; t++) {
-            pthread_create(&th[t], NULL, ndjson_worker, &chunks[t]);
-        }
-        for (int64_t t = 0; t < actual; t++) pthread_join(th[t], NULL);
-#endif
-    }
-
-    size_t total_out = 0;
-    for (int64_t t = 0; t < actual; t++) total_out += chunks[t].out_len;
-    void* res_str = (void*)&BS_EMPTY_STR;
-    if (total_out > 0) {
-        void* s = bs_alloc_raw(BS_KIND_STR, (uint32_t)total_out, (int64_t)total_out + 1);
-        char* w = (char*)s + sizeof(BsHeader);
-        for (int64_t t = 0; t < actual; t++) {
-            if (chunks[t].out_len > 0) {
-                memcpy(w, chunks[t].out, chunks[t].out_len);
-                w += chunks[t].out_len;
-            }
-        }
-        *w = '\0';
-        res_str = s;
-    }
-    for (int64_t t = 0; t < actual; t++) free(chunks[t].out);
-
-#ifdef _WIN32
-    UnmapViewOfFile(data);
-    CloseHandle(hMap);
-    CloseHandle(hFile);
-#else
-    munmap((void*)data, sz);
-#endif
-    return bs_enum_new(1, (int64_t)(uintptr_t)res_str);
-}
-
-// ---- Parallel mmap Delimited Key;Value Aggregator (min/mean/max, e.g. 1BRC) ----
-#define BS_AGG_CAP 16384
-#define BS_AGG_MASK (BS_AGG_CAP - 1)
-
-typedef struct {
-    uint64_t hash;
-    int64_t min_t;
-    int64_t max_t;
-    int64_t sum_t;
-    int64_t count;
-    uint16_t klen;
-    char key[62];
-} AggSlot;
-
-typedef struct {
-    const char* data;
-    size_t start;
-    size_t end;
-    unsigned char delim;
-    AggSlot* table;
-} AggChunk;
-
-static inline int64_t parse_tenths_fast(const char* p, const char* end) {
-    int neg = 0;
-    if (p < end && *p == '-') { neg = 1; p++; }
-    int64_t v = 0;
-    while (p < end && *p >= '0' && *p <= '9') {
-        v = v * 10 + (*p - '0');
-        p++;
-    }
-    if (p < end && *p == '.') {
-        p++;
-        int64_t frac = (p < end && *p >= '0' && *p <= '9') ? (*p - '0') : 0;
-        v = v * 10 + frac;
-    } else {
-        v *= 10;
-    }
-    return neg ? -v : v;
-}
-
-static void agg_run_chunk(AggChunk* c) {
-    AggSlot* tbl = (AggSlot*)calloc(BS_AGG_CAP, sizeof(AggSlot));
-    if (!tbl) { fprintf(stderr, "[brainstorm] out of memory\n"); exit(1); }
-    c->table = tbl;
-
-    const char* cur = c->data + c->start;
-    const char* end = c->data + c->end;
-    unsigned char delim = c->delim;
-
-    while (cur < end) {
-        const char* ks = cur;
-        uint64_t h = 14695981039346656037ULL;
-        while (cur < end && (unsigned char)*cur != delim) {
-            h ^= (uint64_t)(unsigned char)*cur;
-            h *= 1099511628211ULL;
-            cur++;
-        }
-        size_t klen = (size_t)(cur - ks);
-        if (cur >= end) break;
-        cur++; // skip delim
-        const char* vs = cur;
-        while (cur < end && *cur != '\n' && *cur != '\r') cur++;
-        int64_t val = parse_tenths_fast(vs, cur);
-        while (cur < end && (*cur == '\r' || *cur == '\n')) cur++;
-
-        if (klen == 0) continue;
-        if (klen > 61) klen = 61;
-        uint64_t idx = h & BS_AGG_MASK;
-        for (;;) {
-            AggSlot* s = &tbl[idx];
-            if (s->count == 0) {
-                s->hash = h;
-                s->klen = (uint16_t)klen;
-                memcpy(s->key, ks, klen);
-                s->key[klen] = '\0';
-                s->min_t = val;
-                s->max_t = val;
-                s->sum_t = val;
-                s->count = 1;
-                break;
-            }
-            if (s->hash == h && s->klen == (uint16_t)klen && memcmp(s->key, ks, klen) == 0) {
-                if (val < s->min_t) s->min_t = val;
-                if (val > s->max_t) s->max_t = val;
-                s->sum_t += val;
-                s->count += 1;
-                break;
-            }
-            idx = (idx + 1) & BS_AGG_MASK;
-        }
-    }
-}
-
-#ifdef _WIN32
-static DWORD WINAPI agg_worker(LPVOID arg) {
-    agg_run_chunk((AggChunk*)arg);
-    return 0;
-}
-#else
-static void* agg_worker(void* arg) {
-    agg_run_chunk((AggChunk*)arg);
-    return NULL;
-}
-#endif
-
-static int agg_slot_cmp(const void* a, const void* b) {
-    const AggSlot* sa = *(const AggSlot* const*)a;
-    const AggSlot* sb = *(const AggSlot* const*)b;
-    return strcmp(sa->key, sb->key);
-}
-
-void* bs_fs_agg_delim_file(void* path_s, int64_t delim_byte) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.agg_delim_file(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-
-    const char* data = NULL;
-    size_t sz = 0;
-#ifdef _WIN32
-    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    LARGE_INTEGER fsz;
-    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart <= 0) {
-        CloseHandle(hFile);
-        return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new("{}", 2));
-    }
-    sz = (size_t)fsz.QuadPart;
-    HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
-    if (!hMap) {
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
-    if (!data) {
-        CloseHandle(hMap);
-        CloseHandle(hFile);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
-    }
-#else
-    int fd = open(p, O_RDONLY);
-    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    struct stat st;
-    if (fstat(fd, &st) != 0 || st.st_size <= 0) {
-        close(fd);
-        return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new("{}", 2));
-    }
-    sz = (size_t)st.st_size;
-    void* mapped = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (mapped == MAP_FAILED) {
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
-    }
-    data = (const char*)mapped;
-#endif
-
-    int64_t nthreads = 1;
-    if (sz >= (256 * 1024)) {
-        nthreads = bs_par_num_cpus_fast();
-        if (nthreads > 16) nthreads = 16;
-        if (nthreads < 1) nthreads = 1;
-    }
-
-    AggChunk chunks[16];
-    memset(chunks, 0, sizeof(chunks));
-    size_t prev_end = 0;
-    int64_t actual = 0;
-    unsigned char delim = (unsigned char)(delim_byte & 0xFF);
-    for (int64_t t = 0; t < nthreads && prev_end < sz; t++) {
-        size_t target_end = (t == nthreads - 1) ? sz : ((size_t)(t + 1) * sz) / (size_t)nthreads;
-        if (target_end < prev_end) target_end = prev_end;
-        if (target_end < sz) {
-            const char* nl = (const char*)memchr(data + target_end, '\n', sz - target_end);
-            target_end = nl ? (size_t)(nl - data) + 1 : sz;
-        }
-        chunks[actual].data = data;
-        chunks[actual].start = prev_end;
-        chunks[actual].end = target_end;
-        chunks[actual].delim = delim;
-        prev_end = target_end;
-        actual++;
-    }
-
-    if (actual == 1) {
-        agg_run_chunk(&chunks[0]);
-    } else {
-#ifdef _WIN32
-        HANDLE th[16];
-        for (int64_t t = 0; t < actual; t++) {
-            th[t] = CreateThread(NULL, 0, agg_worker, &chunks[t], 0, NULL);
-        }
-        WaitForMultipleObjects((DWORD)actual, th, TRUE, INFINITE);
-        for (int64_t t = 0; t < actual; t++) CloseHandle(th[t]);
-#else
-        pthread_t th[16];
-        for (int64_t t = 0; t < actual; t++) {
-            pthread_create(&th[t], NULL, agg_worker, &chunks[t]);
-        }
-        for (int64_t t = 0; t < actual; t++) pthread_join(th[t], NULL);
-#endif
-    }
-
-    // Merge all chunk tables into chunks[0].table
-    AggSlot* merged = chunks[0].table;
-    for (int64_t t = 1; t < actual; t++) {
-        AggSlot* src = chunks[t].table;
-        for (size_t i = 0; i < BS_AGG_CAP; i++) {
-            if (src[i].count == 0) continue;
-            uint64_t idx = src[i].hash & BS_AGG_MASK;
-            for (;;) {
-                AggSlot* d = &merged[idx];
-                if (d->count == 0) {
-                    *d = src[i];
-                    break;
-                }
-                if (d->hash == src[i].hash && d->klen == src[i].klen && memcmp(d->key, src[i].key, d->klen) == 0) {
-                    if (src[i].min_t < d->min_t) d->min_t = src[i].min_t;
-                    if (src[i].max_t > d->max_t) d->max_t = src[i].max_t;
-                    d->sum_t += src[i].sum_t;
-                    d->count += src[i].count;
-                    break;
-                }
-                idx = (idx + 1) & BS_AGG_MASK;
-            }
-        }
-        free(src);
-    }
-
-    AggSlot** sorted = (AggSlot**)malloc(BS_AGG_CAP * sizeof(AggSlot*));
-    size_t n_stations = 0;
-    for (size_t i = 0; i < BS_AGG_CAP; i++) {
-        if (merged[i].count > 0) sorted[n_stations++] = &merged[i];
-    }
-    qsort(sorted, n_stations, sizeof(AggSlot*), agg_slot_cmp);
-
-    size_t cap = n_stations * 96 + 16;
-    char* out = (char*)malloc(cap);
-    size_t w = 0;
-    out[w++] = '{';
-    for (size_t i = 0; i < n_stations; i++) {
-        AggSlot* s = sorted[i];
-        double mn = (double)s->min_t / 10.0;
-        double avg = ((double)s->sum_t / (double)s->count) / 10.0;
-        double mx = (double)s->max_t / 10.0;
-        if (i > 0) { out[w++] = ','; out[w++] = ' '; }
-        w += (size_t)snprintf(out + w, cap - w, "%s=%.1f/%.1f/%.1f", s->key, mn, avg, mx);
-    }
-    out[w++] = '}';
-    out[w] = '\0';
-
-    void* res_str = bs_str_new(out, (int64_t)w);
-    free(out);
-    free(sorted);
-    free(merged);
-
-#ifdef _WIN32
-    UnmapViewOfFile(data);
-    CloseHandle(hMap);
-    CloseHandle(hFile);
-#else
-    munmap((void*)data, sz);
-#endif
-    return bs_enum_new(1, (int64_t)(uintptr_t)res_str);
+void* bs_mmap_slice_str(void* mm_ptr, int64_t start, int64_t end) {
+    if (!mm_ptr) return (void*)&BS_EMPTY_STR;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return (void*)&BS_EMPTY_STR;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return (void*)&BS_EMPTY_STR;
+    return bs_str_new(s + start, end - start);
 }
 
 static void ensure_parent_dirs(const char* path) {
@@ -3678,7 +2962,7 @@ void bs_strbuf_clear(void* sb) {
     ((BsHeader*)sb)->meta = 0;
 }
 
-// ---- Packed BitSet (1 bit per flag â€” 64x less memory than List<int>/IntBuf) ----
+// ---- Packed BitSet (1 bit per flag — 64x less memory than List<int>/IntBuf) ----
 void* bs_bitset_alloc(int64_t n_bits) {
     if (n_bits < 0) n_bits = 0;
     if (n_bits > 1073741824LL) {
@@ -4022,6 +3306,58 @@ void* bs_par_map_int(void* list, int64_t (*fn)(int64_t)) {
         pthread_create(&threads[launched++], NULL, par_worker_posix, &slices[t]);
     }
     for (int64_t t = 0; t < launched; t++) pthread_join(threads[t], NULL);
+#endif
+    return out;
+}
+
+typedef struct {
+    int64_t tid;
+    int64_t n_workers;
+    void* ctx;
+    int64_t (*fn)(int64_t, int64_t, void*);
+    int64_t* out_slot;
+} ParWorkerArg;
+
+#ifdef _WIN32
+static DWORD WINAPI par_gen_worker_win(LPVOID p) {
+    ParWorkerArg* a = (ParWorkerArg*)p;
+    *(a->out_slot) = a->fn(a->tid, a->n_workers, a->ctx);
+    return 0;
+}
+#else
+static void* par_gen_worker_posix(void* p) {
+    ParWorkerArg* a = (ParWorkerArg*)p;
+    *(a->out_slot) = a->fn(a->tid, a->n_workers, a->ctx);
+    return NULL;
+}
+#endif
+
+void* bs_par_run_workers(int64_t n_workers, void* ctx, int64_t (*fn)(int64_t, int64_t, void*)) {
+    if (n_workers <= 0) n_workers = 1;
+    if (n_workers > 16) n_workers = 16;
+    void* out = bs_list_alloc(n_workers);
+    if (!fn) return out;
+    int64_t* dst = bs_list_data(out);
+    if (n_workers == 1) {
+        dst[0] = fn(0, 1, ctx);
+        return out;
+    }
+    ParWorkerArg args[16];
+#ifdef _WIN32
+    HANDLE threads[16];
+    for (int64_t t = 0; t < n_workers; t++) {
+        args[t] = (ParWorkerArg){ t, n_workers, ctx, fn, &dst[t] };
+        threads[t] = CreateThread(NULL, 0, par_gen_worker_win, &args[t], 0, NULL);
+    }
+    WaitForMultipleObjects((DWORD)n_workers, threads, TRUE, INFINITE);
+    for (int64_t t = 0; t < n_workers; t++) CloseHandle(threads[t]);
+#else
+    pthread_t threads[16];
+    for (int64_t t = 0; t < n_workers; t++) {
+        args[t] = (ParWorkerArg){ t, n_workers, ctx, fn, &dst[t] };
+        pthread_create(&threads[t], NULL, par_gen_worker_posix, &args[t]);
+    }
+    for (int64_t t = 0; t < n_workers; t++) pthread_join(threads[t], NULL);
 #endif
     return out;
 }

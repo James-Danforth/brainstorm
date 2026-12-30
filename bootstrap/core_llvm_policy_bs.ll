@@ -70,6 +70,7 @@ declare i64 @bs_simd_sad_u8(ptr, ptr, i64, i64, i64)
 declare void @bs_simd_add_i64(ptr, ptr, ptr, i64)
 declare i64 @bs_par_num_cpus()
 declare ptr @bs_par_map_int(ptr, ptr)
+declare ptr @bs_par_run_workers(i64, ptr, ptr)
 declare ptr @bs_intmap_new()
 declare ptr @bs_intmap_set(ptr, i64, i64)
 declare ptr @bs_intmap_set_mut(ptr, i64, i64)
@@ -100,9 +101,11 @@ declare ptr @bs_cli_read_stdin()
 declare i64 @bs_clock_now_unix()
 declare i64 @bs_clock_now_ms()
 declare ptr @bs_fs_read(ptr)
-declare ptr @bs_fs_search_file(ptr, ptr, i64)
-declare ptr @bs_fs_query_ndjson(ptr, ptr, i64, ptr, ptr, i64)
-declare ptr @bs_fs_agg_delim_file(ptr, i64)
+declare ptr @bs_fs_mmap(ptr)
+declare i64 @bs_mmap_find_range(ptr, ptr, i64, i64)
+declare i64 @bs_mmap_find_byte(ptr, i64, i64, i64)
+declare i64 @bs_mmap_count_byte(ptr, i64, i64, i64)
+declare ptr @bs_mmap_slice_str(ptr, i64, i64)
 declare ptr @bs_fs_write(ptr, ptr)
 declare ptr @bs_fs_append(ptr, ptr)
 declare ptr @bs_fs_read_bytes(ptr)
@@ -297,77 +300,80 @@ declare ptr @bs_fn_core_editor_bs_splice_put(ptr, ptr, ptr)
 @.str_109 = private constant { i64, i32, i32, [50 x i8] } { i64 -1, i32 1, i32 49, [50 x i8] c"declare void @bs_simd_add_i64(ptr, ptr, ptr, i64)\00" }, align 8
 @.str_110 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_par_num_cpus()\00" }, align 8
 @.str_111 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_par_map_int(ptr, ptr)\00" }, align 8
-@.str_112 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_intmap_new()\00" }, align 8
-@.str_113 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_intmap_set(ptr, i64, i64)\00" }, align 8
-@.str_114 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_intmap_set_mut(ptr, i64, i64)\00" }, align 8
-@.str_115 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_intmap_get(ptr, i64)\00" }, align 8
-@.str_116 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i8 @bs_intmap_has(ptr, i64)\00" }, align 8
-@.str_117 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_intmap_remove(ptr, i64)\00" }, align 8
-@.str_118 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_intmap_len(ptr)\00" }, align 8
-@.str_119 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_intmap_keys(ptr)\00" }, align 8
-@.str_120 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"declare ptr @bs_map_new()\00" }, align 8
-@.str_121 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_map_set(ptr, ptr, i64)\00" }, align 8
-@.str_122 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_map_set_mut(ptr, ptr, i64)\00" }, align 8
-@.str_123 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_map_remove(ptr, ptr)\00" }, align 8
-@.str_124 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_map_get(ptr, ptr)\00" }, align 8
-@.str_125 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_map_get_ptr(ptr, ptr)\00" }, align 8
-@.str_126 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i8 @bs_map_has(ptr, ptr)\00" }, align 8
-@.str_127 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_map_len(ptr)\00" }, align 8
-@.str_128 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_map_keys(ptr)\00" }, align 8
-@.str_129 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i8 @bs_json_is_valid(ptr)\00" }, align 8
-@.str_130 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_str(ptr, ptr)\00" }, align 8
-@.str_131 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_int(ptr, ptr)\00" }, align 8
-@.str_132 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_bool(ptr, ptr)\00" }, align 8
-@.str_133 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_list(ptr, ptr)\00" }, align 8
-@.str_134 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_json_escape(ptr)\00" }, align 8
-@.str_135 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_cli_print(ptr)\00" }, align 8
-@.str_136 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_cli_arg(i64)\00" }, align 8
-@.str_137 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare ptr @bs_cli_args()\00" }, align 8
-@.str_138 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_cli_read_stdin()\00" }, align 8
-@.str_139 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_clock_now_unix()\00" }, align 8
-@.str_140 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_clock_now_ms()\00" }, align 8
-@.str_141 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_fs_read(ptr)\00" }, align 8
-@.str_142 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_fs_search_file(ptr, ptr, i64)\00" }, align 8
-@.str_143 = private constant { i64, i32, i32, [62 x i8] } { i64 -1, i32 1, i32 61, [62 x i8] c"declare ptr @bs_fs_query_ndjson(ptr, ptr, i64, ptr, ptr, i64)\00" }, align 8
-@.str_144 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare ptr @bs_fs_agg_delim_file(ptr, i64)\00" }, align 8
-@.str_145 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_write(ptr, ptr)\00" }, align 8
-@.str_146 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_fs_append(ptr, ptr)\00" }, align 8
-@.str_147 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_read_bytes(ptr)\00" }, align 8
-@.str_148 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_fs_write_bytes(ptr, ptr)\00" }, align 8
-@.str_149 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_exists(ptr)\00" }, align 8
-@.str_150 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_is_dir(ptr)\00" }, align 8
-@.str_151 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_fs_list_dir(ptr)\00" }, align 8
-@.str_152 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_fs_mkdir(ptr)\00" }, align 8
-@.str_153 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_fs_remove(ptr)\00" }, align 8
-@.str_154 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_env_get(ptr)\00" }, align 8
-@.str_155 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_pkg_version()\00" }, align 8
-@.str_156 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_proc_exec(ptr, ptr)\00" }, align 8
-@.str_157 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_proc_exec_batch(ptr, ptr)\00" }, align 8
-@.str_158 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_http_get(ptr)\00" }, align 8
-@.str_159 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_http_post_json(ptr, ptr)\00" }, align 8
-@.str_160 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)\00" }, align 8
-@.str_161 = private constant { i64, i32, i32, [28 x i8] } { i64 -1, i32 1, i32 27, [28 x i8] c"declare ptr @bs_sha256(ptr)\00" }, align 8
-@.str_162 = private constant { i64, i32, i32, [45 x i8] } { i64 -1, i32 1, i32 44, [45 x i8] c"declare ptr @bs_crypto_hmac_sha256(ptr, ptr)\00" }, align 8
-@.str_163 = private constant { i64, i32, i32, [49 x i8] } { i64 -1, i32 1, i32 48, [49 x i8] c"declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)\00" }, align 8
-@.str_164 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_crypto_random_hex(i64)\00" }, align 8
-@.str_165 = private constant { i64, i32, i32, [57 x i8] } { i64 -1, i32 1, i32 56, [57 x i8] c"declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_166 = private constant { i64, i32, i32, [56 x i8] } { i64 -1, i32 1, i32 55, [56 x i8] c"declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_167 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_listen(i64)\00" }, align 8
-@.str_168 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_listen_addr(ptr, i64)\00" }, align 8
-@.str_169 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_accept(i64)\00" }, align 8
-@.str_170 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_net_read(i64, i64)\00" }, align 8
-@.str_171 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_net_write(i64, ptr)\00" }, align 8
-@.str_172 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_net_close(i64)\00" }, align 8
-@.str_173 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_net_connect(ptr, i64)\00" }, align 8
-@.str_174 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_net_read_bytes(i64, i64)\00" }, align 8
-@.str_175 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_write_bytes(i64, ptr)\00" }, align 8
-@.str_176 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i64 @bs_net_serve(i64, ptr)\00" }, align 8
-@.str_177 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare void @bs_todo(ptr)\00" }, align 8
-@.str_178 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.sqrt.f64(double)\00" }, align 8
-@.str_179 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.fabs.f64(double)\00" }, align 8
-@.str_180 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.log.f64(double)\00" }, align 8
-@.str_181 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.log2.f64(double)\00" }, align 8
-@.str_182 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.exp.f64(double)\00" }, align 8
+@.str_112 = private constant { i64, i32, i32, [47 x i8] } { i64 -1, i32 1, i32 46, [47 x i8] c"declare ptr @bs_par_run_workers(i64, ptr, ptr)\00" }, align 8
+@.str_113 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_intmap_new()\00" }, align 8
+@.str_114 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_intmap_set(ptr, i64, i64)\00" }, align 8
+@.str_115 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_intmap_set_mut(ptr, i64, i64)\00" }, align 8
+@.str_116 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_intmap_get(ptr, i64)\00" }, align 8
+@.str_117 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i8 @bs_intmap_has(ptr, i64)\00" }, align 8
+@.str_118 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_intmap_remove(ptr, i64)\00" }, align 8
+@.str_119 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_intmap_len(ptr)\00" }, align 8
+@.str_120 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_intmap_keys(ptr)\00" }, align 8
+@.str_121 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"declare ptr @bs_map_new()\00" }, align 8
+@.str_122 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_map_set(ptr, ptr, i64)\00" }, align 8
+@.str_123 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_map_set_mut(ptr, ptr, i64)\00" }, align 8
+@.str_124 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_map_remove(ptr, ptr)\00" }, align 8
+@.str_125 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_map_get(ptr, ptr)\00" }, align 8
+@.str_126 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_map_get_ptr(ptr, ptr)\00" }, align 8
+@.str_127 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i8 @bs_map_has(ptr, ptr)\00" }, align 8
+@.str_128 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_map_len(ptr)\00" }, align 8
+@.str_129 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_map_keys(ptr)\00" }, align 8
+@.str_130 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i8 @bs_json_is_valid(ptr)\00" }, align 8
+@.str_131 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_str(ptr, ptr)\00" }, align 8
+@.str_132 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_int(ptr, ptr)\00" }, align 8
+@.str_133 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_bool(ptr, ptr)\00" }, align 8
+@.str_134 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_list(ptr, ptr)\00" }, align 8
+@.str_135 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_json_escape(ptr)\00" }, align 8
+@.str_136 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_cli_print(ptr)\00" }, align 8
+@.str_137 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_cli_arg(i64)\00" }, align 8
+@.str_138 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare ptr @bs_cli_args()\00" }, align 8
+@.str_139 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_cli_read_stdin()\00" }, align 8
+@.str_140 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_clock_now_unix()\00" }, align 8
+@.str_141 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_clock_now_ms()\00" }, align 8
+@.str_142 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_fs_read(ptr)\00" }, align 8
+@.str_143 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_fs_mmap(ptr)\00" }, align 8
+@.str_144 = private constant { i64, i32, i32, [52 x i8] } { i64 -1, i32 1, i32 51, [52 x i8] c"declare i64 @bs_mmap_find_range(ptr, ptr, i64, i64)\00" }, align 8
+@.str_145 = private constant { i64, i32, i32, [51 x i8] } { i64 -1, i32 1, i32 50, [51 x i8] c"declare i64 @bs_mmap_find_byte(ptr, i64, i64, i64)\00" }, align 8
+@.str_146 = private constant { i64, i32, i32, [52 x i8] } { i64 -1, i32 1, i32 51, [52 x i8] c"declare i64 @bs_mmap_count_byte(ptr, i64, i64, i64)\00" }, align 8
+@.str_147 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_mmap_slice_str(ptr, i64, i64)\00" }, align 8
+@.str_148 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_write(ptr, ptr)\00" }, align 8
+@.str_149 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_fs_append(ptr, ptr)\00" }, align 8
+@.str_150 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_read_bytes(ptr)\00" }, align 8
+@.str_151 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_fs_write_bytes(ptr, ptr)\00" }, align 8
+@.str_152 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_exists(ptr)\00" }, align 8
+@.str_153 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_is_dir(ptr)\00" }, align 8
+@.str_154 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_fs_list_dir(ptr)\00" }, align 8
+@.str_155 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_fs_mkdir(ptr)\00" }, align 8
+@.str_156 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_fs_remove(ptr)\00" }, align 8
+@.str_157 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_env_get(ptr)\00" }, align 8
+@.str_158 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_pkg_version()\00" }, align 8
+@.str_159 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_proc_exec(ptr, ptr)\00" }, align 8
+@.str_160 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_proc_exec_batch(ptr, ptr)\00" }, align 8
+@.str_161 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_http_get(ptr)\00" }, align 8
+@.str_162 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_http_post_json(ptr, ptr)\00" }, align 8
+@.str_163 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)\00" }, align 8
+@.str_164 = private constant { i64, i32, i32, [28 x i8] } { i64 -1, i32 1, i32 27, [28 x i8] c"declare ptr @bs_sha256(ptr)\00" }, align 8
+@.str_165 = private constant { i64, i32, i32, [45 x i8] } { i64 -1, i32 1, i32 44, [45 x i8] c"declare ptr @bs_crypto_hmac_sha256(ptr, ptr)\00" }, align 8
+@.str_166 = private constant { i64, i32, i32, [49 x i8] } { i64 -1, i32 1, i32 48, [49 x i8] c"declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)\00" }, align 8
+@.str_167 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_crypto_random_hex(i64)\00" }, align 8
+@.str_168 = private constant { i64, i32, i32, [57 x i8] } { i64 -1, i32 1, i32 56, [57 x i8] c"declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_169 = private constant { i64, i32, i32, [56 x i8] } { i64 -1, i32 1, i32 55, [56 x i8] c"declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_170 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_listen(i64)\00" }, align 8
+@.str_171 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_listen_addr(ptr, i64)\00" }, align 8
+@.str_172 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_accept(i64)\00" }, align 8
+@.str_173 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_net_read(i64, i64)\00" }, align 8
+@.str_174 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_net_write(i64, ptr)\00" }, align 8
+@.str_175 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_net_close(i64)\00" }, align 8
+@.str_176 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_net_connect(ptr, i64)\00" }, align 8
+@.str_177 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_net_read_bytes(i64, i64)\00" }, align 8
+@.str_178 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_write_bytes(i64, ptr)\00" }, align 8
+@.str_179 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i64 @bs_net_serve(i64, ptr)\00" }, align 8
+@.str_180 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare void @bs_todo(ptr)\00" }, align 8
+@.str_181 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.sqrt.f64(double)\00" }, align 8
+@.str_182 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.fabs.f64(double)\00" }, align 8
+@.str_183 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.log.f64(double)\00" }, align 8
+@.str_184 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.log2.f64(double)\00" }, align 8
+@.str_185 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.exp.f64(double)\00" }, align 8
 
 define internal i64 @bs_fn_core_llvm_policy_bs_hex_byte(i64 %arg_n) {
 entry:
@@ -1759,13 +1765,28 @@ entry:
   %r431 = call ptr @bs_list_push(ptr %r429, i64 %r430)
   store ptr %r431, ptr %r2
   %r432 = load ptr, ptr %r2
-  %r433 = call ptr @bs_list_join(ptr %r432, ptr @.str_28)
-  %r434 = load ptr, ptr %r2
-  %r435 = icmp ne ptr %r434, %r433
-  br i1 %r435, label %arc_d_1, label %arc_s_2
+  call void @bs_inc_rc(ptr @.str_183)
+  %r433 = ptrtoint ptr @.str_183 to i64
+  %r434 = call ptr @bs_list_push(ptr %r432, i64 %r433)
+  store ptr %r434, ptr %r2
+  %r435 = load ptr, ptr %r2
+  call void @bs_inc_rc(ptr @.str_184)
+  %r436 = ptrtoint ptr @.str_184 to i64
+  %r437 = call ptr @bs_list_push(ptr %r435, i64 %r436)
+  store ptr %r437, ptr %r2
+  %r438 = load ptr, ptr %r2
+  call void @bs_inc_rc(ptr @.str_185)
+  %r439 = ptrtoint ptr @.str_185 to i64
+  %r440 = call ptr @bs_list_push(ptr %r438, i64 %r439)
+  store ptr %r440, ptr %r2
+  %r441 = load ptr, ptr %r2
+  %r442 = call ptr @bs_list_join(ptr %r441, ptr @.str_28)
+  %r443 = load ptr, ptr %r2
+  %r444 = icmp ne ptr %r443, %r442
+  br i1 %r444, label %arc_d_1, label %arc_s_2
 arc_d_1:
-  call void @bs_dec_rc(ptr %r434)
+  call void @bs_dec_rc(ptr %r443)
   br label %arc_s_2
 arc_s_2:
-  ret ptr %r433
+  ret ptr %r442
 }
