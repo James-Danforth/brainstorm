@@ -958,20 +958,54 @@ void* bs_map_remove(void* m, void* key) {
     return fresh;
 }
 
-int64_t bs_str_index_of(void* s_ptr, void* sub_ptr) {
+int64_t bs_str_index_of_from(void* s_ptr, void* sub_ptr, int64_t start) {
     int64_t slen = 0, sublen = 0;
     const char* s = bs_str_cstr(s_ptr, &slen);
     const char* sub = bs_str_cstr(sub_ptr, &sublen);
-    if (sublen == 0) return 0;
-    if (sublen > slen) return -1;
+    if (start < 0) start = 0;
+    if (sublen == 0) return (start <= slen) ? start : -1;
+    if (start + sublen > slen) return -1;
+    unsigned char first = (unsigned char)sub[0];
     if (sublen == 1) {
-        const char* hit = (const char*)memchr(s, (unsigned char)sub[0], (size_t)slen);
+        const char* hit = (const char*)memchr(s + start, first, (size_t)(slen - start));
         return hit ? (int64_t)(hit - s) : -1;
     }
-    const char* hit = strstr(s, sub);
-    if (!hit) return -1;
-    int64_t off = (int64_t)(hit - s);
-    return (off <= slen - sublen) ? off : -1;
+    unsigned char last = (unsigned char)sub[sublen - 1];
+    const char* cur = s + start;
+    const char* limit = s + slen - sublen + 1;
+    while (cur < limit) {
+        const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+        if (!hit) return -1;
+        if ((unsigned char)hit[sublen - 1] == last &&
+            (sublen == 2 || memcmp(hit + 1, sub + 1, (size_t)(sublen - 2)) == 0)) {
+            return (int64_t)(hit - s);
+        }
+        cur = hit + 1;
+    }
+    return -1;
+}
+
+int64_t bs_str_count_byte(void* s_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    int64_t slen = 0;
+    const char* s = bs_str_cstr(s_ptr, &slen);
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return 0;
+    unsigned char target = (unsigned char)(byte_val & 0xFF);
+    int64_t cnt = 0;
+    const char* cur = s + start;
+    const char* lim = s + end;
+    while (cur < lim) {
+        const char* hit = (const char*)memchr(cur, target, (size_t)(lim - cur));
+        if (!hit) break;
+        cnt++;
+        cur = hit + 1;
+    }
+    return cnt;
+}
+
+int64_t bs_str_index_of(void* s_ptr, void* sub_ptr) {
+    return bs_str_index_of_from(s_ptr, sub_ptr, 0);
 }
 
 int64_t bs_str_last_index_of(void* s_ptr, void* sub_ptr) {
@@ -1497,10 +1531,11 @@ void* bs_fs_read(void* path_s) {
         return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("read failed", 11));
     }
     fseek(f, 0, SEEK_SET);
-    void* s = bs_alloc(BS_KIND_STR, (uint32_t)sz, sz + 1);
+    void* s = bs_alloc_raw(BS_KIND_STR, (uint32_t)sz, sz + 1);
     char* dst = (char*)s + sizeof(BsHeader);
-    if (sz > 0) fread(dst, 1, (size_t)sz, f);
-    dst[sz] = '\0';
+    size_t nread = (sz > 0) ? fread(dst, 1, (size_t)sz, f) : 0;
+    dst[nread] = '\0';
+    ((BsHeader*)s)->meta = (uint32_t)nread;
     fclose(f);
     return bs_enum_new(1, (int64_t)(uintptr_t)s);
 }

@@ -144,6 +144,8 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_str_slice(ptr, i64, i64)")
   d = d.push("declare ptr @bs_str_replace(ptr, ptr, ptr)")
   d = d.push("declare i64 @bs_str_index_of(ptr, ptr)")
+  d = d.push("declare i64 @bs_str_index_of_from(ptr, ptr, i64)")
+  d = d.push("declare i64 @bs_str_count_byte(ptr, i64, i64, i64)")
   d = d.push("declare i64 @bs_str_last_index_of(ptr, ptr)")
   d = d.push("declare ptr @bs_str_split(ptr, ptr)")
   d = d.push("declare ptr @bs_str_lines(ptr)")

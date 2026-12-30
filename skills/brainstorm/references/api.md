@@ -4,6 +4,7 @@
 
 ```text
 str:      .len()->int .byte_at(int)->int .index_of(str)/.last_index_of(str)->int
+          .index_of_from(str, int)->int .count_byte(int, int, int)->int
           .trim()/.to_upper()/.to_lower()->str .slice(int,int)->str .replace(str,str)->str
           .split(str)/.lines()->List<str> .to_int()->Option<int>
           .contains/.starts_with/.ends_with(str)->bool
