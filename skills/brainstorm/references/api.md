@@ -4,6 +4,7 @@
 
 ```text
 str:      .len()->int .byte_at(int)->int .index_of(str)/.last_index_of(str)->int
+          .index_of_from(str, int)->int .count_byte(int, int, int)->int
           .trim()/.to_upper()/.to_lower()->str .slice(int,int)->str .replace(str,str)->str
           .split(str)/.lines()->List<str> .to_int()->Option<int>
           .contains/.starts_with/.ends_with(str)->bool
@@ -21,6 +22,8 @@ BitSet:   BitSet.alloc(n_bits) .set(i) .clear(i) .test(i)->bool .count()->int .r
 Arena:    Arena.begin() Arena.end() Arena.used()->int Arena.persist_str(s)->str Arena.persist_bytes(b)->Bytes
 IntBuf:   IntBuf.alloc(n)/.from(xs) .get(i)->int .set(i, v) .len()->int
 FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
+Mmap:     .len()->int .byte_at(i)->int .find_range(needle, s, e)->int
+          .find_byte(b, s, e)->int .count_byte(b, s, e)->int .slice_str(s, e)->str
 ```
 
 ## Compute, Math, JSON & Crypto (Pure — Allowed in `core/`)
@@ -29,6 +32,7 @@ FloatBuf: FloatBuf.alloc(n)/.from(xs) .get(i)->float .set(i, v) .len()->int
 Simd:     Simd.dot_i64/add_i64(IntBuf...) Simd.dot_i8/sad_u8(Bytes...)
           Simd.dot_f64/l2_f64(a: FloatBuf, b: FloatBuf, ao: int, bo: int, n: int)->float
 Par:      Par.num_cpus()->int | Par.map_int(xs: List<int>, fn)->List<int>
+          Par.run_workers(n: int, ctx: T, fn(tid, n, ctx)->R)->List<R>
 Math:     Math.sqrt/.abs/.ln/.log2/.exp(f: float)->float
 Json:     Json.is_valid(s)->bool .escape(s)->str
           .get_str/.get_int/.get_bool/.get_list(s, dot_path)->Option<...>
@@ -56,6 +60,7 @@ Cli:      Cli.print(s) .arg(i)->Option<str> .args()->List<str> .read_stdin()->st
 Clock:    Clock.now_unix()->int .now_ms()->int
 Env:      Env.get(k)->Option<str> | Env.version()->str (pure compile-time constant; no Env cap needed)
 Fs:       Fs.read_text/.read_bytes/.list_dir(p)->Option<..> / Result<.., str>
+          Fs.mmap(p)->Result<Mmap, str> (zero-copy read-only OS memory map)
           Fs.write_text/.append_text/.write_bytes(p, v)->Result<Unit, str>
           Fs.mkdir/.remove(p)->Result<Unit, str> | Fs.exists/.is_dir(p)->bool
 Http:     Http.get(url)->Result<str, str> | Http.post_json(url, body)->Result<str, str>

@@ -36,6 +36,7 @@
 #include <pthread.h>
 #include <spawn.h>
 #include <strings.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -72,6 +73,7 @@ extern char** environ;
 #define BS_KIND_STRBUF   11
 #define BS_KIND_ENUM2    12
 #define BS_KIND_BITSET   13
+#define BS_KIND_MMAP     14
 
 #ifdef _WIN32
 #define BS_TLS __declspec(thread)
@@ -232,7 +234,11 @@ void bs_inc_rc(void* ptr) {
     if (!ptr) return;
     BsHeader* hdr = (BsHeader*)ptr;
     if (hdr->rc > 0) {
-        hdr->rc += 1;
+#ifdef _WIN32
+        InterlockedIncrement64(&hdr->rc);
+#else
+        __atomic_add_fetch(&hdr->rc, 1, __ATOMIC_RELAXED);
+#endif
     }
 }
 
@@ -240,8 +246,12 @@ void bs_dec_rc(void* ptr) {
     if (!ptr) return;
     BsHeader* hdr = (BsHeader*)ptr;
     if (hdr->rc <= 0) return; // immortal or already zero
-    hdr->rc -= 1;
-    if (hdr->rc == 0) {
+#ifdef _WIN32
+    int64_t next_rc = InterlockedDecrement64(&hdr->rc);
+#else
+    int64_t next_rc = __atomic_sub_fetch(&hdr->rc, 1, __ATOMIC_ACQ_REL);
+#endif
+    if (next_rc == 0) {
         if (hdr->kind == BS_KIND_ENUM2) {
             if (g_enum_pool_top < BS_ENUM_POOL_MAX) {
                 g_enum_pool[g_enum_pool_top++] = hdr;
@@ -249,6 +259,17 @@ void bs_dec_rc(void* ptr) {
             }
             free(hdr);
             return;
+        } else if (hdr->kind == BS_KIND_MMAP) {
+            int64_t* body = (int64_t*)(hdr + 1);
+            void* data = (void*)(uintptr_t)body[0];
+#ifdef _WIN32
+            if (data) UnmapViewOfFile(data);
+            if (body[2]) CloseHandle((HANDLE)(uintptr_t)body[2]);
+            if (body[3]) CloseHandle((HANDLE)(uintptr_t)body[3]);
+#else
+            size_t sz = (size_t)body[1];
+            if (data && sz > 0) munmap(data, sz);
+#endif
         } else if (hdr->kind == BS_KIND_MAP) {
             // Open-addressing hash map: { len, cap, keys_ptr, vals_ptr, hashes_ptr, used }
             int64_t* body = (int64_t*)(hdr + 1);
@@ -958,20 +979,54 @@ void* bs_map_remove(void* m, void* key) {
     return fresh;
 }
 
-int64_t bs_str_index_of(void* s_ptr, void* sub_ptr) {
+int64_t bs_str_index_of_from(void* s_ptr, void* sub_ptr, int64_t start) {
     int64_t slen = 0, sublen = 0;
     const char* s = bs_str_cstr(s_ptr, &slen);
     const char* sub = bs_str_cstr(sub_ptr, &sublen);
-    if (sublen == 0) return 0;
-    if (sublen > slen) return -1;
+    if (start < 0) start = 0;
+    if (sublen == 0) return (start <= slen) ? start : -1;
+    if (start + sublen > slen) return -1;
+    unsigned char first = (unsigned char)sub[0];
     if (sublen == 1) {
-        const char* hit = (const char*)memchr(s, (unsigned char)sub[0], (size_t)slen);
+        const char* hit = (const char*)memchr(s + start, first, (size_t)(slen - start));
         return hit ? (int64_t)(hit - s) : -1;
     }
-    const char* hit = strstr(s, sub);
-    if (!hit) return -1;
-    int64_t off = (int64_t)(hit - s);
-    return (off <= slen - sublen) ? off : -1;
+    unsigned char last = (unsigned char)sub[sublen - 1];
+    const char* cur = s + start;
+    const char* limit = s + slen - sublen + 1;
+    while (cur < limit) {
+        const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+        if (!hit) return -1;
+        if ((unsigned char)hit[sublen - 1] == last &&
+            (sublen == 2 || memcmp(hit + 1, sub + 1, (size_t)(sublen - 2)) == 0)) {
+            return (int64_t)(hit - s);
+        }
+        cur = hit + 1;
+    }
+    return -1;
+}
+
+int64_t bs_str_count_byte(void* s_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    int64_t slen = 0;
+    const char* s = bs_str_cstr(s_ptr, &slen);
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return 0;
+    unsigned char target = (unsigned char)(byte_val & 0xFF);
+    int64_t cnt = 0;
+    const char* cur = s + start;
+    const char* lim = s + end;
+    while (cur < lim) {
+        const char* hit = (const char*)memchr(cur, target, (size_t)(lim - cur));
+        if (!hit) break;
+        cnt++;
+        cur = hit + 1;
+    }
+    return cnt;
+}
+
+int64_t bs_str_index_of(void* s_ptr, void* sub_ptr) {
+    return bs_str_index_of_from(s_ptr, sub_ptr, 0);
 }
 
 int64_t bs_str_last_index_of(void* s_ptr, void* sub_ptr) {
@@ -1497,12 +1552,158 @@ void* bs_fs_read(void* path_s) {
         return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("read failed", 11));
     }
     fseek(f, 0, SEEK_SET);
-    void* s = bs_alloc(BS_KIND_STR, (uint32_t)sz, sz + 1);
+    void* s = bs_alloc_raw(BS_KIND_STR, (uint32_t)sz, sz + 1);
     char* dst = (char*)s + sizeof(BsHeader);
-    if (sz > 0) fread(dst, 1, (size_t)sz, f);
-    dst[sz] = '\0';
+    size_t nread = (sz > 0) ? fread(dst, 1, (size_t)sz, f) : 0;
+    dst[nread] = '\0';
+    ((BsHeader*)s)->meta = (uint32_t)nread;
     fclose(f);
     return bs_enum_new(1, (int64_t)(uintptr_t)s);
+}
+
+// ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
+void* bs_fs_mmap(void* path_s) {
+    const char* p = bs_str_cstr(path_s, NULL);
+    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
+        fprintf(stderr, "[SECURITY DENIED] Fs.mmap(`%s`) denied by brainstorm.toml\n", p);
+        g_security_denials++;
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
+    }
+    void* data = NULL;
+    int64_t sz = 0;
+    int64_t h1 = 0, h2 = 0;
+#ifdef _WIN32
+    HANDLE hFile = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    LARGE_INTEGER fsz;
+    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart < 0) {
+        CloseHandle(hFile);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("stat failed", 11));
+    }
+    sz = (int64_t)fsz.QuadPart;
+    if (sz > 0) {
+        HANDLE hMap = CreateFileMappingA(hFile, NULL, PAGE_READONLY, 0, 0, NULL);
+        if (!hMap) {
+            CloseHandle(hFile);
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+        }
+        data = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+        if (!data) {
+            CloseHandle(hMap);
+            CloseHandle(hFile);
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mapview failed", 14));
+        }
+        h1 = (int64_t)(uintptr_t)hMap;
+        h2 = (int64_t)(uintptr_t)hFile;
+    } else {
+        CloseHandle(hFile);
+    }
+#else
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size < 0) {
+        close(fd);
+        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("stat failed", 11));
+    }
+    sz = (int64_t)st.st_size;
+    if (sz > 0) {
+        void* mapped = mmap(NULL, (size_t)sz, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (mapped == MAP_FAILED) {
+            return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("mmap failed", 11));
+        }
+        data = mapped;
+    } else {
+        close(fd);
+    }
+#endif
+    void* mm = bs_alloc_raw(BS_KIND_MMAP, 0, 32);
+    int64_t* body = (int64_t*)((char*)mm + sizeof(BsHeader));
+    body[0] = (int64_t)(uintptr_t)data;
+    body[1] = sz;
+    body[2] = h1;
+    body[3] = h2;
+    return bs_enum_new(1, (int64_t)(uintptr_t)mm);
+}
+
+int64_t bs_mmap_find_range(void* mm_ptr, void* sub_ptr, int64_t start, int64_t end) {
+    if (!mm_ptr) return -1;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    int64_t sublen = 0;
+    const char* sub = bs_str_cstr(sub_ptr, &sublen);
+    if (!s) return -1;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (sublen == 0) return (start <= end) ? start : -1;
+    if (start + sublen > end) return -1;
+    unsigned char first = (unsigned char)sub[0];
+    if (sublen == 1) {
+        const char* hit = (const char*)memchr(s + start, first, (size_t)(end - start));
+        return hit ? (int64_t)(hit - s) : -1;
+    }
+    unsigned char last = (unsigned char)sub[sublen - 1];
+    const char* cur = s + start;
+    const char* limit = s + end - sublen + 1;
+    while (cur < limit) {
+        const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
+        if (!hit) return -1;
+        if ((unsigned char)hit[sublen - 1] == last &&
+            (sublen == 2 || memcmp(hit + 1, sub + 1, (size_t)(sublen - 2)) == 0)) {
+            return (int64_t)(hit - s);
+        }
+        cur = hit + 1;
+    }
+    return -1;
+}
+
+int64_t bs_mmap_find_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    if (!mm_ptr) return -1;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return -1;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return -1;
+    const char* hit = (const char*)memchr(s + start, (unsigned char)(byte_val & 0xFF), (size_t)(end - start));
+    return hit ? (int64_t)(hit - s) : -1;
+}
+
+int64_t bs_mmap_count_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
+    if (!mm_ptr) return 0;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return 0;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return 0;
+    unsigned char target = (unsigned char)(byte_val & 0xFF);
+    int64_t cnt = 0;
+    const char* cur = s + start;
+    const char* lim = s + end;
+    while (cur < lim) {
+        const char* hit = (const char*)memchr(cur, target, (size_t)(lim - cur));
+        if (!hit) break;
+        cnt++;
+        cur = hit + 1;
+    }
+    return cnt;
+}
+
+void* bs_mmap_slice_str(void* mm_ptr, int64_t start, int64_t end) {
+    if (!mm_ptr) return (void*)&BS_EMPTY_STR;
+    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
+    const char* s = (const char*)(uintptr_t)body[0];
+    int64_t slen = body[1];
+    if (!s) return (void*)&BS_EMPTY_STR;
+    if (start < 0) start = 0;
+    if (end > slen) end = slen;
+    if (end <= start) return (void*)&BS_EMPTY_STR;
+    return bs_str_new(s + start, end - start);
 }
 
 static void ensure_parent_dirs(const char* path) {
@@ -3105,6 +3306,58 @@ void* bs_par_map_int(void* list, int64_t (*fn)(int64_t)) {
         pthread_create(&threads[launched++], NULL, par_worker_posix, &slices[t]);
     }
     for (int64_t t = 0; t < launched; t++) pthread_join(threads[t], NULL);
+#endif
+    return out;
+}
+
+typedef struct {
+    int64_t tid;
+    int64_t n_workers;
+    void* ctx;
+    int64_t (*fn)(int64_t, int64_t, void*);
+    int64_t* out_slot;
+} ParWorkerArg;
+
+#ifdef _WIN32
+static DWORD WINAPI par_gen_worker_win(LPVOID p) {
+    ParWorkerArg* a = (ParWorkerArg*)p;
+    *(a->out_slot) = a->fn(a->tid, a->n_workers, a->ctx);
+    return 0;
+}
+#else
+static void* par_gen_worker_posix(void* p) {
+    ParWorkerArg* a = (ParWorkerArg*)p;
+    *(a->out_slot) = a->fn(a->tid, a->n_workers, a->ctx);
+    return NULL;
+}
+#endif
+
+void* bs_par_run_workers(int64_t n_workers, void* ctx, int64_t (*fn)(int64_t, int64_t, void*)) {
+    if (n_workers <= 0) n_workers = 1;
+    if (n_workers > 16) n_workers = 16;
+    void* out = bs_list_alloc(n_workers);
+    if (!fn) return out;
+    int64_t* dst = bs_list_data(out);
+    if (n_workers == 1) {
+        dst[0] = fn(0, 1, ctx);
+        return out;
+    }
+    ParWorkerArg args[16];
+#ifdef _WIN32
+    HANDLE threads[16];
+    for (int64_t t = 0; t < n_workers; t++) {
+        args[t] = (ParWorkerArg){ t, n_workers, ctx, fn, &dst[t] };
+        threads[t] = CreateThread(NULL, 0, par_gen_worker_win, &args[t], 0, NULL);
+    }
+    WaitForMultipleObjects((DWORD)n_workers, threads, TRUE, INFINITE);
+    for (int64_t t = 0; t < n_workers; t++) CloseHandle(threads[t]);
+#else
+    pthread_t threads[16];
+    for (int64_t t = 0; t < n_workers; t++) {
+        args[t] = (ParWorkerArg){ t, n_workers, ctx, fn, &dst[t] };
+        pthread_create(&threads[t], NULL, par_gen_worker_posix, &args[t]);
+    }
+    for (int64_t t = 0; t < n_workers; t++) pthread_join(threads[t], NULL);
 #endif
     return out;
 }
