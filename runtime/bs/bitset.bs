@@ -1,0 +1,93 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+export "C" fn bs_bitset_alloc(n_bits: int) -> RawPtr {
+  let mut n = n_bits
+  if n < 0 {
+    n = 0
+  }
+  if n > 1073741824 {
+    exit(1)
+  }
+  let mut words = (n + 63) / 64
+  if words < 1 {
+    words = 1
+  }
+  bs_alloc(13, n, words * 8)
+}
+
+export "C" fn bs_bitset_set(bs: RawPtr, idx: int) {
+  if bs.is_null() || idx < 0 {
+    return
+  }
+  let n = bs.offset(12).read_i32()
+  if idx >= n {
+    return
+  }
+  let wptr = bs.offset(16 + (idx >> 6) * 8)
+  let cur = wptr.read_i64()
+  wptr.write_i64(cur | (1 << (idx & 63)))
+}
+
+export "C" fn bs_bitset_clear(bs: RawPtr, idx: int) {
+  if bs.is_null() || idx < 0 {
+    return
+  }
+  let n = bs.offset(12).read_i32()
+  if idx >= n {
+    return
+  }
+  let wptr = bs.offset(16 + (idx >> 6) * 8)
+  let cur = wptr.read_i64()
+  let mask = (1 << (idx & 63)) ^ -1
+  wptr.write_i64(cur & mask)
+}
+
+export "C" fn bs_bitset_test(bs: RawPtr, idx: int) -> i8 {
+  if bs.is_null() || idx < 0 {
+    return 0
+  }
+  let n = bs.offset(12).read_i32()
+  if idx >= n {
+    return 0
+  }
+  let w = bs.offset(16 + (idx >> 6) * 8).read_i64()
+  if (w & (1 << (idx & 63))) != 0 {
+    return 1
+  }
+  0
+}
+
+export "C" fn bs_bitset_count(bs: RawPtr) -> int {
+  if bs.is_null() {
+    return 0
+  }
+  let n = bs.offset(12).read_i32()
+  let words = (n + 63) / 64
+  let mut total = 0
+  let mut i = 0
+  while i < words {
+    let mut v = bs.offset(16 + i * 8).read_i64()
+    v = v - ((v >> 1) & 6148914691236517205)
+    v = (v & 3689348814741910323) + ((v >> 2) & 3689348814741910323)
+    v = (v + (v >> 4)) & 1085102592571150095
+    total = total + (((v * 72340172838076673) >> 56) & 255)
+    i = i + 1
+  }
+  total
+}
+
+export "C" fn bs_bitset_reset(bs: RawPtr) {
+  if bs.is_null() {
+    return
+  }
+  let n = bs.offset(12).read_i32()
+  let words = (n + 63) / 64
+  let mut i = 0
+  while i < words {
+    bs.offset(16 + i * 8).write_i64(0)
+    i = i + 1
+  }
+}

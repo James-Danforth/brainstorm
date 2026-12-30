@@ -712,7 +712,7 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
         break
       }
     }
-    let kw = toks[i].text
+    let mut kw = toks[i].text
     if kw == "type" && i + 1 < n {
       let tname = toks[i + 1].text
       i = skip_nl(toks, i + 2)
@@ -849,10 +849,21 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
           rty = tr.val
           i = tr.pos
         }
-        externs = externs.push(FnDef { is_pub: is_pub, name: fname, type_params: [], params: params, ret_ty: rty, body: [] })
+        externs = externs.push(FnDef { is_pub: is_pub, is_export: false, name: fname, type_params: [], params: params, ret_ty: rty, body: [] })
         continue
       }
       continue
+    }
+    let mut is_export = false
+    if kw == "export" {
+      is_export = true
+      i = i + 1
+      if i < n && (toks[i].kind == "Str" || toks[i].text == "\"C\"") {
+        i = i + 1
+      }
+      if i < n {
+        kw = toks[i].text
+      }
     }
     if kw == "fn" && i + 1 < n {
       let fname = toks[i + 1].text
@@ -901,7 +912,7 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
         i = tr.pos
       }
       let br = parse_block(toks, i)
-      fns = fns.push(FnDef { is_pub: is_pub, name: fname, type_params: fparams, params: params, ret_ty: rty, body: br.stmts })
+      fns = fns.push(FnDef { is_pub: is_pub || is_export, is_export: is_export, name: fname, type_params: fparams, params: params, ret_ty: rty, body: br.stmts })
       i = br.pos
       continue
     }

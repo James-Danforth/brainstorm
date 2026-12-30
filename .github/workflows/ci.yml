@@ -35,9 +35,10 @@ jobs:
           & $clang -fsyntax-only -Wall -Wextra -Wformat-security -Wnull-dereference -D_CRT_SECURE_NO_WARNINGS -DBS_ENABLE_NET -DBS_ENABLE_HTTP runtime\bs_rt.c
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime" | Out-Null
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime\bs" | Out-Null
           New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\stdlib" | Out-Null
           Copy-Item "runtime\bs_rt.c" "$env:USERPROFILE\.brainstorm\runtime\bs_rt.c" -Force
+          Copy-Item "runtime\bs\*.bs" "$env:USERPROFILE\.brainstorm\runtime\bs\" -Force
           Copy-Item -Recurse -Force "stdlib\*" "$env:USERPROFILE\.brainstorm\stdlib\"
 
           $lls = Get-ChildItem "bootstrap\*.ll" | ForEach-Object { $_.FullName }
@@ -71,8 +72,9 @@ jobs:
           set -euo pipefail
           clang -fsyntax-only -Wall -Wextra -Wformat-security -Wnull-dereference -DBS_ENABLE_NET -DBS_ENABLE_HTTP runtime/bs_rt.c
 
-          mkdir -p "$HOME/.brainstorm/runtime" "$HOME/.brainstorm/stdlib"
+          mkdir -p "$HOME/.brainstorm/runtime/bs" "$HOME/.brainstorm/stdlib"
           cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
+          cp runtime/bs/*.bs "$HOME/.brainstorm/runtime/bs/"
           cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
 
           clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -lm -lpthread -o stage0

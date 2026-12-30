@@ -8963,10 +8963,10 @@ f_b_31:
 if_t_34:
   %r227 = load ptr, ptr %r30
   %r228 = load ptr, ptr %r217
-  %r229 = getelementptr inbounds i8, ptr %r228, i64 24
+  %r229 = getelementptr inbounds i8, ptr %r228, i64 32
   %r230 = load ptr, ptr %r229
   %r231 = load ptr, ptr %r217
-  %r232 = getelementptr inbounds i8, ptr %r231, i64 40
+  %r232 = getelementptr inbounds i8, ptr %r231, i64 48
   %r233 = load ptr, ptr %r232
   call void @bs_inc_rc(ptr %r233)
   %r234 = ptrtoint ptr %r233 to i64
@@ -8974,10 +8974,10 @@ if_t_34:
   store ptr %r235, ptr %r30
   %r236 = load ptr, ptr %r32
   %r237 = load ptr, ptr %r217
-  %r238 = getelementptr inbounds i8, ptr %r237, i64 24
+  %r238 = getelementptr inbounds i8, ptr %r237, i64 32
   %r239 = load ptr, ptr %r238
   %r240 = load ptr, ptr %r217
-  %r241 = getelementptr inbounds i8, ptr %r240, i64 48
+  %r241 = getelementptr inbounds i8, ptr %r240, i64 56
   %r242 = load ptr, ptr %r241
   call void @bs_inc_rc(ptr %r242)
   %r243 = ptrtoint ptr %r242 to i64
@@ -9039,7 +9039,7 @@ if_t_43:
   %r278 = call ptr @bs_str_concat(ptr @.str_56, ptr %r277)
   %r279 = call ptr @bs_str_concat(ptr %r278, ptr @.str_46)
   %r280 = load ptr, ptr %r256
-  %r281 = getelementptr inbounds i8, ptr %r280, i64 24
+  %r281 = getelementptr inbounds i8, ptr %r280, i64 32
   %r282 = load ptr, ptr %r281
   %r283 = call ptr @bs_str_concat(ptr %r279, ptr %r282)
   %r284 = call ptr @bs_str_concat(ptr %r283, ptr @.str_196)
@@ -9061,10 +9061,10 @@ if_x_45:
 if_t_46:
   %r292 = load ptr, ptr %r30
   %r293 = load ptr, ptr %r256
-  %r294 = getelementptr inbounds i8, ptr %r293, i64 24
+  %r294 = getelementptr inbounds i8, ptr %r293, i64 32
   %r295 = load ptr, ptr %r294
   %r296 = load ptr, ptr %r256
-  %r297 = getelementptr inbounds i8, ptr %r296, i64 40
+  %r297 = getelementptr inbounds i8, ptr %r296, i64 48
   %r298 = load ptr, ptr %r297
   call void @bs_inc_rc(ptr %r298)
   %r299 = ptrtoint ptr %r298 to i64
@@ -9072,10 +9072,10 @@ if_t_46:
   store ptr %r300, ptr %r30
   %r301 = load ptr, ptr %r32
   %r302 = load ptr, ptr %r256
-  %r303 = getelementptr inbounds i8, ptr %r302, i64 24
+  %r303 = getelementptr inbounds i8, ptr %r302, i64 32
   %r304 = load ptr, ptr %r303
   %r305 = load ptr, ptr %r256
-  %r306 = getelementptr inbounds i8, ptr %r305, i64 48
+  %r306 = getelementptr inbounds i8, ptr %r305, i64 56
   %r307 = load ptr, ptr %r306
   call void @bs_inc_rc(ptr %r307)
   %r308 = ptrtoint ptr %r307 to i64
@@ -9210,10 +9210,10 @@ f_b_64:
   store ptr %r386, ptr %r381
   %r387 = load ptr, ptr %r369
   %r388 = load ptr, ptr %r381
-  %r389 = getelementptr inbounds i8, ptr %r388, i64 24
+  %r389 = getelementptr inbounds i8, ptr %r388, i64 32
   %r390 = load ptr, ptr %r389
   %r391 = load ptr, ptr %r381
-  %r392 = getelementptr inbounds i8, ptr %r391, i64 40
+  %r392 = getelementptr inbounds i8, ptr %r391, i64 48
   %r393 = load ptr, ptr %r392
   call void @bs_inc_rc(ptr %r393)
   %r394 = ptrtoint ptr %r393 to i64
@@ -9221,10 +9221,10 @@ f_b_64:
   store ptr %r395, ptr %r369
   %r396 = load ptr, ptr %r371
   %r397 = load ptr, ptr %r381
-  %r398 = getelementptr inbounds i8, ptr %r397, i64 24
+  %r398 = getelementptr inbounds i8, ptr %r397, i64 32
   %r399 = load ptr, ptr %r398
   %r400 = load ptr, ptr %r381
-  %r401 = getelementptr inbounds i8, ptr %r400, i64 48
+  %r401 = getelementptr inbounds i8, ptr %r400, i64 56
   %r402 = load ptr, ptr %r401
   call void @bs_inc_rc(ptr %r402)
   %r403 = ptrtoint ptr %r402 to i64
@@ -9257,10 +9257,10 @@ f_b_68:
   store ptr %r420, ptr %r415
   %r421 = load ptr, ptr %r369
   %r422 = load ptr, ptr %r415
-  %r423 = getelementptr inbounds i8, ptr %r422, i64 24
+  %r423 = getelementptr inbounds i8, ptr %r422, i64 32
   %r424 = load ptr, ptr %r423
   %r425 = load ptr, ptr %r415
-  %r426 = getelementptr inbounds i8, ptr %r425, i64 40
+  %r426 = getelementptr inbounds i8, ptr %r425, i64 48
   %r427 = load ptr, ptr %r426
   call void @bs_inc_rc(ptr %r427)
   %r428 = ptrtoint ptr %r427 to i64
@@ -9268,10 +9268,10 @@ f_b_68:
   store ptr %r429, ptr %r369
   %r430 = load ptr, ptr %r371
   %r431 = load ptr, ptr %r415
-  %r432 = getelementptr inbounds i8, ptr %r431, i64 24
+  %r432 = getelementptr inbounds i8, ptr %r431, i64 32
   %r433 = load ptr, ptr %r432
   %r434 = load ptr, ptr %r415
-  %r435 = getelementptr inbounds i8, ptr %r434, i64 48
+  %r435 = getelementptr inbounds i8, ptr %r434, i64 56
   %r436 = load ptr, ptr %r435
   call void @bs_inc_rc(ptr %r436)
   %r437 = ptrtoint ptr %r436 to i64
@@ -9305,7 +9305,7 @@ f_b_72:
   %r455 = call ptr @bs_map_new()
   store ptr %r455, ptr %r456
   %r457 = load ptr, ptr %r449
-  %r458 = getelementptr inbounds i8, ptr %r457, i64 40
+  %r458 = getelementptr inbounds i8, ptr %r457, i64 48
   %r459 = load ptr, ptr %r458
   %r460 = getelementptr inbounds i8, ptr %r459, i64 12
   %r461 = load i32, ptr %r460
@@ -9348,7 +9348,7 @@ f_e_78:
   %r486 = getelementptr inbounds i8, ptr %r482, i64 16
   store ptr %r485, ptr %r486
   %r487 = load ptr, ptr %r449
-  %r488 = getelementptr inbounds i8, ptr %r487, i64 24
+  %r488 = getelementptr inbounds i8, ptr %r487, i64 32
   %r489 = load ptr, ptr %r488
   call void @bs_inc_rc(ptr %r489)
   %r490 = getelementptr inbounds i8, ptr %r482, i64 24
@@ -9365,7 +9365,7 @@ f_e_78:
   %r498 = getelementptr inbounds i8, ptr %r482, i64 40
   store ptr %r497, ptr %r498
   %r499 = load ptr, ptr %r449
-  %r500 = getelementptr inbounds i8, ptr %r499, i64 48
+  %r500 = getelementptr inbounds i8, ptr %r499, i64 56
   %r501 = load ptr, ptr %r500
   call void @bs_inc_rc(ptr %r501)
   %r502 = getelementptr inbounds i8, ptr %r482, i64 48
@@ -9405,7 +9405,7 @@ f_e_78:
   store ptr %r482, ptr %r519
   %r520 = load ptr, ptr %r519
   %r521 = load ptr, ptr %r449
-  %r522 = getelementptr inbounds i8, ptr %r521, i64 56
+  %r522 = getelementptr inbounds i8, ptr %r521, i64 64
   %r523 = load ptr, ptr %r522
   %r524 = call ptr @bs_fn_core_check_bs_check_block(ptr %r520, ptr %r523)
   store ptr %r524, ptr %r525

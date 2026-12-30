@@ -2962,63 +2962,7 @@ void bs_strbuf_clear(void* sb) {
     ((BsHeader*)sb)->meta = 0;
 }
 
-// ---- Packed BitSet (1 bit per flag — 64x less memory than List<int>/IntBuf) ----
-void* bs_bitset_alloc(int64_t n_bits) {
-    if (n_bits < 0) n_bits = 0;
-    if (n_bits > 1073741824LL) {
-        fprintf(stderr, "[brainstorm] bitset size overflow\n");
-        exit(1);
-    }
-    int64_t words = (n_bits + 63) / 64;
-    if (words < 1) words = 1;
-    return bs_alloc(BS_KIND_BITSET, (uint32_t)n_bits, words * 8);
-}
-
-void bs_bitset_set(void* bs, int64_t idx) {
-    if (!bs || idx < 0) return;
-    int64_t n = (int64_t)((BsHeader*)bs)->meta;
-    if (idx >= n) return;
-    uint64_t* w = (uint64_t*)((char*)bs + sizeof(BsHeader));
-    w[idx >> 6] |= (1ULL << (idx & 63));
-}
-
-void bs_bitset_clear(void* bs, int64_t idx) {
-    if (!bs || idx < 0) return;
-    int64_t n = (int64_t)((BsHeader*)bs)->meta;
-    if (idx >= n) return;
-    uint64_t* w = (uint64_t*)((char*)bs + sizeof(BsHeader));
-    w[idx >> 6] &= ~(1ULL << (idx & 63));
-}
-
-int8_t bs_bitset_test(void* bs, int64_t idx) {
-    if (!bs || idx < 0) return 0;
-    int64_t n = (int64_t)((BsHeader*)bs)->meta;
-    if (idx >= n) return 0;
-    const uint64_t* w = (const uint64_t*)((const char*)bs + sizeof(BsHeader));
-    return (w[idx >> 6] & (1ULL << (idx & 63))) ? 1 : 0;
-}
-
-int64_t bs_bitset_count(void* bs) {
-    if (!bs) return 0;
-    int64_t n = (int64_t)((BsHeader*)bs)->meta;
-    int64_t words = (n + 63) / 64;
-    const uint64_t* w = (const uint64_t*)((const char*)bs + sizeof(BsHeader));
-    int64_t total = 0;
-    for (int64_t i = 0; i < words; i++) {
-        uint64_t v = w[i];
-        v = v - ((v >> 1) & 0x5555555555555555ULL);
-        v = (v & 0x3333333333333333ULL) + ((v >> 2) & 0x3333333333333333ULL);
-        total += (int64_t)((((v + (v >> 4)) & 0x0f0f0f0f0f0f0f0fULL) * 0x0101010101010101ULL) >> 56);
-    }
-    return total;
-}
-
-void bs_bitset_reset(void* bs) {
-    if (!bs) return;
-    int64_t n = (int64_t)((BsHeader*)bs)->meta;
-    int64_t words = (n + 63) / 64;
-    if (words > 0) memset((char*)bs + sizeof(BsHeader), 0, (size_t)words * 8);
-}
+// Packed BitSet (bs_bitset_*) is implemented in pure Brainstorm: runtime/bs/bitset.bs
 
 // ---- Integer-Keyed IntMap (O(1) Open-Addressing splitmix64 Hash Table) ----
 static inline uint64_t bs_int_hash(int64_t k) {

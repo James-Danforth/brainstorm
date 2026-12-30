@@ -81,6 +81,7 @@ pub enum Stmt {
 
 pub type FnDef {
   is_pub: bool
+  is_export: bool
   name: str
   type_params: List<str>
   params: List<ParamDecl>

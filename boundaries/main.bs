@@ -99,6 +99,38 @@ fn find_rt_c(root: str) -> str {
   "./runtime/bs_rt.c"
 }
 
+fn find_rt_bs_dir(root: str) -> str {
+  let local_rt = join_path(root, "runtime/bs")
+  if Fs.is_dir(local_rt) {
+    return local_rt
+  }
+  let env_dir = Env.get("BS_RUNTIME_DIR") ?? ""
+  if env_dir != "" {
+    let p = join_path(env_dir, "bs")
+    if Fs.is_dir(p) {
+      return p
+    }
+  }
+  let up = Env.get("USERPROFILE") ?? ""
+  if up != "" {
+    let p = join_path(up, ".brainstorm/runtime/bs")
+    if Fs.is_dir(p) {
+      return p
+    }
+  }
+  let hm = Env.get("HOME") ?? ""
+  if hm != "" {
+    let p = join_path(hm, ".brainstorm/runtime/bs")
+    if Fs.is_dir(p) {
+      return p
+    }
+  }
+  if Fs.is_dir("./runtime/bs") {
+    return "./runtime/bs"
+  }
+  ""
+}
+
 fn load_summaries(root: str) -> List<ModuleSummary> {
   let files = discover_bs_files_in(root, "")
   let mut mods: List<ModuleSummary> = []
@@ -506,6 +538,16 @@ fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_li
   let rt_c_path = find_rt_c(root)
   let rt_src = Fs.read_text(rt_c_path) ?? ""
   parts = parts.push(Crypto.sha256(rt_src).slice(0, 16))
+  let rt_bs_dir = find_rt_bs_dir(root)
+  if rt_bs_dir != "" {
+    let rt_entries = sort_strs(Fs.list_dir(rt_bs_dir) ?? [])
+    for rf in rt_entries {
+      if rf.ends_with(".bs") {
+        let rsrc = Fs.read_text(join_path(rt_bs_dir, rf)) ?? ""
+        parts = parts.push("rtbs:{rf}:" + Crypto.sha256(rsrc).slice(0, 16))
+      }
+    }
+  }
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     let fh = Crypto.sha256(src).slice(0, 16)
@@ -634,6 +676,37 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
 
   let iface_hash = compute_iface_hash(mods, entry_rel)
   let mut objs: List<str> = [rt_obj, pol_obj]
+  let rt_bs_dir = find_rt_bs_dir(root)
+  if rt_bs_dir != "" {
+    let rt_entries = sort_strs(Fs.list_dir(rt_bs_dir) ?? [])
+    for rf in rt_entries {
+      if rf.ends_with(".bs") {
+        let rf_src = Fs.read_text(join_path(rt_bs_dir, rf)) ?? ""
+        if rf_src != "" {
+          let rf_stem = rf.slice(0, rf.len() - 3)
+          let rf_hash = Crypto.sha256("{opt_flag}:{rf_src}").slice(0, 12)
+          let rf_obj = "{rt_cache_dir}/bs_rt_bs_{rf_stem}_{rf_hash}.o"
+          if !Fs.exists(rf_obj) {
+            let rf_ast = parse_module_ast("runtime/bs/{rf}", rf_src)
+            let rf_ll = emit_module_ll(rf_ast, "", [rf_ast])
+            let rf_ll_path = "{ir_dir}/bs_rt_bs_{rf_stem}.ll"
+            let _ = Fs.write_text(rf_ll_path, rf_ll)
+            if batch_jobs > 0 {
+              batch_args = batch_args.push("--bs-next")
+            }
+            batch_args = batch_args.push("-c")
+            batch_args = batch_args.push(opt_flag)
+            batch_args = batch_args.push("-Wno-override-module")
+            batch_args = batch_args.push(rf_ll_path)
+            batch_args = batch_args.push("-o")
+            batch_args = batch_args.push(rf_obj)
+            batch_jobs = batch_jobs + 1
+          }
+          objs = objs.push(rf_obj)
+        }
+      }
+    }
+  }
   let mut compiled = 0
   let mut cached = 0
   for m in mods {
