@@ -369,7 +369,7 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
     Expr.EField(target, method) => {
       match target {
         Expr.EIdent(ns) => {
-          if is_capability_ns(ns) {
+          if is_capability_ns(ns) && !(ns == "Env" && method == "version") {
             if c.is_pure || !has_cap(c.caps, ns) {
               c = push_diag(c, "E0304 {c.rel_path}::{c.fn_name}: uses capability `{ns}.{method}` without `boundary allow { {ns} }`")
             }
