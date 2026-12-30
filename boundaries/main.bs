@@ -936,7 +936,8 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
 }
 
 fn print_help() {
-  Cli.print("brainstorm 0.1.5 (self-hosted native LLVM compiler)")
+  let ver = Env.version()
+  Cli.print("brainstorm {ver} (self-hosted native LLVM compiler)")
   Cli.print("")
   Cli.print("USAGE:")
   Cli.print("  brainstorm [--project <dir>] <command> [options]")
@@ -1035,7 +1036,8 @@ fn cmd_upgrade() -> int {
     Option.Some(u) => u != ""
     Option.None => false
   }
-  Cli.print("Upgrading brainstorm to the latest GitHub release...")
+  let ver = Env.version()
+  Cli.print("Upgrading brainstorm {ver} to the latest GitHub release...")
   let res = if is_win {
     Proc.exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.ps1 | iex"])
   } else {
@@ -1162,7 +1164,8 @@ pub fn main() -> int {
       continue
     }
     if a == "--version" || a == "-V" || a == "-v" {
-      Cli.print("brainstorm 0.1.5 (self-hosted)")
+      let ver = Env.version()
+      Cli.print("brainstorm {ver} (self-hosted)")
       return 0
     }
     if a == "--help" || a == "-h" {

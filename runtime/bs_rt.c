@@ -165,6 +165,7 @@ typedef struct {
 } BsHeader;
 
 // Baked capability policy globals emitted by llvm_codegen.rs (bs_policy.ll)
+extern const char* const BS_PKG_VERSION;
 extern const int64_t BS_POLICY_CLI;
 extern const int64_t BS_POLICY_CLOCK;
 #ifdef BS_ENABLE_NET
@@ -1694,6 +1695,11 @@ void* bs_env_get(void* key_s) {
     const char* v = getenv(k);
     if (!v) return bs_enum_new(0, 0);
     return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new(v, (int64_t)strlen(v)));
+}
+
+void* bs_pkg_version(void) {
+    const char* v = BS_PKG_VERSION ? BS_PKG_VERSION : "0.0.0";
+    return bs_str_new(v, (int64_t)strlen(v));
 }
 
 void* bs_fs_mkdir(void* path_s) {

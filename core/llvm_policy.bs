@@ -104,6 +104,10 @@ pub fn emit_policy_ll(m: ManifestInfo) -> str {
     0
   }
   let net_v = if m.net { 1 } else { 0 }
+  let ver_esc = llvm_escape_bytes(m.version)
+  let ver_len = m.version.len() + 1
+  parts = parts.push("@BS_PKG_VERSION_DATA = private constant [{ver_len} x i8] c\"{ver_esc}\"")
+  parts = parts.push("@BS_PKG_VERSION = constant ptr @BS_PKG_VERSION_DATA")
   parts = parts.push("@BS_POLICY_CLI = constant i64 {cli_v}")
   parts = parts.push("@BS_POLICY_CLOCK = constant i64 {clk_v}")
   parts = parts.push("@BS_POLICY_NET = constant i64 {net_v}")
@@ -227,6 +231,7 @@ pub fn emit_runtime_decls() -> str {
   d = d.push("declare ptr @bs_fs_mkdir(ptr)")
   d = d.push("declare ptr @bs_fs_remove(ptr)")
   d = d.push("declare ptr @bs_env_get(ptr)")
+  d = d.push("declare ptr @bs_pkg_version()")
   d = d.push("declare ptr @bs_proc_exec(ptr, ptr)")
   d = d.push("declare ptr @bs_proc_exec_batch(ptr, ptr)")
   d = d.push("declare ptr @bs_http_get(ptr)")

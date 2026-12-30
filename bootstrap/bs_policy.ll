@@ -1,4 +1,6 @@
 ; Brainstorm self-hosted baked capability policy
+@BS_PKG_VERSION_DATA = private constant [6 x i8] c"0.1.8\00"
+@BS_PKG_VERSION = constant ptr @BS_PKG_VERSION_DATA
 @BS_POLICY_CLI = constant i64 1
 @BS_POLICY_CLOCK = constant i64 1
 @BS_POLICY_NET = constant i64 0
