@@ -120,3 +120,14 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
 - **`std.tls`** (pure-Brainstorm RFC 5869/8446 HKDF-SHA256, TLS 1.3 record framing, ClientHello SNI, AEAD seal/open):
   - `std.tls.hkdf.{hex_to_bytes, bytes_to_hex, hkdf_extract, hkdf_expand, hkdf_expand_label}`
   - `std.tls.record.{TlsRecord, encode_record, decode_record, build_client_hello, parse_client_hello_sni, tls_seal_record, tls_open_record}`
+
+## First-Party External Packages (`[dependencies]`)
+
+External packages live in their own GitHub repos, are added under `[dependencies]` in `brainstorm.toml`, resolved via `brainstorm --project <dir> deps`, and import their pure `core/*.bs` modules under `<dep_key>.<module>`:
+
+- **`dag`** (`https://github.com/James-Danforth/brainstorm-dag`, `dag = { git = "https://github.com/James-Danforth/brainstorm-dag", tag = "v0.1.0" }`) — Pure O(V+E) immutable Directed Acyclic Graph library (`IntBuf`/`BitSet` backed):
+  - `dag.graph.{Dag, DagNode, DagEdge, dag_new, dag_add_node, dag_add_node_full, dag_add_edge, dag_add_edge_labeled, dag_has_node, dag_get_node, dag_node_count, dag_edge_count, dag_deps, dag_rdeps, dag_roots, dag_leaves, dag_remove_node}`
+  - `dag.algo.{CriticalPath, dag_waves, dag_topo_sort, dag_find_cycle, dag_is_acyclic, dag_ancestors, dag_descendants, dag_subgraph, dag_affected, dag_critical_path}`
+  - `dag.render.{dag_to_dot, dag_to_mermaid, dag_to_ascii}`
+
+**Discovering any external package's API:** Run `brainstorm --project <dir> deps` first, then inspect `~/.brainstorm/pkg/<name>/<ref>/core/*.bs` or run `brainstorm --project <dir> search <query>` rather than guessing signatures.
