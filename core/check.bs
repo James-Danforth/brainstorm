@@ -109,7 +109,7 @@ fn opt_res_inner(ty: str) -> str {
 }
 
 fn is_capability_ns(ns: str) -> bool {
-  ns == "Fs" || ns == "Cli" || ns == "Env" || ns == "Clock" || ns == "Http" || ns == "Proc" || ns == "Net"
+  ns == "Fs" || ns == "Cli" || ns == "Env" || ns == "Clock" || ns == "Http" || ns == "Proc" || ns == "Net" || ns == "Ffi"
 }
 
 fn has_cap(caps: List<str>, cap: str) -> bool {
@@ -143,7 +143,7 @@ fn check_expr(ctx: CheckCtx, e: Expr) -> ExprCheck {
       if c.fn_rets.has(name) {
         return ExprCheck { ctx: c, ty: "Any" }
       }
-      if is_capability_ns(name) || name == "Json" || name == "Math" || name == "Crypto" || name == "Map" || name == "Bytes" || name == "IntBuf" || name == "FloatBuf" || name == "todo" {
+      if is_capability_ns(name) || name == "Json" || name == "Math" || name == "Crypto" || name == "Map" || name == "Bytes" || name == "IntBuf" || name == "FloatBuf" || name == "RawPtr" || name == "todo" {
         return ExprCheck { ctx: c, ty: "Any" }
       }
       if c.types.has(name) {
@@ -369,6 +369,11 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
     Expr.EField(target, method) => {
       match target {
         Expr.EIdent(ns) => {
+          if ns == "RawPtr" {
+            if c.is_pure || !has_cap(c.caps, "Ffi") {
+              c = push_diag(c, "E0305 {c.rel_path}::{c.fn_name}: uses `RawPtr.{method}` without `boundary allow { Ffi }`")
+            }
+          }
           if is_capability_ns(ns) && !(ns == "Env" && method == "version") {
             if c.is_pure || !has_cap(c.caps, ns) {
               c = push_diag(c, "E0304 {c.rel_path}::{c.fn_name}: uses capability `{ns}.{method}` without `boundary allow { {ns} }`")
@@ -600,6 +605,15 @@ pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str>
         pub_fn_rets = pub_fn_rets.set(fd.name, fd.ret_ty)
       }
     }
+    for ef in m.externs {
+      if m.is_pure || !has_cap(m.caps, "Ffi") {
+        diags = diags.push("E0305 {m.rel_path}::{ef.name}: extern \"C\" fn requires `boundary allow { Ffi }`")
+      }
+      if ef.is_pub {
+        pub_fn_params = pub_fn_params.set(ef.name, ef.params)
+        pub_fn_rets = pub_fn_rets.set(ef.name, ef.ret_ty)
+      }
+    }
   }
 
   for m in mods {
@@ -615,6 +629,10 @@ pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str>
     for fd in m.fns {
       mod_fn_params = mod_fn_params.set(fd.name, fd.params)
       mod_fn_rets = mod_fn_rets.set(fd.name, fd.ret_ty)
+    }
+    for ef in m.externs {
+      mod_fn_params = mod_fn_params.set(ef.name, ef.params)
+      mod_fn_rets = mod_fn_rets.set(ef.name, ef.ret_ty)
     }
     for fd in m.fns {
       let mut locals: Map<str, str> = Map.new()

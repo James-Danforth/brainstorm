@@ -33,6 +33,12 @@ pub fn ty_to_ll(ty: str) -> str {
   if ty == "int" || ty == "Unit" {
     return "i64"
   }
+  if ty == "i8" {
+    return "i8"
+  }
+  if ty == "i32" {
+    return "i32"
+  }
   if ty == "float" {
     return "double"
   }

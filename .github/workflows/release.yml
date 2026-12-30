@@ -46,9 +46,10 @@ jobs:
             (Get-Content "brainstorm.toml" -Raw) -replace 'version\s*=\s*"[^"]+"', "version = `"$tagVer`"" | Set-Content "brainstorm.toml" -NoNewline
           }
           $clang = if (Test-Path "C:\Program Files\LLVM\bin\clang.exe") { "C:\Program Files\LLVM\bin\clang.exe" } else { "clang" }
-          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime" | Out-Null
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\runtime\bs" | Out-Null
           New-Item -ItemType Directory -Force "$env:USERPROFILE\.brainstorm\stdlib" | Out-Null
           Copy-Item "runtime\bs_rt.c" "$env:USERPROFILE\.brainstorm\runtime\bs_rt.c" -Force
+          Copy-Item "runtime\bs\*.bs" "$env:USERPROFILE\.brainstorm\runtime\bs\" -Force
           Copy-Item -Recurse -Force "stdlib\*" "$env:USERPROFILE\.brainstorm\stdlib\"
           $lls = Get-ChildItem "bootstrap\*.ll" | ForEach-Object { $_.FullName }
           & $clang -O3 -Wno-override-module @lls runtime\bs_rt.c -o stage0.exe
@@ -65,9 +66,10 @@ jobs:
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
-          New-Item -ItemType Directory -Force "pkg\runtime", "pkg\stdlib" | Out-Null
+          New-Item -ItemType Directory -Force "pkg\runtime\bs", "pkg\stdlib" | Out-Null
           Copy-Item "dist\brainstorm.exe" "pkg\"
           Copy-Item "runtime\bs_rt.c" "pkg\runtime\"
+          Copy-Item "runtime\bs\*.bs" "pkg\runtime\bs\"
           Copy-Item -Recurse -Force "stdlib\*" "pkg\stdlib\"
           Copy-Item "skills\brainstorm\SKILL.md", "LICENSE", "README.md" "pkg\"
           Get-ChildItem "pkg\stdlib" -Recurse -Include ".brainstorm","dist" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
@@ -82,8 +84,9 @@ jobs:
             TAG_VER="${GITHUB_REF_NAME#v}"
             sed -i.bak -E "s/^version *= *\"[^\"]+\"/version = \"${TAG_VER}\"/" brainstorm.toml && rm -f brainstorm.toml.bak
           fi
-          mkdir -p "$HOME/.brainstorm/runtime" "$HOME/.brainstorm/stdlib"
+          mkdir -p "$HOME/.brainstorm/runtime/bs" "$HOME/.brainstorm/stdlib"
           cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
+          cp runtime/bs/*.bs "$HOME/.brainstorm/runtime/bs/"
           cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
           clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -lm -lpthread -o stage0
           ./stage0 --project . check
@@ -98,9 +101,10 @@ jobs:
           for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls; do
             "$BIN" --project "stdlib/$pkg" test --strict
           done
-          mkdir -p pkg/runtime pkg/stdlib
+          mkdir -p pkg/runtime/bs pkg/stdlib
           cp "$BIN" pkg/brainstorm
           cp runtime/bs_rt.c pkg/runtime/
+          cp runtime/bs/*.bs pkg/runtime/bs/
           cp -r stdlib/* pkg/stdlib/
           cp skills/brainstorm/SKILL.md LICENSE README.md pkg/
           find pkg/stdlib -type d \( -name ".brainstorm" -o -name "dist" \) -exec rm -rf {} +
