@@ -21,7 +21,7 @@ boundaries/main.bs allow { Cli } -> core.types, core.repo
 // brainstorm.toml:
 // [capabilities]
 // cli = true
-// net = ["127.0.0.1:8080"]
+// net = true
 
 // boundaries/main.bs
 boundary allow { Cli, Net }
@@ -49,7 +49,8 @@ pub fn main() -> int {
     let req = parse_http_request(raw)
     let resp = if req.path == "/items" {
       let res = exec_sql(st, "SELECT * FROM items LIMIT 10")
-      ok_json("{\"rows\":{res.rows.len()}}")
+      let n = res.rows.len()
+      ok_json("{\"rows\":{n}}")
     } else {
       err_json(404, "not found")
     }
@@ -67,4 +68,49 @@ Export `pub fn` symbols from `core/` for C, Rust, or Python `ctypes` consumers:
 ```powershell
 brainstorm --project mylib build --release --lib
 # Produces dist/mylib.dll (or .so / .dylib) + dist/mylib.h
+```
+
+## 4. Parallel Execution (`Proc.exec_batch`) + Flat Buffers (`IntBuf` / `BitSet` / `StrBuf`)
+
+```brainstorm
+// boundaries/main.bs — run independent shell commands concurrently across OS threads
+boundary allow { Cli, Env, Proc }
+
+pub fn main() -> int {
+  let ver = Env.version() // compile-time version from brainstorm.toml
+  let is_win = match Env.get("USERPROFILE") { Option.Some(u) => u != "", Option.None => false }
+  let prog = if is_win { "cmd" } else { "sh" }
+  let flag = if is_win { "/c" } else { "-c" }
+  let jobs: List<List<str>> = [[flag, "echo job-1"], [flag, "echo job-2"]]
+  match Proc.exec_batch(prog, jobs) {
+    Result.Ok(_) => { Cli.print("v{ver}: batch ok"); 0 },
+    Result.Err(e) => { Cli.print("batch failed: {e}"); 1 },
+  }
+}
+```
+
+## 5. External `[dependencies]` + `verify` Block Pattern
+
+```brainstorm
+// brainstorm.toml:
+// [dependencies]
+// dag = { git = "https://github.com/James-Danforth/brainstorm-dag", tag = "v0.1.0" }
+
+// core/pipeline.bs
+use dag.graph.{dag_new, dag_add_node, dag_add_edge}
+use dag.algo.dag_waves
+
+pub fn build_two_step() -> Result<List<List<str>>, str> {
+  let g0 = dag_add_node(dag_add_node(dag_new(), "a", "A"), "b", "B")
+  let g1 = dag_add_edge(g0, "a", "b")?
+  dag_waves(g1)
+}
+
+verify two_step_waves {
+  let ok = match build_two_step() {
+    Result.Ok(ws) => ws.len() == 2,
+    Result.Err(_) => false,
+  }
+  assert(ok)
+}
 ```

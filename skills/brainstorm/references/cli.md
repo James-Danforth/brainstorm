@@ -36,30 +36,35 @@
 ```toml
 [package]
 name = "my-app"
+version = "0.1.0"
 entry = "boundaries/main.bs"
 
 [capabilities]
 cli = true
 clock = true
+net = true
 env = ["PORT", "API_KEY"]
-fs_read = ["data/**"]
-fs_write = ["out/**"]
 http = ["https://api.example.com/*"]
-net = ["127.0.0.1:8080"]
 proc = ["git"]
 
+[capabilities.fs]
+read = ["data/**"]
+write = ["out/**"]
+
 [dependencies]
-mylib = { path = "../mylib" }
-gcp_auth = { git = "https://github.com/user/bs-gcp-auth", tag = "v0.1.0" }
+dag = { git = "https://github.com/James-Danforth/brainstorm-dag", tag = "v0.1.0" }
+mylib = { path = "c:/path/to/mylib" }
 fast_pkg = { url = "https://github.com/user/repo/releases/download/v0.1.0/pkg.bspkg", sha256 = "9f86d0..." }
 ```
 
-External dependencies resolve transitively (with diamond deduplication), load only pure `core/*.bs` modules (zero install scripts, zero ambient I/O), and are SHA-256 verified against `brainstorm.lock` on every build (`--frozen` for strict CI, `--update` to refresh).
+- **Filesystem capabilities** use `[capabilities.fs]` with `read = [...]` and `write = [...]` (path traversal `..` is rejected by the runtime sandbox).
+- **External dependency naming:** Dependency keys in `[dependencies]` must be valid Brainstorm identifiers (lowercase, no hyphens, e.g. `dag`), imported as `use dag.<mod>.{...}`. Dependencies resolve transitively (with diamond deduplication), load **only pure `core/*.bs` modules** (ignoring `boundaries/`), and are SHA-256 verified against `brainstorm.lock` on every build (`--frozen` for strict CI, `--update` to refresh).
 
 ## Enhanced Verification (`example` / `forall` / `verify`)
 
 - `forall x in -50..50 => abs_val(x) >= 0` inside `example <fn> { ... }` runs native property checks and reports counterexamples.
-- `verify "name" { let ...; assert(cond) }` runs multi-step tests (stripped from `build --release`).
+- `verify my_suite { let ...; assert(cond) }` (unquoted identifier) runs multi-step tests (stripped from `build --release`).
+- Any helper function referenced inside `example` or `verify` must be `pub fn` (`E0209`/`E0210`).
 - Set `BS_TEST_TIMEOUT_MS=5000` to enforce a watchdog timeout (exits `124` on infinite loops).
 
-Any capability omitted or not matching the allowlist fails at compile time (`E0301`–`E0304`) or aborts at runtime with exit code `101`.
+Any capability omitted or not matching the allowlist fails at compile time (`E0301`–`E0304`) or aborts at runtime with exit code `101`. (`Env.version()` is exempt and requires no capability.)

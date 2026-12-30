@@ -182,7 +182,7 @@ fn unquote_scalar(raw: str, line_no: int) -> Result<str, str> {
       return Result.Err("unterminated double-quoted string at line {line_no}")
     }
     let inner = s.slice(1, s.len() - 1)
-    let buf = ByteBuf.new()
+    let buf = StrBuf.new()
     let mut i = 0
     let n = inner.len()
     while i < n {
@@ -190,25 +190,25 @@ fn unquote_scalar(raw: str, line_no: int) -> Result<str, str> {
       if b == 92 && i + 1 < n {
         let nxt = inner.byte_at(i + 1)
         if nxt == 110 {
-          buf.push(10)
+          buf.push_byte(10)
         } else if nxt == 114 {
-          buf.push(13)
+          buf.push_byte(13)
         } else if nxt == 116 {
-          buf.push(9)
+          buf.push_byte(9)
         } else if nxt == 34 {
-          buf.push(34)
+          buf.push_byte(34)
         } else if nxt == 92 {
-          buf.push(92)
+          buf.push_byte(92)
         } else {
-          buf.push(nxt)
+          buf.push_byte(nxt)
         }
         i += 2
       } else {
-        buf.push(b)
+        buf.push_byte(b)
         i += 1
       }
     }
-    return Result.Ok(buf.to_bytes().to_str())
+    return Result.Ok(buf.to_str())
   }
   if s.starts_with("'") {
     if s.len() < 2 || !s.ends_with("'") {
@@ -265,12 +265,17 @@ fn split_flow_list(inner: str) -> List<str> {
 }
 
 pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
-  let normalized = src.replace("\r\n", "\n").replace("\r", "\n")
+  let normalized = if src.contains("\r") {
+    src.replace("\r\n", "\n").replace("\r", "\n")
+  } else {
+    src
+  }
   let raw_lines = normalized.split("\n")
 
   let mut entries: Map<str, str> = Map.new()
   let mut lists: Map<str, List<str>> = Map.new()
   let mut keys: List<str> = []
+  let mut seen_keys: Map<str, bool> = Map.new()
 
   let mut stack_indents: List<int> = []
   let mut stack_keys: List<str> = []
@@ -340,12 +345,18 @@ pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
           } else {
             let v = unquote_scalar(raw_v, line_no)?
             entries = entries.set(full_key, v)
-            keys = push_unique(keys, full_key)
+            if !seen_keys.has(full_key) {
+              seen_keys = seen_keys.set(full_key, true)
+              keys = keys.push(full_key)
+            }
           }
         } else {
           let v = unquote_scalar(after_dash, line_no)?
           entries = entries.set(item_path, v)
-          keys = push_unique(keys, item_path)
+          if !seen_keys.has(item_path) {
+            seen_keys = seen_keys.set(item_path, true)
+            keys = keys.push(item_path)
+          }
           let cur = lists.get(parent_path) ?? []
           lists = lists.set(parent_path, cur.push(v))
         }
@@ -391,14 +402,20 @@ pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
           parsed_items = parsed_items.push(item_val)
           let indexed_key = "{full_path}.{pi}"
           entries = entries.set(indexed_key, item_val)
-          keys = push_unique(keys, indexed_key)
+          if !seen_keys.has(indexed_key) {
+            seen_keys = seen_keys.set(indexed_key, true)
+            keys = keys.push(indexed_key)
+          }
           pi += 1
         }
         lists = lists.set(full_path, parsed_items)
       } else {
         let v = unquote_scalar(raw_v, line_no)?
         entries = entries.set(full_path, v)
-        keys = push_unique(keys, full_path)
+        if !seen_keys.has(full_path) {
+          seen_keys = seen_keys.set(full_path, true)
+          keys = keys.push(full_path)
+        }
       }
     }
   }
@@ -494,15 +511,21 @@ fn is_covered_by_list(lists: Map<str, List<str>>, key: str) -> bool {
 }
 
 pub fn yaml_to_json(doc: YamlDoc) -> str {
-  let mut fields: List<str> = []
+  let sb = StrBuf.new()
+  sb.push("{")
+  let mut first = true
   let mut i = 0
   while i < doc.keys.len() {
     let k = doc.keys[i]
     if !is_covered_by_list(doc.lists, k) {
       match doc.entries.get(k) {
         Option.Some(v) => {
-          let ek = Json.escape(k)
-          fields = fields.push("\"" + ek + "\":" + json_scalar(v))
+          if !first { sb.push(",") }
+          first = false
+          sb.push("\"")
+          sb.push(Json.escape(k))
+          sb.push("\":")
+          sb.push(json_scalar(v))
         },
         Option.None => {},
       }
@@ -515,18 +538,23 @@ pub fn yaml_to_json(doc: YamlDoc) -> str {
   while j < list_keys.len() {
     let lk = list_keys[j]
     let xs = doc.lists.get(lk) ?? []
-    let mut elems: List<str> = []
+    if !first { sb.push(",") }
+    first = false
+    sb.push("\"")
+    sb.push(Json.escape(lk))
+    sb.push("\":[")
     let mut m = 0
     while m < xs.len() {
-      elems = elems.push(json_scalar(xs[m]))
+      if m > 0 { sb.push(",") }
+      sb.push(json_scalar(xs[m]))
       m += 1
     }
-    let elk = Json.escape(lk)
-    fields = fields.push("\"" + elk + "\":[" + elems.join(",") + "]")
+    sb.push("]")
     j += 1
   }
 
-  "{" + fields.join(",") + "}"
+  sb.push("}")
+  sb.to_str()
 }
 
 fn needs_yaml_quotes(v: str) -> bool {
@@ -556,19 +584,24 @@ fn format_yaml_value(v: str) -> str {
 }
 
 pub fn yaml_dump(entries: Map<str, str>, keys: List<str>) -> str {
-  let mut lines: List<str> = []
+  let sb = StrBuf.new()
+  let mut first = true
   let mut i = 0
   while i < keys.len() {
     let k = keys[i]
     match entries.get(k) {
       Option.Some(v) => {
-        lines = lines.push("{k}: {format_yaml_value(v)}")
+        if !first { sb.push("\n") }
+        first = false
+        sb.push(k)
+        sb.push(": ")
+        sb.push(format_yaml_value(v))
       },
       Option.None => {},
     }
     i += 1
   }
-  lines.join("\n")
+  sb.to_str()
 }
 
 pub fn yaml_verify(case_id: int) -> bool {
