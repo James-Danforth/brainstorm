@@ -752,6 +752,39 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   }
 }
 
+fn is_ident_byte(b: int) -> bool {
+  (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95
+}
+
+fn expr_calls_ident(src: str, name: str) -> bool {
+  let needle = "{name}("
+  let nlen = needle.len()
+  let slen = src.len()
+  if nlen == 0 || slen < nlen {
+    return false
+  }
+  let mut pos = 0
+  while pos <= slen - nlen {
+    let sub = src.slice(pos, slen)
+    let hit = sub.index_of(needle)
+    if hit < 0 {
+      return false
+    }
+    let idx = pos + hit
+    let before_ok = if idx == 0 {
+      true
+    } else {
+      let pb = src.byte_at(idx - 1)
+      !is_ident_byte(pb) && pb != 46
+    }
+    if before_ok {
+      return true
+    }
+    pos = idx + 1
+  }
+  false
+}
+
 fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
   let files = discover_bs_files_in(root, "")
   let mut all_cases: List<ExampleCase> = []
@@ -765,11 +798,14 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
     if cs.len() > 0 || vs.len() > 0 {
       let ast = parse_module_ast(f, src)
       let mut pub_fns: Map<str, str> = Map.new()
+      let mut priv_fns: List<str> = []
       let mut exps: List<str> = []
       for fd in ast.fns {
         if fd.is_pub {
           pub_fns = pub_fns.set(fd.name, "1")
           exps = exps.push(fd.name)
+        } else {
+          priv_fns = priv_fns.push(fd.name)
         }
       }
       for td in ast.types {
@@ -783,9 +819,21 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
         if !pub_fns.has(c.fn_name) {
           priv_errs = priv_errs.push("ERROR: E0209 {f}::{c.fn_name}: example block targets private function — mark it `pub fn`")
         }
+        for pf in priv_fns {
+          if expr_calls_ident(c.args_src, pf) || expr_calls_ident(c.exp_src, pf) {
+            priv_errs = priv_errs.push("ERROR: E0210 {f}::{c.fn_name}: example references private helper `{pf}` — mark it `pub fn` or inline it")
+          }
+        }
         all_cases = all_cases.push(c)
       }
       for v in vs {
+        for bl in v.body_lines {
+          for pf in priv_fns {
+            if expr_calls_ident(bl, pf) {
+              priv_errs = priv_errs.push("ERROR: E0210 {f}::verify({v.name}): references private helper `{pf}` — mark it `pub fn` or inline it")
+            }
+          }
+        }
         all_verifies = all_verifies.push(v)
       }
     }
