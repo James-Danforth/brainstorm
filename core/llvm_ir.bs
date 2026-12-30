@@ -1083,6 +1083,32 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     c = push_line(c, "  %r{r2} = icmp ne i8 %r{r1}, 0")
     return ExprEmit { ctx: c, reg: "%r{r2}", ll: "i1", bsty: "bool" }
   }
+  if cap == "Fs" && method == "agg_delim_file" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+    let rn = p1.ctx.reg_n + 1
+    c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_fs_agg_delim_file(ptr {p0.reg}, i64 {p1.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
+  if cap == "Fs" && method == "query_ndjson" {
+    let a0 = emit_expr(c, args[0])
+    let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+    let a1 = emit_expr(p0.ctx, args[1])
+    let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+    let a2 = emit_expr(p1.ctx, args[2])
+    let p2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+    let a3 = emit_expr(p2.ctx, args[3])
+    let p3 = coerce(a3.ctx, a3.reg, a3.ll, "ptr")
+    let a4 = emit_expr(p3.ctx, args[4])
+    let p4 = coerce(a4.ctx, a4.reg, a4.ll, "ptr")
+    let a5 = emit_expr(p4.ctx, args[5])
+    let p5 = coerce(a5.ctx, a5.reg, a5.ll, "i64")
+    let rn = p5.ctx.reg_n + 1
+    c = push_line(p5.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_fs_query_ndjson(ptr {p0.reg}, ptr {p1.reg}, i64 {p2.reg}, ptr {p3.reg}, ptr {p4.reg}, i64 {p5.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Result<str, str>" }
+  }
   if cap == "Fs" && method == "search_file" {
     let a0 = emit_expr(c, args[0])
     let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
