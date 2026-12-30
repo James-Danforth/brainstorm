@@ -108,6 +108,7 @@ declare ptr @bs_fs_list_dir(ptr)
 declare ptr @bs_fs_mkdir(ptr)
 declare ptr @bs_fs_remove(ptr)
 declare ptr @bs_env_get(ptr)
+declare ptr @bs_pkg_version()
 declare ptr @bs_proc_exec(ptr, ptr)
 declare ptr @bs_proc_exec_batch(ptr, ptr)
 declare ptr @bs_http_get(ptr)
@@ -209,151 +210,154 @@ declare ptr @bs_fn_core_editor_bs_splice_put(ptr, ptr, ptr)
 @.str_27 = private constant { i64, i32, i32, [21 x i8] } { i64 -1, i32 1, i32 20, [21 x i8] c"_LEN = constant i64 \00" }, align 8
 @.str_28 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"\0A\00" }, align 8
 @.str_29 = private constant { i64, i32, i32, [49 x i8] } { i64 -1, i32 1, i32 48, [49 x i8] c"; Brainstorm self-hosted baked capability policy\00" }, align 8
-@.str_30 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"@BS_POLICY_CLI = constant i64 \00" }, align 8
-@.str_31 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"@BS_POLICY_CLOCK = constant i64 \00" }, align 8
-@.str_32 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"@BS_POLICY_NET = constant i64 \00" }, align 8
-@.str_33 = private constant { i64, i32, i32, [18 x i8] } { i64 -1, i32 1, i32 17, [18 x i8] c"BS_POLICY_FS_READ\00" }, align 8
-@.str_34 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c"BS_POLICY_FS_WRITE\00" }, align 8
-@.str_35 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"BS_POLICY_ENV\00" }, align 8
-@.str_36 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c"BS_POLICY_HTTP\00" }, align 8
-@.str_37 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c"BS_POLICY_PROC\00" }, align 8
-@.str_38 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"; Brainstorm self-hosted LLVM IR\00" }, align 8
-@.str_39 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_alloc(i32, i32, i64)\00" }, align 8
-@.str_40 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_inc_rc(ptr)\00" }, align 8
-@.str_41 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_dec_rc(ptr)\00" }, align 8
-@.str_42 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare void @bs_assign_dec(ptr, ptr)\00" }, align 8
-@.str_43 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_record_reuse(ptr, i64)\00" }, align 8
-@.str_44 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_enum_new(i64, i64)\00" }, align 8
-@.str_45 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_list_alloc(i64)\00" }, align 8
-@.str_46 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_list_push(ptr, i64)\00" }, align 8
-@.str_47 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_list_join(ptr, ptr)\00" }, align 8
-@.str_48 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_str_new(ptr, i64)\00" }, align 8
-@.str_49 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_str_concat(ptr, ptr)\00" }, align 8
-@.str_50 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i8 @bs_str_eq(ptr, ptr)\00" }, align 8
-@.str_51 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_str_len(ptr)\00" }, align 8
-@.str_52 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_str_trim(ptr)\00" }, align 8
-@.str_53 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_upper(ptr)\00" }, align 8
-@.str_54 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_lower(ptr)\00" }, align 8
-@.str_55 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare i8 @bs_str_contains(ptr, ptr)\00" }, align 8
-@.str_56 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare i8 @bs_str_starts_with(ptr, ptr)\00" }, align 8
-@.str_57 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare i8 @bs_str_ends_with(ptr, ptr)\00" }, align 8
-@.str_58 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_str_slice(ptr, i64, i64)\00" }, align 8
-@.str_59 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_str_replace(ptr, ptr, ptr)\00" }, align 8
-@.str_60 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare i64 @bs_str_index_of(ptr, ptr)\00" }, align 8
-@.str_61 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare i64 @bs_str_last_index_of(ptr, ptr)\00" }, align 8
-@.str_62 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_str_split(ptr, ptr)\00" }, align 8
-@.str_63 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_lines(ptr)\00" }, align 8
-@.str_64 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_str_to_int(ptr)\00" }, align 8
-@.str_65 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_int_to_str(i64)\00" }, align 8
-@.str_66 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_bool_to_str(i8)\00" }, align 8
-@.str_67 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_float_to_str(double)\00" }, align 8
-@.str_68 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_bytes_from_str(ptr)\00" }, align 8
-@.str_69 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_bytes_to_hex(ptr)\00" }, align 8
-@.str_70 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_bytes_from_hex(ptr)\00" }, align 8
-@.str_71 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare void @bs_arena_begin()\00" }, align 8
-@.str_72 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_arena_end()\00" }, align 8
-@.str_73 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_arena_used()\00" }, align 8
-@.str_74 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_arena_persist_str(ptr)\00" }, align 8
-@.str_75 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_arena_persist_bytes(ptr)\00" }, align 8
-@.str_76 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_bytes_slice(ptr, i64, i64)\00" }, align 8
-@.str_77 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_bytes_append(ptr, ptr)\00" }, align 8
-@.str_78 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare i64 @bs_bytes_read_i32(ptr, i64)\00" }, align 8
-@.str_79 = private constant { i64, i32, i32, [48 x i8] } { i64 -1, i32 1, i32 47, [48 x i8] c"declare void @bs_bytes_write_i32(ptr, i64, i64)\00" }, align 8
-@.str_80 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_intbuf_from_list(ptr)\00" }, align 8
-@.str_81 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_floatbuf_from_list(ptr)\00" }, align 8
-@.str_82 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_bytebuf_new()\00" }, align 8
-@.str_83 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare void @bs_bytebuf_push(ptr, i64)\00" }, align 8
-@.str_84 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare void @bs_bytebuf_push_bytes(ptr, ptr)\00" }, align 8
-@.str_85 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_bytebuf_len(ptr)\00" }, align 8
-@.str_86 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_bytebuf_to_bytes(ptr)\00" }, align 8
-@.str_87 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_bytebuf_to_list(ptr)\00" }, align 8
-@.str_88 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_strbuf_new()\00" }, align 8
-@.str_89 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare void @bs_strbuf_push(ptr, ptr)\00" }, align 8
-@.str_90 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare void @bs_strbuf_push_line(ptr, ptr)\00" }, align 8
-@.str_91 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare void @bs_strbuf_push_int(ptr, i64)\00" }, align 8
-@.str_92 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare void @bs_strbuf_push_byte(ptr, i64)\00" }, align 8
-@.str_93 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_strbuf_len(ptr)\00" }, align 8
-@.str_94 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_strbuf_to_str(ptr)\00" }, align 8
-@.str_95 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare void @bs_strbuf_clear(ptr)\00" }, align 8
-@.str_96 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_bitset_alloc(i64)\00" }, align 8
-@.str_97 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare void @bs_bitset_set(ptr, i64)\00" }, align 8
-@.str_98 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare void @bs_bitset_clear(ptr, i64)\00" }, align 8
-@.str_99 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare i8 @bs_bitset_test(ptr, i64)\00" }, align 8
-@.str_100 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i64 @bs_bitset_count(ptr)\00" }, align 8
-@.str_101 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare void @bs_bitset_reset(ptr)\00" }, align 8
-@.str_102 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare i64 @bs_simd_dot_i64(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_103 = private constant { i64, i32, i32, [53 x i8] } { i64 -1, i32 1, i32 52, [53 x i8] c"declare i64 @bs_simd_dot_i8(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_104 = private constant { i64, i32, i32, [53 x i8] } { i64 -1, i32 1, i32 52, [53 x i8] c"declare i64 @bs_simd_sad_u8(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_105 = private constant { i64, i32, i32, [50 x i8] } { i64 -1, i32 1, i32 49, [50 x i8] c"declare void @bs_simd_add_i64(ptr, ptr, ptr, i64)\00" }, align 8
-@.str_106 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_par_num_cpus()\00" }, align 8
-@.str_107 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_par_map_int(ptr, ptr)\00" }, align 8
-@.str_108 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_intmap_new()\00" }, align 8
-@.str_109 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_intmap_set(ptr, i64, i64)\00" }, align 8
-@.str_110 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_intmap_set_mut(ptr, i64, i64)\00" }, align 8
-@.str_111 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_intmap_get(ptr, i64)\00" }, align 8
-@.str_112 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i8 @bs_intmap_has(ptr, i64)\00" }, align 8
-@.str_113 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_intmap_remove(ptr, i64)\00" }, align 8
-@.str_114 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_intmap_len(ptr)\00" }, align 8
-@.str_115 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_intmap_keys(ptr)\00" }, align 8
-@.str_116 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"declare ptr @bs_map_new()\00" }, align 8
-@.str_117 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_map_set(ptr, ptr, i64)\00" }, align 8
-@.str_118 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_map_set_mut(ptr, ptr, i64)\00" }, align 8
-@.str_119 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_map_remove(ptr, ptr)\00" }, align 8
-@.str_120 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_map_get(ptr, ptr)\00" }, align 8
-@.str_121 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_map_get_ptr(ptr, ptr)\00" }, align 8
-@.str_122 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i8 @bs_map_has(ptr, ptr)\00" }, align 8
-@.str_123 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_map_len(ptr)\00" }, align 8
-@.str_124 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_map_keys(ptr)\00" }, align 8
-@.str_125 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i8 @bs_json_is_valid(ptr)\00" }, align 8
-@.str_126 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_str(ptr, ptr)\00" }, align 8
-@.str_127 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_int(ptr, ptr)\00" }, align 8
-@.str_128 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_bool(ptr, ptr)\00" }, align 8
-@.str_129 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_list(ptr, ptr)\00" }, align 8
-@.str_130 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_json_escape(ptr)\00" }, align 8
-@.str_131 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_cli_print(ptr)\00" }, align 8
-@.str_132 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_cli_arg(i64)\00" }, align 8
-@.str_133 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare ptr @bs_cli_args()\00" }, align 8
-@.str_134 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_cli_read_stdin()\00" }, align 8
-@.str_135 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_clock_now_unix()\00" }, align 8
-@.str_136 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_clock_now_ms()\00" }, align 8
-@.str_137 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_fs_read(ptr)\00" }, align 8
-@.str_138 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_write(ptr, ptr)\00" }, align 8
-@.str_139 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_fs_append(ptr, ptr)\00" }, align 8
-@.str_140 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_read_bytes(ptr)\00" }, align 8
-@.str_141 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_fs_write_bytes(ptr, ptr)\00" }, align 8
-@.str_142 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_exists(ptr)\00" }, align 8
-@.str_143 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_is_dir(ptr)\00" }, align 8
-@.str_144 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_fs_list_dir(ptr)\00" }, align 8
-@.str_145 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_fs_mkdir(ptr)\00" }, align 8
-@.str_146 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_fs_remove(ptr)\00" }, align 8
-@.str_147 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_env_get(ptr)\00" }, align 8
-@.str_148 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_proc_exec(ptr, ptr)\00" }, align 8
-@.str_149 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_proc_exec_batch(ptr, ptr)\00" }, align 8
-@.str_150 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_http_get(ptr)\00" }, align 8
-@.str_151 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_http_post_json(ptr, ptr)\00" }, align 8
-@.str_152 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)\00" }, align 8
-@.str_153 = private constant { i64, i32, i32, [28 x i8] } { i64 -1, i32 1, i32 27, [28 x i8] c"declare ptr @bs_sha256(ptr)\00" }, align 8
-@.str_154 = private constant { i64, i32, i32, [45 x i8] } { i64 -1, i32 1, i32 44, [45 x i8] c"declare ptr @bs_crypto_hmac_sha256(ptr, ptr)\00" }, align 8
-@.str_155 = private constant { i64, i32, i32, [49 x i8] } { i64 -1, i32 1, i32 48, [49 x i8] c"declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)\00" }, align 8
-@.str_156 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_crypto_random_hex(i64)\00" }, align 8
-@.str_157 = private constant { i64, i32, i32, [57 x i8] } { i64 -1, i32 1, i32 56, [57 x i8] c"declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_158 = private constant { i64, i32, i32, [56 x i8] } { i64 -1, i32 1, i32 55, [56 x i8] c"declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
-@.str_159 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_listen(i64)\00" }, align 8
-@.str_160 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_listen_addr(ptr, i64)\00" }, align 8
-@.str_161 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_accept(i64)\00" }, align 8
-@.str_162 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_net_read(i64, i64)\00" }, align 8
-@.str_163 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_net_write(i64, ptr)\00" }, align 8
-@.str_164 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_net_close(i64)\00" }, align 8
-@.str_165 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_net_connect(ptr, i64)\00" }, align 8
-@.str_166 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_net_read_bytes(i64, i64)\00" }, align 8
-@.str_167 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_write_bytes(i64, ptr)\00" }, align 8
-@.str_168 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i64 @bs_net_serve(i64, ptr)\00" }, align 8
-@.str_169 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare void @bs_todo(ptr)\00" }, align 8
-@.str_170 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.sqrt.f64(double)\00" }, align 8
-@.str_171 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.fabs.f64(double)\00" }, align 8
-@.str_172 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.log.f64(double)\00" }, align 8
-@.str_173 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.log2.f64(double)\00" }, align 8
-@.str_174 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.exp.f64(double)\00" }, align 8
+@.str_30 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"@BS_PKG_VERSION_DATA = private constant [\00" }, align 8
+@.str_31 = private constant { i64, i32, i32, [52 x i8] } { i64 -1, i32 1, i32 51, [52 x i8] c"@BS_PKG_VERSION = constant ptr @BS_PKG_VERSION_DATA\00" }, align 8
+@.str_32 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"@BS_POLICY_CLI = constant i64 \00" }, align 8
+@.str_33 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"@BS_POLICY_CLOCK = constant i64 \00" }, align 8
+@.str_34 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"@BS_POLICY_NET = constant i64 \00" }, align 8
+@.str_35 = private constant { i64, i32, i32, [18 x i8] } { i64 -1, i32 1, i32 17, [18 x i8] c"BS_POLICY_FS_READ\00" }, align 8
+@.str_36 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c"BS_POLICY_FS_WRITE\00" }, align 8
+@.str_37 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"BS_POLICY_ENV\00" }, align 8
+@.str_38 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c"BS_POLICY_HTTP\00" }, align 8
+@.str_39 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c"BS_POLICY_PROC\00" }, align 8
+@.str_40 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"; Brainstorm self-hosted LLVM IR\00" }, align 8
+@.str_41 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_alloc(i32, i32, i64)\00" }, align 8
+@.str_42 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_inc_rc(ptr)\00" }, align 8
+@.str_43 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_dec_rc(ptr)\00" }, align 8
+@.str_44 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare void @bs_assign_dec(ptr, ptr)\00" }, align 8
+@.str_45 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_record_reuse(ptr, i64)\00" }, align 8
+@.str_46 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_enum_new(i64, i64)\00" }, align 8
+@.str_47 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_list_alloc(i64)\00" }, align 8
+@.str_48 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_list_push(ptr, i64)\00" }, align 8
+@.str_49 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_list_join(ptr, ptr)\00" }, align 8
+@.str_50 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_str_new(ptr, i64)\00" }, align 8
+@.str_51 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_str_concat(ptr, ptr)\00" }, align 8
+@.str_52 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i8 @bs_str_eq(ptr, ptr)\00" }, align 8
+@.str_53 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_str_len(ptr)\00" }, align 8
+@.str_54 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_str_trim(ptr)\00" }, align 8
+@.str_55 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_upper(ptr)\00" }, align 8
+@.str_56 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_lower(ptr)\00" }, align 8
+@.str_57 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare i8 @bs_str_contains(ptr, ptr)\00" }, align 8
+@.str_58 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare i8 @bs_str_starts_with(ptr, ptr)\00" }, align 8
+@.str_59 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare i8 @bs_str_ends_with(ptr, ptr)\00" }, align 8
+@.str_60 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_str_slice(ptr, i64, i64)\00" }, align 8
+@.str_61 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_str_replace(ptr, ptr, ptr)\00" }, align 8
+@.str_62 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare i64 @bs_str_index_of(ptr, ptr)\00" }, align 8
+@.str_63 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare i64 @bs_str_last_index_of(ptr, ptr)\00" }, align 8
+@.str_64 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_str_split(ptr, ptr)\00" }, align 8
+@.str_65 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_str_lines(ptr)\00" }, align 8
+@.str_66 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_str_to_int(ptr)\00" }, align 8
+@.str_67 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_int_to_str(i64)\00" }, align 8
+@.str_68 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_bool_to_str(i8)\00" }, align 8
+@.str_69 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_float_to_str(double)\00" }, align 8
+@.str_70 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_bytes_from_str(ptr)\00" }, align 8
+@.str_71 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_bytes_to_hex(ptr)\00" }, align 8
+@.str_72 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_bytes_from_hex(ptr)\00" }, align 8
+@.str_73 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare void @bs_arena_begin()\00" }, align 8
+@.str_74 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare void @bs_arena_end()\00" }, align 8
+@.str_75 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_arena_used()\00" }, align 8
+@.str_76 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_arena_persist_str(ptr)\00" }, align 8
+@.str_77 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_arena_persist_bytes(ptr)\00" }, align 8
+@.str_78 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_bytes_slice(ptr, i64, i64)\00" }, align 8
+@.str_79 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_bytes_append(ptr, ptr)\00" }, align 8
+@.str_80 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare i64 @bs_bytes_read_i32(ptr, i64)\00" }, align 8
+@.str_81 = private constant { i64, i32, i32, [48 x i8] } { i64 -1, i32 1, i32 47, [48 x i8] c"declare void @bs_bytes_write_i32(ptr, i64, i64)\00" }, align 8
+@.str_82 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_intbuf_from_list(ptr)\00" }, align 8
+@.str_83 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_floatbuf_from_list(ptr)\00" }, align 8
+@.str_84 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_bytebuf_new()\00" }, align 8
+@.str_85 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare void @bs_bytebuf_push(ptr, i64)\00" }, align 8
+@.str_86 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare void @bs_bytebuf_push_bytes(ptr, ptr)\00" }, align 8
+@.str_87 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_bytebuf_len(ptr)\00" }, align 8
+@.str_88 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_bytebuf_to_bytes(ptr)\00" }, align 8
+@.str_89 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_bytebuf_to_list(ptr)\00" }, align 8
+@.str_90 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_strbuf_new()\00" }, align 8
+@.str_91 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare void @bs_strbuf_push(ptr, ptr)\00" }, align 8
+@.str_92 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare void @bs_strbuf_push_line(ptr, ptr)\00" }, align 8
+@.str_93 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare void @bs_strbuf_push_int(ptr, i64)\00" }, align 8
+@.str_94 = private constant { i64, i32, i32, [44 x i8] } { i64 -1, i32 1, i32 43, [44 x i8] c"declare void @bs_strbuf_push_byte(ptr, i64)\00" }, align 8
+@.str_95 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_strbuf_len(ptr)\00" }, align 8
+@.str_96 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_strbuf_to_str(ptr)\00" }, align 8
+@.str_97 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare void @bs_strbuf_clear(ptr)\00" }, align 8
+@.str_98 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_bitset_alloc(i64)\00" }, align 8
+@.str_99 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare void @bs_bitset_set(ptr, i64)\00" }, align 8
+@.str_100 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare void @bs_bitset_clear(ptr, i64)\00" }, align 8
+@.str_101 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare i8 @bs_bitset_test(ptr, i64)\00" }, align 8
+@.str_102 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i64 @bs_bitset_count(ptr)\00" }, align 8
+@.str_103 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare void @bs_bitset_reset(ptr)\00" }, align 8
+@.str_104 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare i64 @bs_simd_dot_i64(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_105 = private constant { i64, i32, i32, [53 x i8] } { i64 -1, i32 1, i32 52, [53 x i8] c"declare i64 @bs_simd_dot_i8(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_106 = private constant { i64, i32, i32, [53 x i8] } { i64 -1, i32 1, i32 52, [53 x i8] c"declare i64 @bs_simd_sad_u8(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_107 = private constant { i64, i32, i32, [50 x i8] } { i64 -1, i32 1, i32 49, [50 x i8] c"declare void @bs_simd_add_i64(ptr, ptr, ptr, i64)\00" }, align 8
+@.str_108 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_par_num_cpus()\00" }, align 8
+@.str_109 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_par_map_int(ptr, ptr)\00" }, align 8
+@.str_110 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_intmap_new()\00" }, align 8
+@.str_111 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_intmap_set(ptr, i64, i64)\00" }, align 8
+@.str_112 = private constant { i64, i32, i32, [46 x i8] } { i64 -1, i32 1, i32 45, [46 x i8] c"declare ptr @bs_intmap_set_mut(ptr, i64, i64)\00" }, align 8
+@.str_113 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_intmap_get(ptr, i64)\00" }, align 8
+@.str_114 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i8 @bs_intmap_has(ptr, i64)\00" }, align 8
+@.str_115 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_intmap_remove(ptr, i64)\00" }, align 8
+@.str_116 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare i64 @bs_intmap_len(ptr)\00" }, align 8
+@.str_117 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_intmap_keys(ptr)\00" }, align 8
+@.str_118 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"declare ptr @bs_map_new()\00" }, align 8
+@.str_119 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_map_set(ptr, ptr, i64)\00" }, align 8
+@.str_120 = private constant { i64, i32, i32, [43 x i8] } { i64 -1, i32 1, i32 42, [43 x i8] c"declare ptr @bs_map_set_mut(ptr, ptr, i64)\00" }, align 8
+@.str_121 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare ptr @bs_map_remove(ptr, ptr)\00" }, align 8
+@.str_122 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare ptr @bs_map_get(ptr, ptr)\00" }, align 8
+@.str_123 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_map_get_ptr(ptr, ptr)\00" }, align 8
+@.str_124 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i8 @bs_map_has(ptr, ptr)\00" }, align 8
+@.str_125 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare i64 @bs_map_len(ptr)\00" }, align 8
+@.str_126 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_map_keys(ptr)\00" }, align 8
+@.str_127 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c"declare i8 @bs_json_is_valid(ptr)\00" }, align 8
+@.str_128 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_str(ptr, ptr)\00" }, align 8
+@.str_129 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_json_get_int(ptr, ptr)\00" }, align 8
+@.str_130 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_bool(ptr, ptr)\00" }, align 8
+@.str_131 = private constant { i64, i32, i32, [40 x i8] } { i64 -1, i32 1, i32 39, [40 x i8] c"declare ptr @bs_json_get_list(ptr, ptr)\00" }, align 8
+@.str_132 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_json_escape(ptr)\00" }, align 8
+@.str_133 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_cli_print(ptr)\00" }, align 8
+@.str_134 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_cli_arg(i64)\00" }, align 8
+@.str_135 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare ptr @bs_cli_args()\00" }, align 8
+@.str_136 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_cli_read_stdin()\00" }, align 8
+@.str_137 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare i64 @bs_clock_now_unix()\00" }, align 8
+@.str_138 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare i64 @bs_clock_now_ms()\00" }, align 8
+@.str_139 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_fs_read(ptr)\00" }, align 8
+@.str_140 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_write(ptr, ptr)\00" }, align 8
+@.str_141 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_fs_append(ptr, ptr)\00" }, align 8
+@.str_142 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_fs_read_bytes(ptr)\00" }, align 8
+@.str_143 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_fs_write_bytes(ptr, ptr)\00" }, align 8
+@.str_144 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_exists(ptr)\00" }, align 8
+@.str_145 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare i8 @bs_fs_is_dir(ptr)\00" }, align 8
+@.str_146 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c"declare ptr @bs_fs_list_dir(ptr)\00" }, align 8
+@.str_147 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_fs_mkdir(ptr)\00" }, align 8
+@.str_148 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c"declare ptr @bs_fs_remove(ptr)\00" }, align 8
+@.str_149 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c"declare ptr @bs_env_get(ptr)\00" }, align 8
+@.str_150 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_pkg_version()\00" }, align 8
+@.str_151 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_proc_exec(ptr, ptr)\00" }, align 8
+@.str_152 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_proc_exec_batch(ptr, ptr)\00" }, align 8
+@.str_153 = private constant { i64, i32, i32, [30 x i8] } { i64 -1, i32 1, i32 29, [30 x i8] c"declare ptr @bs_http_get(ptr)\00" }, align 8
+@.str_154 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_http_post_json(ptr, ptr)\00" }, align 8
+@.str_155 = private constant { i64, i32, i32, [54 x i8] } { i64 -1, i32 1, i32 53, [54 x i8] c"declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)\00" }, align 8
+@.str_156 = private constant { i64, i32, i32, [28 x i8] } { i64 -1, i32 1, i32 27, [28 x i8] c"declare ptr @bs_sha256(ptr)\00" }, align 8
+@.str_157 = private constant { i64, i32, i32, [45 x i8] } { i64 -1, i32 1, i32 44, [45 x i8] c"declare ptr @bs_crypto_hmac_sha256(ptr, ptr)\00" }, align 8
+@.str_158 = private constant { i64, i32, i32, [49 x i8] } { i64 -1, i32 1, i32 48, [49 x i8] c"declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)\00" }, align 8
+@.str_159 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c"declare ptr @bs_crypto_random_hex(i64)\00" }, align 8
+@.str_160 = private constant { i64, i32, i32, [57 x i8] } { i64 -1, i32 1, i32 56, [57 x i8] c"declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_161 = private constant { i64, i32, i32, [56 x i8] } { i64 -1, i32 1, i32 55, [56 x i8] c"declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)\00" }, align 8
+@.str_162 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_listen(i64)\00" }, align 8
+@.str_163 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_listen_addr(ptr, i64)\00" }, align 8
+@.str_164 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare ptr @bs_net_accept(i64)\00" }, align 8
+@.str_165 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c"declare ptr @bs_net_read(i64, i64)\00" }, align 8
+@.str_166 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare ptr @bs_net_write(i64, ptr)\00" }, align 8
+@.str_167 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c"declare void @bs_net_close(i64)\00" }, align 8
+@.str_168 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare ptr @bs_net_connect(ptr, i64)\00" }, align 8
+@.str_169 = private constant { i64, i32, i32, [41 x i8] } { i64 -1, i32 1, i32 40, [41 x i8] c"declare ptr @bs_net_read_bytes(i64, i64)\00" }, align 8
+@.str_170 = private constant { i64, i32, i32, [42 x i8] } { i64 -1, i32 1, i32 41, [42 x i8] c"declare ptr @bs_net_write_bytes(i64, ptr)\00" }, align 8
+@.str_171 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c"declare i64 @bs_net_serve(i64, ptr)\00" }, align 8
+@.str_172 = private constant { i64, i32, i32, [27 x i8] } { i64 -1, i32 1, i32 26, [27 x i8] c"declare void @bs_todo(ptr)\00" }, align 8
+@.str_173 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.sqrt.f64(double)\00" }, align 8
+@.str_174 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.fabs.f64(double)\00" }, align 8
+@.str_175 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.log.f64(double)\00" }, align 8
+@.str_176 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c"declare double @llvm.log2.f64(double)\00" }, align 8
+@.str_177 = private constant { i64, i32, i32, [37 x i8] } { i64 -1, i32 1, i32 36, [37 x i8] c"declare double @llvm.exp.f64(double)\00" }, align 8
 
 define internal i64 @bs_fn_core_llvm_policy_bs_hex_byte(i64 %arg_n) {
 entry:
@@ -854,6 +858,8 @@ entry:
   %r18 = alloca i64
   %r22 = alloca i64
   %r24 = alloca i64
+  %r29 = alloca ptr
+  %r37 = alloca i64
   store ptr %arg_m, ptr %r1
   %r2 = call ptr @bs_list_alloc(i64 0)
   store ptr %r2, ptr %r3
@@ -863,7 +869,7 @@ entry:
   %r6 = call ptr @bs_list_push(ptr %r4, i64 %r5)
   store ptr %r6, ptr %r3
   %r7 = load ptr, ptr %r1
-  %r8 = getelementptr inbounds i8, ptr %r7, i64 32
+  %r8 = getelementptr inbounds i8, ptr %r7, i64 40
   %r9 = load i1, ptr %r8
   store i64 0, ptr %r10
   br i1 %r9, label %if_t_1, label %if_e_2
@@ -877,7 +883,7 @@ if_x_3:
   %r11 = load i64, ptr %r10
   store i64 %r11, ptr %r12
   %r13 = load ptr, ptr %r1
-  %r14 = getelementptr inbounds i8, ptr %r13, i64 40
+  %r14 = getelementptr inbounds i8, ptr %r13, i64 48
   %r15 = load i1, ptr %r14
   store i64 0, ptr %r16
   br i1 %r15, label %if_t_4, label %if_e_5
@@ -891,7 +897,7 @@ if_x_6:
   %r17 = load i64, ptr %r16
   store i64 %r17, ptr %r18
   %r19 = load ptr, ptr %r1
-  %r20 = getelementptr inbounds i8, ptr %r19, i64 48
+  %r20 = getelementptr inbounds i8, ptr %r19, i64 56
   %r21 = load i1, ptr %r20
   store i64 0, ptr %r22
   br i1 %r21, label %if_t_7, label %if_e_8
@@ -904,85 +910,122 @@ if_e_8:
 if_x_9:
   %r23 = load i64, ptr %r22
   store i64 %r23, ptr %r24
-  %r25 = load ptr, ptr %r3
-  %r26 = load i64, ptr %r12
-  %r27 = call ptr @bs_int_to_str(i64 %r26)
-  %r28 = call ptr @bs_str_concat(ptr @.str_30, ptr %r27)
-  call void @bs_inc_rc(ptr %r28)
-  %r29 = ptrtoint ptr %r28 to i64
-  %r30 = call ptr @bs_list_push(ptr %r25, i64 %r29)
-  store ptr %r30, ptr %r3
-  %r31 = load ptr, ptr %r3
-  %r32 = load i64, ptr %r18
-  %r33 = call ptr @bs_int_to_str(i64 %r32)
-  %r34 = call ptr @bs_str_concat(ptr @.str_31, ptr %r33)
-  call void @bs_inc_rc(ptr %r34)
-  %r35 = ptrtoint ptr %r34 to i64
-  %r36 = call ptr @bs_list_push(ptr %r31, i64 %r35)
-  store ptr %r36, ptr %r3
-  %r37 = load ptr, ptr %r3
-  %r38 = load i64, ptr %r24
-  %r39 = call ptr @bs_int_to_str(i64 %r38)
-  %r40 = call ptr @bs_str_concat(ptr @.str_32, ptr %r39)
-  call void @bs_inc_rc(ptr %r40)
-  %r41 = ptrtoint ptr %r40 to i64
-  %r42 = call ptr @bs_list_push(ptr %r37, i64 %r41)
-  store ptr %r42, ptr %r3
-  %r43 = load ptr, ptr %r3
-  %r44 = load ptr, ptr %r1
-  %r45 = getelementptr inbounds i8, ptr %r44, i64 56
-  %r46 = load ptr, ptr %r45
-  %r47 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_33, ptr %r46)
-  call void @bs_inc_rc(ptr %r47)
-  %r48 = ptrtoint ptr %r47 to i64
-  %r49 = call ptr @bs_list_push(ptr %r43, i64 %r48)
-  store ptr %r49, ptr %r3
-  %r50 = load ptr, ptr %r3
-  %r51 = load ptr, ptr %r1
-  %r52 = getelementptr inbounds i8, ptr %r51, i64 64
-  %r53 = load ptr, ptr %r52
-  %r54 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_34, ptr %r53)
+  %r25 = load ptr, ptr %r1
+  %r26 = getelementptr inbounds i8, ptr %r25, i64 24
+  %r27 = load ptr, ptr %r26
+  %r28 = call ptr @bs_fn_core_llvm_policy_bs_llvm_escape_bytes(ptr %r27)
+  store ptr %r28, ptr %r29
+  %r30 = load ptr, ptr %r1
+  %r31 = getelementptr inbounds i8, ptr %r30, i64 24
+  %r32 = load ptr, ptr %r31
+  %r33 = getelementptr inbounds i8, ptr %r32, i64 12
+  %r34 = load i32, ptr %r33
+  %r35 = zext i32 %r34 to i64
+  %r36 = add i64 %r35, 1
+  store i64 %r36, ptr %r37
+  %r38 = load ptr, ptr %r3
+  %r39 = load i64, ptr %r37
+  %r40 = call ptr @bs_int_to_str(i64 %r39)
+  %r41 = call ptr @bs_str_concat(ptr @.str_30, ptr %r40)
+  %r42 = call ptr @bs_str_concat(ptr %r41, ptr @.str_19)
+  %r43 = load ptr, ptr %r29
+  %r44 = call ptr @bs_str_concat(ptr %r42, ptr %r43)
+  %r45 = call ptr @bs_str_concat(ptr %r44, ptr @.str_20)
+  call void @bs_inc_rc(ptr %r45)
+  %r46 = ptrtoint ptr %r45 to i64
+  %r47 = call ptr @bs_list_push(ptr %r38, i64 %r46)
+  store ptr %r47, ptr %r3
+  %r48 = load ptr, ptr %r3
+  call void @bs_inc_rc(ptr @.str_31)
+  %r49 = ptrtoint ptr @.str_31 to i64
+  %r50 = call ptr @bs_list_push(ptr %r48, i64 %r49)
+  store ptr %r50, ptr %r3
+  %r51 = load ptr, ptr %r3
+  %r52 = load i64, ptr %r12
+  %r53 = call ptr @bs_int_to_str(i64 %r52)
+  %r54 = call ptr @bs_str_concat(ptr @.str_32, ptr %r53)
   call void @bs_inc_rc(ptr %r54)
   %r55 = ptrtoint ptr %r54 to i64
-  %r56 = call ptr @bs_list_push(ptr %r50, i64 %r55)
+  %r56 = call ptr @bs_list_push(ptr %r51, i64 %r55)
   store ptr %r56, ptr %r3
   %r57 = load ptr, ptr %r3
-  %r58 = load ptr, ptr %r1
-  %r59 = getelementptr inbounds i8, ptr %r58, i64 72
-  %r60 = load ptr, ptr %r59
-  %r61 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_35, ptr %r60)
-  call void @bs_inc_rc(ptr %r61)
-  %r62 = ptrtoint ptr %r61 to i64
-  %r63 = call ptr @bs_list_push(ptr %r57, i64 %r62)
-  store ptr %r63, ptr %r3
-  %r64 = load ptr, ptr %r3
-  %r65 = load ptr, ptr %r1
-  %r66 = getelementptr inbounds i8, ptr %r65, i64 80
-  %r67 = load ptr, ptr %r66
-  %r68 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_36, ptr %r67)
-  call void @bs_inc_rc(ptr %r68)
-  %r69 = ptrtoint ptr %r68 to i64
-  %r70 = call ptr @bs_list_push(ptr %r64, i64 %r69)
-  store ptr %r70, ptr %r3
-  %r71 = load ptr, ptr %r3
-  %r72 = load ptr, ptr %r1
-  %r73 = getelementptr inbounds i8, ptr %r72, i64 88
-  %r74 = load ptr, ptr %r73
-  %r75 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_37, ptr %r74)
-  call void @bs_inc_rc(ptr %r75)
-  %r76 = ptrtoint ptr %r75 to i64
-  %r77 = call ptr @bs_list_push(ptr %r71, i64 %r76)
-  store ptr %r77, ptr %r3
-  %r78 = load ptr, ptr %r3
-  %r79 = call ptr @bs_list_join(ptr %r78, ptr @.str_28)
-  %r80 = load ptr, ptr %r3
-  %r81 = icmp ne ptr %r80, %r79
-  br i1 %r81, label %arc_d_10, label %arc_s_11
+  %r58 = load i64, ptr %r18
+  %r59 = call ptr @bs_int_to_str(i64 %r58)
+  %r60 = call ptr @bs_str_concat(ptr @.str_33, ptr %r59)
+  call void @bs_inc_rc(ptr %r60)
+  %r61 = ptrtoint ptr %r60 to i64
+  %r62 = call ptr @bs_list_push(ptr %r57, i64 %r61)
+  store ptr %r62, ptr %r3
+  %r63 = load ptr, ptr %r3
+  %r64 = load i64, ptr %r24
+  %r65 = call ptr @bs_int_to_str(i64 %r64)
+  %r66 = call ptr @bs_str_concat(ptr @.str_34, ptr %r65)
+  call void @bs_inc_rc(ptr %r66)
+  %r67 = ptrtoint ptr %r66 to i64
+  %r68 = call ptr @bs_list_push(ptr %r63, i64 %r67)
+  store ptr %r68, ptr %r3
+  %r69 = load ptr, ptr %r3
+  %r70 = load ptr, ptr %r1
+  %r71 = getelementptr inbounds i8, ptr %r70, i64 64
+  %r72 = load ptr, ptr %r71
+  %r73 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_35, ptr %r72)
+  call void @bs_inc_rc(ptr %r73)
+  %r74 = ptrtoint ptr %r73 to i64
+  %r75 = call ptr @bs_list_push(ptr %r69, i64 %r74)
+  store ptr %r75, ptr %r3
+  %r76 = load ptr, ptr %r3
+  %r77 = load ptr, ptr %r1
+  %r78 = getelementptr inbounds i8, ptr %r77, i64 72
+  %r79 = load ptr, ptr %r78
+  %r80 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_36, ptr %r79)
+  call void @bs_inc_rc(ptr %r80)
+  %r81 = ptrtoint ptr %r80 to i64
+  %r82 = call ptr @bs_list_push(ptr %r76, i64 %r81)
+  store ptr %r82, ptr %r3
+  %r83 = load ptr, ptr %r3
+  %r84 = load ptr, ptr %r1
+  %r85 = getelementptr inbounds i8, ptr %r84, i64 80
+  %r86 = load ptr, ptr %r85
+  %r87 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_37, ptr %r86)
+  call void @bs_inc_rc(ptr %r87)
+  %r88 = ptrtoint ptr %r87 to i64
+  %r89 = call ptr @bs_list_push(ptr %r83, i64 %r88)
+  store ptr %r89, ptr %r3
+  %r90 = load ptr, ptr %r3
+  %r91 = load ptr, ptr %r1
+  %r92 = getelementptr inbounds i8, ptr %r91, i64 88
+  %r93 = load ptr, ptr %r92
+  %r94 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_38, ptr %r93)
+  call void @bs_inc_rc(ptr %r94)
+  %r95 = ptrtoint ptr %r94 to i64
+  %r96 = call ptr @bs_list_push(ptr %r90, i64 %r95)
+  store ptr %r96, ptr %r3
+  %r97 = load ptr, ptr %r3
+  %r98 = load ptr, ptr %r1
+  %r99 = getelementptr inbounds i8, ptr %r98, i64 96
+  %r100 = load ptr, ptr %r99
+  %r101 = call ptr @bs_fn_core_llvm_policy_bs_emit_str_array(ptr @.str_39, ptr %r100)
+  call void @bs_inc_rc(ptr %r101)
+  %r102 = ptrtoint ptr %r101 to i64
+  %r103 = call ptr @bs_list_push(ptr %r97, i64 %r102)
+  store ptr %r103, ptr %r3
+  %r104 = load ptr, ptr %r3
+  %r105 = call ptr @bs_list_join(ptr %r104, ptr @.str_28)
+  %r106 = load ptr, ptr %r29
+  %r107 = icmp ne ptr %r106, %r105
+  br i1 %r107, label %arc_d_10, label %arc_s_11
 arc_d_10:
-  call void @bs_dec_rc(ptr %r80)
+  call void @bs_dec_rc(ptr %r106)
   br label %arc_s_11
 arc_s_11:
-  ret ptr %r79
+  %r108 = load ptr, ptr %r3
+  %r109 = icmp ne ptr %r108, %r105
+  br i1 %r109, label %arc_d_12, label %arc_s_13
+arc_d_12:
+  call void @bs_dec_rc(ptr %r108)
+  br label %arc_s_13
+arc_s_13:
+  ret ptr %r105
 }
 
 define ptr @bs_fn_core_llvm_policy_bs_emit_runtime_decls() {
@@ -991,698 +1034,703 @@ entry:
   %r1 = call ptr @bs_list_alloc(i64 0)
   store ptr %r1, ptr %r2
   %r3 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_38)
-  %r4 = ptrtoint ptr @.str_38 to i64
+  call void @bs_inc_rc(ptr @.str_40)
+  %r4 = ptrtoint ptr @.str_40 to i64
   %r5 = call ptr @bs_list_push(ptr %r3, i64 %r4)
   store ptr %r5, ptr %r2
   %r6 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_39)
-  %r7 = ptrtoint ptr @.str_39 to i64
+  call void @bs_inc_rc(ptr @.str_41)
+  %r7 = ptrtoint ptr @.str_41 to i64
   %r8 = call ptr @bs_list_push(ptr %r6, i64 %r7)
   store ptr %r8, ptr %r2
   %r9 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_40)
-  %r10 = ptrtoint ptr @.str_40 to i64
+  call void @bs_inc_rc(ptr @.str_42)
+  %r10 = ptrtoint ptr @.str_42 to i64
   %r11 = call ptr @bs_list_push(ptr %r9, i64 %r10)
   store ptr %r11, ptr %r2
   %r12 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_41)
-  %r13 = ptrtoint ptr @.str_41 to i64
+  call void @bs_inc_rc(ptr @.str_43)
+  %r13 = ptrtoint ptr @.str_43 to i64
   %r14 = call ptr @bs_list_push(ptr %r12, i64 %r13)
   store ptr %r14, ptr %r2
   %r15 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_42)
-  %r16 = ptrtoint ptr @.str_42 to i64
+  call void @bs_inc_rc(ptr @.str_44)
+  %r16 = ptrtoint ptr @.str_44 to i64
   %r17 = call ptr @bs_list_push(ptr %r15, i64 %r16)
   store ptr %r17, ptr %r2
   %r18 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_43)
-  %r19 = ptrtoint ptr @.str_43 to i64
+  call void @bs_inc_rc(ptr @.str_45)
+  %r19 = ptrtoint ptr @.str_45 to i64
   %r20 = call ptr @bs_list_push(ptr %r18, i64 %r19)
   store ptr %r20, ptr %r2
   %r21 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_44)
-  %r22 = ptrtoint ptr @.str_44 to i64
+  call void @bs_inc_rc(ptr @.str_46)
+  %r22 = ptrtoint ptr @.str_46 to i64
   %r23 = call ptr @bs_list_push(ptr %r21, i64 %r22)
   store ptr %r23, ptr %r2
   %r24 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_45)
-  %r25 = ptrtoint ptr @.str_45 to i64
+  call void @bs_inc_rc(ptr @.str_47)
+  %r25 = ptrtoint ptr @.str_47 to i64
   %r26 = call ptr @bs_list_push(ptr %r24, i64 %r25)
   store ptr %r26, ptr %r2
   %r27 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_46)
-  %r28 = ptrtoint ptr @.str_46 to i64
+  call void @bs_inc_rc(ptr @.str_48)
+  %r28 = ptrtoint ptr @.str_48 to i64
   %r29 = call ptr @bs_list_push(ptr %r27, i64 %r28)
   store ptr %r29, ptr %r2
   %r30 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_47)
-  %r31 = ptrtoint ptr @.str_47 to i64
+  call void @bs_inc_rc(ptr @.str_49)
+  %r31 = ptrtoint ptr @.str_49 to i64
   %r32 = call ptr @bs_list_push(ptr %r30, i64 %r31)
   store ptr %r32, ptr %r2
   %r33 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_48)
-  %r34 = ptrtoint ptr @.str_48 to i64
+  call void @bs_inc_rc(ptr @.str_50)
+  %r34 = ptrtoint ptr @.str_50 to i64
   %r35 = call ptr @bs_list_push(ptr %r33, i64 %r34)
   store ptr %r35, ptr %r2
   %r36 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_49)
-  %r37 = ptrtoint ptr @.str_49 to i64
+  call void @bs_inc_rc(ptr @.str_51)
+  %r37 = ptrtoint ptr @.str_51 to i64
   %r38 = call ptr @bs_list_push(ptr %r36, i64 %r37)
   store ptr %r38, ptr %r2
   %r39 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_50)
-  %r40 = ptrtoint ptr @.str_50 to i64
+  call void @bs_inc_rc(ptr @.str_52)
+  %r40 = ptrtoint ptr @.str_52 to i64
   %r41 = call ptr @bs_list_push(ptr %r39, i64 %r40)
   store ptr %r41, ptr %r2
   %r42 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_51)
-  %r43 = ptrtoint ptr @.str_51 to i64
+  call void @bs_inc_rc(ptr @.str_53)
+  %r43 = ptrtoint ptr @.str_53 to i64
   %r44 = call ptr @bs_list_push(ptr %r42, i64 %r43)
   store ptr %r44, ptr %r2
   %r45 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_52)
-  %r46 = ptrtoint ptr @.str_52 to i64
+  call void @bs_inc_rc(ptr @.str_54)
+  %r46 = ptrtoint ptr @.str_54 to i64
   %r47 = call ptr @bs_list_push(ptr %r45, i64 %r46)
   store ptr %r47, ptr %r2
   %r48 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_53)
-  %r49 = ptrtoint ptr @.str_53 to i64
+  call void @bs_inc_rc(ptr @.str_55)
+  %r49 = ptrtoint ptr @.str_55 to i64
   %r50 = call ptr @bs_list_push(ptr %r48, i64 %r49)
   store ptr %r50, ptr %r2
   %r51 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_54)
-  %r52 = ptrtoint ptr @.str_54 to i64
+  call void @bs_inc_rc(ptr @.str_56)
+  %r52 = ptrtoint ptr @.str_56 to i64
   %r53 = call ptr @bs_list_push(ptr %r51, i64 %r52)
   store ptr %r53, ptr %r2
   %r54 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_55)
-  %r55 = ptrtoint ptr @.str_55 to i64
+  call void @bs_inc_rc(ptr @.str_57)
+  %r55 = ptrtoint ptr @.str_57 to i64
   %r56 = call ptr @bs_list_push(ptr %r54, i64 %r55)
   store ptr %r56, ptr %r2
   %r57 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_56)
-  %r58 = ptrtoint ptr @.str_56 to i64
+  call void @bs_inc_rc(ptr @.str_58)
+  %r58 = ptrtoint ptr @.str_58 to i64
   %r59 = call ptr @bs_list_push(ptr %r57, i64 %r58)
   store ptr %r59, ptr %r2
   %r60 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_57)
-  %r61 = ptrtoint ptr @.str_57 to i64
+  call void @bs_inc_rc(ptr @.str_59)
+  %r61 = ptrtoint ptr @.str_59 to i64
   %r62 = call ptr @bs_list_push(ptr %r60, i64 %r61)
   store ptr %r62, ptr %r2
   %r63 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_58)
-  %r64 = ptrtoint ptr @.str_58 to i64
+  call void @bs_inc_rc(ptr @.str_60)
+  %r64 = ptrtoint ptr @.str_60 to i64
   %r65 = call ptr @bs_list_push(ptr %r63, i64 %r64)
   store ptr %r65, ptr %r2
   %r66 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_59)
-  %r67 = ptrtoint ptr @.str_59 to i64
+  call void @bs_inc_rc(ptr @.str_61)
+  %r67 = ptrtoint ptr @.str_61 to i64
   %r68 = call ptr @bs_list_push(ptr %r66, i64 %r67)
   store ptr %r68, ptr %r2
   %r69 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_60)
-  %r70 = ptrtoint ptr @.str_60 to i64
+  call void @bs_inc_rc(ptr @.str_62)
+  %r70 = ptrtoint ptr @.str_62 to i64
   %r71 = call ptr @bs_list_push(ptr %r69, i64 %r70)
   store ptr %r71, ptr %r2
   %r72 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_61)
-  %r73 = ptrtoint ptr @.str_61 to i64
+  call void @bs_inc_rc(ptr @.str_63)
+  %r73 = ptrtoint ptr @.str_63 to i64
   %r74 = call ptr @bs_list_push(ptr %r72, i64 %r73)
   store ptr %r74, ptr %r2
   %r75 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_62)
-  %r76 = ptrtoint ptr @.str_62 to i64
+  call void @bs_inc_rc(ptr @.str_64)
+  %r76 = ptrtoint ptr @.str_64 to i64
   %r77 = call ptr @bs_list_push(ptr %r75, i64 %r76)
   store ptr %r77, ptr %r2
   %r78 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_63)
-  %r79 = ptrtoint ptr @.str_63 to i64
+  call void @bs_inc_rc(ptr @.str_65)
+  %r79 = ptrtoint ptr @.str_65 to i64
   %r80 = call ptr @bs_list_push(ptr %r78, i64 %r79)
   store ptr %r80, ptr %r2
   %r81 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_64)
-  %r82 = ptrtoint ptr @.str_64 to i64
+  call void @bs_inc_rc(ptr @.str_66)
+  %r82 = ptrtoint ptr @.str_66 to i64
   %r83 = call ptr @bs_list_push(ptr %r81, i64 %r82)
   store ptr %r83, ptr %r2
   %r84 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_65)
-  %r85 = ptrtoint ptr @.str_65 to i64
+  call void @bs_inc_rc(ptr @.str_67)
+  %r85 = ptrtoint ptr @.str_67 to i64
   %r86 = call ptr @bs_list_push(ptr %r84, i64 %r85)
   store ptr %r86, ptr %r2
   %r87 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_66)
-  %r88 = ptrtoint ptr @.str_66 to i64
+  call void @bs_inc_rc(ptr @.str_68)
+  %r88 = ptrtoint ptr @.str_68 to i64
   %r89 = call ptr @bs_list_push(ptr %r87, i64 %r88)
   store ptr %r89, ptr %r2
   %r90 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_67)
-  %r91 = ptrtoint ptr @.str_67 to i64
+  call void @bs_inc_rc(ptr @.str_69)
+  %r91 = ptrtoint ptr @.str_69 to i64
   %r92 = call ptr @bs_list_push(ptr %r90, i64 %r91)
   store ptr %r92, ptr %r2
   %r93 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_68)
-  %r94 = ptrtoint ptr @.str_68 to i64
+  call void @bs_inc_rc(ptr @.str_70)
+  %r94 = ptrtoint ptr @.str_70 to i64
   %r95 = call ptr @bs_list_push(ptr %r93, i64 %r94)
   store ptr %r95, ptr %r2
   %r96 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_69)
-  %r97 = ptrtoint ptr @.str_69 to i64
+  call void @bs_inc_rc(ptr @.str_71)
+  %r97 = ptrtoint ptr @.str_71 to i64
   %r98 = call ptr @bs_list_push(ptr %r96, i64 %r97)
   store ptr %r98, ptr %r2
   %r99 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_70)
-  %r100 = ptrtoint ptr @.str_70 to i64
+  call void @bs_inc_rc(ptr @.str_72)
+  %r100 = ptrtoint ptr @.str_72 to i64
   %r101 = call ptr @bs_list_push(ptr %r99, i64 %r100)
   store ptr %r101, ptr %r2
   %r102 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_71)
-  %r103 = ptrtoint ptr @.str_71 to i64
+  call void @bs_inc_rc(ptr @.str_73)
+  %r103 = ptrtoint ptr @.str_73 to i64
   %r104 = call ptr @bs_list_push(ptr %r102, i64 %r103)
   store ptr %r104, ptr %r2
   %r105 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_72)
-  %r106 = ptrtoint ptr @.str_72 to i64
+  call void @bs_inc_rc(ptr @.str_74)
+  %r106 = ptrtoint ptr @.str_74 to i64
   %r107 = call ptr @bs_list_push(ptr %r105, i64 %r106)
   store ptr %r107, ptr %r2
   %r108 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_73)
-  %r109 = ptrtoint ptr @.str_73 to i64
+  call void @bs_inc_rc(ptr @.str_75)
+  %r109 = ptrtoint ptr @.str_75 to i64
   %r110 = call ptr @bs_list_push(ptr %r108, i64 %r109)
   store ptr %r110, ptr %r2
   %r111 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_74)
-  %r112 = ptrtoint ptr @.str_74 to i64
+  call void @bs_inc_rc(ptr @.str_76)
+  %r112 = ptrtoint ptr @.str_76 to i64
   %r113 = call ptr @bs_list_push(ptr %r111, i64 %r112)
   store ptr %r113, ptr %r2
   %r114 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_75)
-  %r115 = ptrtoint ptr @.str_75 to i64
+  call void @bs_inc_rc(ptr @.str_77)
+  %r115 = ptrtoint ptr @.str_77 to i64
   %r116 = call ptr @bs_list_push(ptr %r114, i64 %r115)
   store ptr %r116, ptr %r2
   %r117 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_76)
-  %r118 = ptrtoint ptr @.str_76 to i64
+  call void @bs_inc_rc(ptr @.str_78)
+  %r118 = ptrtoint ptr @.str_78 to i64
   %r119 = call ptr @bs_list_push(ptr %r117, i64 %r118)
   store ptr %r119, ptr %r2
   %r120 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_77)
-  %r121 = ptrtoint ptr @.str_77 to i64
+  call void @bs_inc_rc(ptr @.str_79)
+  %r121 = ptrtoint ptr @.str_79 to i64
   %r122 = call ptr @bs_list_push(ptr %r120, i64 %r121)
   store ptr %r122, ptr %r2
   %r123 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_78)
-  %r124 = ptrtoint ptr @.str_78 to i64
+  call void @bs_inc_rc(ptr @.str_80)
+  %r124 = ptrtoint ptr @.str_80 to i64
   %r125 = call ptr @bs_list_push(ptr %r123, i64 %r124)
   store ptr %r125, ptr %r2
   %r126 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_79)
-  %r127 = ptrtoint ptr @.str_79 to i64
+  call void @bs_inc_rc(ptr @.str_81)
+  %r127 = ptrtoint ptr @.str_81 to i64
   %r128 = call ptr @bs_list_push(ptr %r126, i64 %r127)
   store ptr %r128, ptr %r2
   %r129 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_80)
-  %r130 = ptrtoint ptr @.str_80 to i64
+  call void @bs_inc_rc(ptr @.str_82)
+  %r130 = ptrtoint ptr @.str_82 to i64
   %r131 = call ptr @bs_list_push(ptr %r129, i64 %r130)
   store ptr %r131, ptr %r2
   %r132 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_81)
-  %r133 = ptrtoint ptr @.str_81 to i64
+  call void @bs_inc_rc(ptr @.str_83)
+  %r133 = ptrtoint ptr @.str_83 to i64
   %r134 = call ptr @bs_list_push(ptr %r132, i64 %r133)
   store ptr %r134, ptr %r2
   %r135 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_82)
-  %r136 = ptrtoint ptr @.str_82 to i64
+  call void @bs_inc_rc(ptr @.str_84)
+  %r136 = ptrtoint ptr @.str_84 to i64
   %r137 = call ptr @bs_list_push(ptr %r135, i64 %r136)
   store ptr %r137, ptr %r2
   %r138 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_83)
-  %r139 = ptrtoint ptr @.str_83 to i64
+  call void @bs_inc_rc(ptr @.str_85)
+  %r139 = ptrtoint ptr @.str_85 to i64
   %r140 = call ptr @bs_list_push(ptr %r138, i64 %r139)
   store ptr %r140, ptr %r2
   %r141 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_84)
-  %r142 = ptrtoint ptr @.str_84 to i64
+  call void @bs_inc_rc(ptr @.str_86)
+  %r142 = ptrtoint ptr @.str_86 to i64
   %r143 = call ptr @bs_list_push(ptr %r141, i64 %r142)
   store ptr %r143, ptr %r2
   %r144 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_85)
-  %r145 = ptrtoint ptr @.str_85 to i64
+  call void @bs_inc_rc(ptr @.str_87)
+  %r145 = ptrtoint ptr @.str_87 to i64
   %r146 = call ptr @bs_list_push(ptr %r144, i64 %r145)
   store ptr %r146, ptr %r2
   %r147 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_86)
-  %r148 = ptrtoint ptr @.str_86 to i64
+  call void @bs_inc_rc(ptr @.str_88)
+  %r148 = ptrtoint ptr @.str_88 to i64
   %r149 = call ptr @bs_list_push(ptr %r147, i64 %r148)
   store ptr %r149, ptr %r2
   %r150 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_87)
-  %r151 = ptrtoint ptr @.str_87 to i64
+  call void @bs_inc_rc(ptr @.str_89)
+  %r151 = ptrtoint ptr @.str_89 to i64
   %r152 = call ptr @bs_list_push(ptr %r150, i64 %r151)
   store ptr %r152, ptr %r2
   %r153 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_88)
-  %r154 = ptrtoint ptr @.str_88 to i64
+  call void @bs_inc_rc(ptr @.str_90)
+  %r154 = ptrtoint ptr @.str_90 to i64
   %r155 = call ptr @bs_list_push(ptr %r153, i64 %r154)
   store ptr %r155, ptr %r2
   %r156 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_89)
-  %r157 = ptrtoint ptr @.str_89 to i64
+  call void @bs_inc_rc(ptr @.str_91)
+  %r157 = ptrtoint ptr @.str_91 to i64
   %r158 = call ptr @bs_list_push(ptr %r156, i64 %r157)
   store ptr %r158, ptr %r2
   %r159 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_90)
-  %r160 = ptrtoint ptr @.str_90 to i64
+  call void @bs_inc_rc(ptr @.str_92)
+  %r160 = ptrtoint ptr @.str_92 to i64
   %r161 = call ptr @bs_list_push(ptr %r159, i64 %r160)
   store ptr %r161, ptr %r2
   %r162 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_91)
-  %r163 = ptrtoint ptr @.str_91 to i64
+  call void @bs_inc_rc(ptr @.str_93)
+  %r163 = ptrtoint ptr @.str_93 to i64
   %r164 = call ptr @bs_list_push(ptr %r162, i64 %r163)
   store ptr %r164, ptr %r2
   %r165 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_92)
-  %r166 = ptrtoint ptr @.str_92 to i64
+  call void @bs_inc_rc(ptr @.str_94)
+  %r166 = ptrtoint ptr @.str_94 to i64
   %r167 = call ptr @bs_list_push(ptr %r165, i64 %r166)
   store ptr %r167, ptr %r2
   %r168 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_93)
-  %r169 = ptrtoint ptr @.str_93 to i64
+  call void @bs_inc_rc(ptr @.str_95)
+  %r169 = ptrtoint ptr @.str_95 to i64
   %r170 = call ptr @bs_list_push(ptr %r168, i64 %r169)
   store ptr %r170, ptr %r2
   %r171 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_94)
-  %r172 = ptrtoint ptr @.str_94 to i64
+  call void @bs_inc_rc(ptr @.str_96)
+  %r172 = ptrtoint ptr @.str_96 to i64
   %r173 = call ptr @bs_list_push(ptr %r171, i64 %r172)
   store ptr %r173, ptr %r2
   %r174 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_95)
-  %r175 = ptrtoint ptr @.str_95 to i64
+  call void @bs_inc_rc(ptr @.str_97)
+  %r175 = ptrtoint ptr @.str_97 to i64
   %r176 = call ptr @bs_list_push(ptr %r174, i64 %r175)
   store ptr %r176, ptr %r2
   %r177 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_96)
-  %r178 = ptrtoint ptr @.str_96 to i64
+  call void @bs_inc_rc(ptr @.str_98)
+  %r178 = ptrtoint ptr @.str_98 to i64
   %r179 = call ptr @bs_list_push(ptr %r177, i64 %r178)
   store ptr %r179, ptr %r2
   %r180 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_97)
-  %r181 = ptrtoint ptr @.str_97 to i64
+  call void @bs_inc_rc(ptr @.str_99)
+  %r181 = ptrtoint ptr @.str_99 to i64
   %r182 = call ptr @bs_list_push(ptr %r180, i64 %r181)
   store ptr %r182, ptr %r2
   %r183 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_98)
-  %r184 = ptrtoint ptr @.str_98 to i64
+  call void @bs_inc_rc(ptr @.str_100)
+  %r184 = ptrtoint ptr @.str_100 to i64
   %r185 = call ptr @bs_list_push(ptr %r183, i64 %r184)
   store ptr %r185, ptr %r2
   %r186 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_99)
-  %r187 = ptrtoint ptr @.str_99 to i64
+  call void @bs_inc_rc(ptr @.str_101)
+  %r187 = ptrtoint ptr @.str_101 to i64
   %r188 = call ptr @bs_list_push(ptr %r186, i64 %r187)
   store ptr %r188, ptr %r2
   %r189 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_100)
-  %r190 = ptrtoint ptr @.str_100 to i64
+  call void @bs_inc_rc(ptr @.str_102)
+  %r190 = ptrtoint ptr @.str_102 to i64
   %r191 = call ptr @bs_list_push(ptr %r189, i64 %r190)
   store ptr %r191, ptr %r2
   %r192 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_101)
-  %r193 = ptrtoint ptr @.str_101 to i64
+  call void @bs_inc_rc(ptr @.str_103)
+  %r193 = ptrtoint ptr @.str_103 to i64
   %r194 = call ptr @bs_list_push(ptr %r192, i64 %r193)
   store ptr %r194, ptr %r2
   %r195 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_102)
-  %r196 = ptrtoint ptr @.str_102 to i64
+  call void @bs_inc_rc(ptr @.str_104)
+  %r196 = ptrtoint ptr @.str_104 to i64
   %r197 = call ptr @bs_list_push(ptr %r195, i64 %r196)
   store ptr %r197, ptr %r2
   %r198 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_103)
-  %r199 = ptrtoint ptr @.str_103 to i64
+  call void @bs_inc_rc(ptr @.str_105)
+  %r199 = ptrtoint ptr @.str_105 to i64
   %r200 = call ptr @bs_list_push(ptr %r198, i64 %r199)
   store ptr %r200, ptr %r2
   %r201 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_104)
-  %r202 = ptrtoint ptr @.str_104 to i64
+  call void @bs_inc_rc(ptr @.str_106)
+  %r202 = ptrtoint ptr @.str_106 to i64
   %r203 = call ptr @bs_list_push(ptr %r201, i64 %r202)
   store ptr %r203, ptr %r2
   %r204 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_105)
-  %r205 = ptrtoint ptr @.str_105 to i64
+  call void @bs_inc_rc(ptr @.str_107)
+  %r205 = ptrtoint ptr @.str_107 to i64
   %r206 = call ptr @bs_list_push(ptr %r204, i64 %r205)
   store ptr %r206, ptr %r2
   %r207 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_106)
-  %r208 = ptrtoint ptr @.str_106 to i64
+  call void @bs_inc_rc(ptr @.str_108)
+  %r208 = ptrtoint ptr @.str_108 to i64
   %r209 = call ptr @bs_list_push(ptr %r207, i64 %r208)
   store ptr %r209, ptr %r2
   %r210 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_107)
-  %r211 = ptrtoint ptr @.str_107 to i64
+  call void @bs_inc_rc(ptr @.str_109)
+  %r211 = ptrtoint ptr @.str_109 to i64
   %r212 = call ptr @bs_list_push(ptr %r210, i64 %r211)
   store ptr %r212, ptr %r2
   %r213 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_108)
-  %r214 = ptrtoint ptr @.str_108 to i64
+  call void @bs_inc_rc(ptr @.str_110)
+  %r214 = ptrtoint ptr @.str_110 to i64
   %r215 = call ptr @bs_list_push(ptr %r213, i64 %r214)
   store ptr %r215, ptr %r2
   %r216 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_109)
-  %r217 = ptrtoint ptr @.str_109 to i64
+  call void @bs_inc_rc(ptr @.str_111)
+  %r217 = ptrtoint ptr @.str_111 to i64
   %r218 = call ptr @bs_list_push(ptr %r216, i64 %r217)
   store ptr %r218, ptr %r2
   %r219 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_110)
-  %r220 = ptrtoint ptr @.str_110 to i64
+  call void @bs_inc_rc(ptr @.str_112)
+  %r220 = ptrtoint ptr @.str_112 to i64
   %r221 = call ptr @bs_list_push(ptr %r219, i64 %r220)
   store ptr %r221, ptr %r2
   %r222 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_111)
-  %r223 = ptrtoint ptr @.str_111 to i64
+  call void @bs_inc_rc(ptr @.str_113)
+  %r223 = ptrtoint ptr @.str_113 to i64
   %r224 = call ptr @bs_list_push(ptr %r222, i64 %r223)
   store ptr %r224, ptr %r2
   %r225 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_112)
-  %r226 = ptrtoint ptr @.str_112 to i64
+  call void @bs_inc_rc(ptr @.str_114)
+  %r226 = ptrtoint ptr @.str_114 to i64
   %r227 = call ptr @bs_list_push(ptr %r225, i64 %r226)
   store ptr %r227, ptr %r2
   %r228 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_113)
-  %r229 = ptrtoint ptr @.str_113 to i64
+  call void @bs_inc_rc(ptr @.str_115)
+  %r229 = ptrtoint ptr @.str_115 to i64
   %r230 = call ptr @bs_list_push(ptr %r228, i64 %r229)
   store ptr %r230, ptr %r2
   %r231 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_114)
-  %r232 = ptrtoint ptr @.str_114 to i64
+  call void @bs_inc_rc(ptr @.str_116)
+  %r232 = ptrtoint ptr @.str_116 to i64
   %r233 = call ptr @bs_list_push(ptr %r231, i64 %r232)
   store ptr %r233, ptr %r2
   %r234 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_115)
-  %r235 = ptrtoint ptr @.str_115 to i64
+  call void @bs_inc_rc(ptr @.str_117)
+  %r235 = ptrtoint ptr @.str_117 to i64
   %r236 = call ptr @bs_list_push(ptr %r234, i64 %r235)
   store ptr %r236, ptr %r2
   %r237 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_116)
-  %r238 = ptrtoint ptr @.str_116 to i64
+  call void @bs_inc_rc(ptr @.str_118)
+  %r238 = ptrtoint ptr @.str_118 to i64
   %r239 = call ptr @bs_list_push(ptr %r237, i64 %r238)
   store ptr %r239, ptr %r2
   %r240 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_117)
-  %r241 = ptrtoint ptr @.str_117 to i64
+  call void @bs_inc_rc(ptr @.str_119)
+  %r241 = ptrtoint ptr @.str_119 to i64
   %r242 = call ptr @bs_list_push(ptr %r240, i64 %r241)
   store ptr %r242, ptr %r2
   %r243 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_118)
-  %r244 = ptrtoint ptr @.str_118 to i64
+  call void @bs_inc_rc(ptr @.str_120)
+  %r244 = ptrtoint ptr @.str_120 to i64
   %r245 = call ptr @bs_list_push(ptr %r243, i64 %r244)
   store ptr %r245, ptr %r2
   %r246 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_119)
-  %r247 = ptrtoint ptr @.str_119 to i64
+  call void @bs_inc_rc(ptr @.str_121)
+  %r247 = ptrtoint ptr @.str_121 to i64
   %r248 = call ptr @bs_list_push(ptr %r246, i64 %r247)
   store ptr %r248, ptr %r2
   %r249 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_120)
-  %r250 = ptrtoint ptr @.str_120 to i64
+  call void @bs_inc_rc(ptr @.str_122)
+  %r250 = ptrtoint ptr @.str_122 to i64
   %r251 = call ptr @bs_list_push(ptr %r249, i64 %r250)
   store ptr %r251, ptr %r2
   %r252 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_121)
-  %r253 = ptrtoint ptr @.str_121 to i64
+  call void @bs_inc_rc(ptr @.str_123)
+  %r253 = ptrtoint ptr @.str_123 to i64
   %r254 = call ptr @bs_list_push(ptr %r252, i64 %r253)
   store ptr %r254, ptr %r2
   %r255 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_122)
-  %r256 = ptrtoint ptr @.str_122 to i64
+  call void @bs_inc_rc(ptr @.str_124)
+  %r256 = ptrtoint ptr @.str_124 to i64
   %r257 = call ptr @bs_list_push(ptr %r255, i64 %r256)
   store ptr %r257, ptr %r2
   %r258 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_123)
-  %r259 = ptrtoint ptr @.str_123 to i64
+  call void @bs_inc_rc(ptr @.str_125)
+  %r259 = ptrtoint ptr @.str_125 to i64
   %r260 = call ptr @bs_list_push(ptr %r258, i64 %r259)
   store ptr %r260, ptr %r2
   %r261 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_124)
-  %r262 = ptrtoint ptr @.str_124 to i64
+  call void @bs_inc_rc(ptr @.str_126)
+  %r262 = ptrtoint ptr @.str_126 to i64
   %r263 = call ptr @bs_list_push(ptr %r261, i64 %r262)
   store ptr %r263, ptr %r2
   %r264 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_125)
-  %r265 = ptrtoint ptr @.str_125 to i64
+  call void @bs_inc_rc(ptr @.str_127)
+  %r265 = ptrtoint ptr @.str_127 to i64
   %r266 = call ptr @bs_list_push(ptr %r264, i64 %r265)
   store ptr %r266, ptr %r2
   %r267 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_126)
-  %r268 = ptrtoint ptr @.str_126 to i64
+  call void @bs_inc_rc(ptr @.str_128)
+  %r268 = ptrtoint ptr @.str_128 to i64
   %r269 = call ptr @bs_list_push(ptr %r267, i64 %r268)
   store ptr %r269, ptr %r2
   %r270 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_127)
-  %r271 = ptrtoint ptr @.str_127 to i64
+  call void @bs_inc_rc(ptr @.str_129)
+  %r271 = ptrtoint ptr @.str_129 to i64
   %r272 = call ptr @bs_list_push(ptr %r270, i64 %r271)
   store ptr %r272, ptr %r2
   %r273 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_128)
-  %r274 = ptrtoint ptr @.str_128 to i64
+  call void @bs_inc_rc(ptr @.str_130)
+  %r274 = ptrtoint ptr @.str_130 to i64
   %r275 = call ptr @bs_list_push(ptr %r273, i64 %r274)
   store ptr %r275, ptr %r2
   %r276 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_129)
-  %r277 = ptrtoint ptr @.str_129 to i64
+  call void @bs_inc_rc(ptr @.str_131)
+  %r277 = ptrtoint ptr @.str_131 to i64
   %r278 = call ptr @bs_list_push(ptr %r276, i64 %r277)
   store ptr %r278, ptr %r2
   %r279 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_130)
-  %r280 = ptrtoint ptr @.str_130 to i64
+  call void @bs_inc_rc(ptr @.str_132)
+  %r280 = ptrtoint ptr @.str_132 to i64
   %r281 = call ptr @bs_list_push(ptr %r279, i64 %r280)
   store ptr %r281, ptr %r2
   %r282 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_131)
-  %r283 = ptrtoint ptr @.str_131 to i64
+  call void @bs_inc_rc(ptr @.str_133)
+  %r283 = ptrtoint ptr @.str_133 to i64
   %r284 = call ptr @bs_list_push(ptr %r282, i64 %r283)
   store ptr %r284, ptr %r2
   %r285 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_132)
-  %r286 = ptrtoint ptr @.str_132 to i64
+  call void @bs_inc_rc(ptr @.str_134)
+  %r286 = ptrtoint ptr @.str_134 to i64
   %r287 = call ptr @bs_list_push(ptr %r285, i64 %r286)
   store ptr %r287, ptr %r2
   %r288 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_133)
-  %r289 = ptrtoint ptr @.str_133 to i64
+  call void @bs_inc_rc(ptr @.str_135)
+  %r289 = ptrtoint ptr @.str_135 to i64
   %r290 = call ptr @bs_list_push(ptr %r288, i64 %r289)
   store ptr %r290, ptr %r2
   %r291 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_134)
-  %r292 = ptrtoint ptr @.str_134 to i64
+  call void @bs_inc_rc(ptr @.str_136)
+  %r292 = ptrtoint ptr @.str_136 to i64
   %r293 = call ptr @bs_list_push(ptr %r291, i64 %r292)
   store ptr %r293, ptr %r2
   %r294 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_135)
-  %r295 = ptrtoint ptr @.str_135 to i64
+  call void @bs_inc_rc(ptr @.str_137)
+  %r295 = ptrtoint ptr @.str_137 to i64
   %r296 = call ptr @bs_list_push(ptr %r294, i64 %r295)
   store ptr %r296, ptr %r2
   %r297 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_136)
-  %r298 = ptrtoint ptr @.str_136 to i64
+  call void @bs_inc_rc(ptr @.str_138)
+  %r298 = ptrtoint ptr @.str_138 to i64
   %r299 = call ptr @bs_list_push(ptr %r297, i64 %r298)
   store ptr %r299, ptr %r2
   %r300 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_137)
-  %r301 = ptrtoint ptr @.str_137 to i64
+  call void @bs_inc_rc(ptr @.str_139)
+  %r301 = ptrtoint ptr @.str_139 to i64
   %r302 = call ptr @bs_list_push(ptr %r300, i64 %r301)
   store ptr %r302, ptr %r2
   %r303 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_138)
-  %r304 = ptrtoint ptr @.str_138 to i64
+  call void @bs_inc_rc(ptr @.str_140)
+  %r304 = ptrtoint ptr @.str_140 to i64
   %r305 = call ptr @bs_list_push(ptr %r303, i64 %r304)
   store ptr %r305, ptr %r2
   %r306 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_139)
-  %r307 = ptrtoint ptr @.str_139 to i64
+  call void @bs_inc_rc(ptr @.str_141)
+  %r307 = ptrtoint ptr @.str_141 to i64
   %r308 = call ptr @bs_list_push(ptr %r306, i64 %r307)
   store ptr %r308, ptr %r2
   %r309 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_140)
-  %r310 = ptrtoint ptr @.str_140 to i64
+  call void @bs_inc_rc(ptr @.str_142)
+  %r310 = ptrtoint ptr @.str_142 to i64
   %r311 = call ptr @bs_list_push(ptr %r309, i64 %r310)
   store ptr %r311, ptr %r2
   %r312 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_141)
-  %r313 = ptrtoint ptr @.str_141 to i64
+  call void @bs_inc_rc(ptr @.str_143)
+  %r313 = ptrtoint ptr @.str_143 to i64
   %r314 = call ptr @bs_list_push(ptr %r312, i64 %r313)
   store ptr %r314, ptr %r2
   %r315 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_142)
-  %r316 = ptrtoint ptr @.str_142 to i64
+  call void @bs_inc_rc(ptr @.str_144)
+  %r316 = ptrtoint ptr @.str_144 to i64
   %r317 = call ptr @bs_list_push(ptr %r315, i64 %r316)
   store ptr %r317, ptr %r2
   %r318 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_143)
-  %r319 = ptrtoint ptr @.str_143 to i64
+  call void @bs_inc_rc(ptr @.str_145)
+  %r319 = ptrtoint ptr @.str_145 to i64
   %r320 = call ptr @bs_list_push(ptr %r318, i64 %r319)
   store ptr %r320, ptr %r2
   %r321 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_144)
-  %r322 = ptrtoint ptr @.str_144 to i64
+  call void @bs_inc_rc(ptr @.str_146)
+  %r322 = ptrtoint ptr @.str_146 to i64
   %r323 = call ptr @bs_list_push(ptr %r321, i64 %r322)
   store ptr %r323, ptr %r2
   %r324 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_145)
-  %r325 = ptrtoint ptr @.str_145 to i64
+  call void @bs_inc_rc(ptr @.str_147)
+  %r325 = ptrtoint ptr @.str_147 to i64
   %r326 = call ptr @bs_list_push(ptr %r324, i64 %r325)
   store ptr %r326, ptr %r2
   %r327 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_146)
-  %r328 = ptrtoint ptr @.str_146 to i64
+  call void @bs_inc_rc(ptr @.str_148)
+  %r328 = ptrtoint ptr @.str_148 to i64
   %r329 = call ptr @bs_list_push(ptr %r327, i64 %r328)
   store ptr %r329, ptr %r2
   %r330 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_147)
-  %r331 = ptrtoint ptr @.str_147 to i64
+  call void @bs_inc_rc(ptr @.str_149)
+  %r331 = ptrtoint ptr @.str_149 to i64
   %r332 = call ptr @bs_list_push(ptr %r330, i64 %r331)
   store ptr %r332, ptr %r2
   %r333 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_148)
-  %r334 = ptrtoint ptr @.str_148 to i64
+  call void @bs_inc_rc(ptr @.str_150)
+  %r334 = ptrtoint ptr @.str_150 to i64
   %r335 = call ptr @bs_list_push(ptr %r333, i64 %r334)
   store ptr %r335, ptr %r2
   %r336 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_149)
-  %r337 = ptrtoint ptr @.str_149 to i64
+  call void @bs_inc_rc(ptr @.str_151)
+  %r337 = ptrtoint ptr @.str_151 to i64
   %r338 = call ptr @bs_list_push(ptr %r336, i64 %r337)
   store ptr %r338, ptr %r2
   %r339 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_150)
-  %r340 = ptrtoint ptr @.str_150 to i64
+  call void @bs_inc_rc(ptr @.str_152)
+  %r340 = ptrtoint ptr @.str_152 to i64
   %r341 = call ptr @bs_list_push(ptr %r339, i64 %r340)
   store ptr %r341, ptr %r2
   %r342 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_151)
-  %r343 = ptrtoint ptr @.str_151 to i64
+  call void @bs_inc_rc(ptr @.str_153)
+  %r343 = ptrtoint ptr @.str_153 to i64
   %r344 = call ptr @bs_list_push(ptr %r342, i64 %r343)
   store ptr %r344, ptr %r2
   %r345 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_152)
-  %r346 = ptrtoint ptr @.str_152 to i64
+  call void @bs_inc_rc(ptr @.str_154)
+  %r346 = ptrtoint ptr @.str_154 to i64
   %r347 = call ptr @bs_list_push(ptr %r345, i64 %r346)
   store ptr %r347, ptr %r2
   %r348 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_153)
-  %r349 = ptrtoint ptr @.str_153 to i64
+  call void @bs_inc_rc(ptr @.str_155)
+  %r349 = ptrtoint ptr @.str_155 to i64
   %r350 = call ptr @bs_list_push(ptr %r348, i64 %r349)
   store ptr %r350, ptr %r2
   %r351 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_154)
-  %r352 = ptrtoint ptr @.str_154 to i64
+  call void @bs_inc_rc(ptr @.str_156)
+  %r352 = ptrtoint ptr @.str_156 to i64
   %r353 = call ptr @bs_list_push(ptr %r351, i64 %r352)
   store ptr %r353, ptr %r2
   %r354 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_155)
-  %r355 = ptrtoint ptr @.str_155 to i64
+  call void @bs_inc_rc(ptr @.str_157)
+  %r355 = ptrtoint ptr @.str_157 to i64
   %r356 = call ptr @bs_list_push(ptr %r354, i64 %r355)
   store ptr %r356, ptr %r2
   %r357 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_156)
-  %r358 = ptrtoint ptr @.str_156 to i64
+  call void @bs_inc_rc(ptr @.str_158)
+  %r358 = ptrtoint ptr @.str_158 to i64
   %r359 = call ptr @bs_list_push(ptr %r357, i64 %r358)
   store ptr %r359, ptr %r2
   %r360 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_157)
-  %r361 = ptrtoint ptr @.str_157 to i64
+  call void @bs_inc_rc(ptr @.str_159)
+  %r361 = ptrtoint ptr @.str_159 to i64
   %r362 = call ptr @bs_list_push(ptr %r360, i64 %r361)
   store ptr %r362, ptr %r2
   %r363 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_158)
-  %r364 = ptrtoint ptr @.str_158 to i64
+  call void @bs_inc_rc(ptr @.str_160)
+  %r364 = ptrtoint ptr @.str_160 to i64
   %r365 = call ptr @bs_list_push(ptr %r363, i64 %r364)
   store ptr %r365, ptr %r2
   %r366 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_159)
-  %r367 = ptrtoint ptr @.str_159 to i64
+  call void @bs_inc_rc(ptr @.str_161)
+  %r367 = ptrtoint ptr @.str_161 to i64
   %r368 = call ptr @bs_list_push(ptr %r366, i64 %r367)
   store ptr %r368, ptr %r2
   %r369 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_160)
-  %r370 = ptrtoint ptr @.str_160 to i64
+  call void @bs_inc_rc(ptr @.str_162)
+  %r370 = ptrtoint ptr @.str_162 to i64
   %r371 = call ptr @bs_list_push(ptr %r369, i64 %r370)
   store ptr %r371, ptr %r2
   %r372 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_161)
-  %r373 = ptrtoint ptr @.str_161 to i64
+  call void @bs_inc_rc(ptr @.str_163)
+  %r373 = ptrtoint ptr @.str_163 to i64
   %r374 = call ptr @bs_list_push(ptr %r372, i64 %r373)
   store ptr %r374, ptr %r2
   %r375 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_162)
-  %r376 = ptrtoint ptr @.str_162 to i64
+  call void @bs_inc_rc(ptr @.str_164)
+  %r376 = ptrtoint ptr @.str_164 to i64
   %r377 = call ptr @bs_list_push(ptr %r375, i64 %r376)
   store ptr %r377, ptr %r2
   %r378 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_163)
-  %r379 = ptrtoint ptr @.str_163 to i64
+  call void @bs_inc_rc(ptr @.str_165)
+  %r379 = ptrtoint ptr @.str_165 to i64
   %r380 = call ptr @bs_list_push(ptr %r378, i64 %r379)
   store ptr %r380, ptr %r2
   %r381 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_164)
-  %r382 = ptrtoint ptr @.str_164 to i64
+  call void @bs_inc_rc(ptr @.str_166)
+  %r382 = ptrtoint ptr @.str_166 to i64
   %r383 = call ptr @bs_list_push(ptr %r381, i64 %r382)
   store ptr %r383, ptr %r2
   %r384 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_165)
-  %r385 = ptrtoint ptr @.str_165 to i64
+  call void @bs_inc_rc(ptr @.str_167)
+  %r385 = ptrtoint ptr @.str_167 to i64
   %r386 = call ptr @bs_list_push(ptr %r384, i64 %r385)
   store ptr %r386, ptr %r2
   %r387 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_166)
-  %r388 = ptrtoint ptr @.str_166 to i64
+  call void @bs_inc_rc(ptr @.str_168)
+  %r388 = ptrtoint ptr @.str_168 to i64
   %r389 = call ptr @bs_list_push(ptr %r387, i64 %r388)
   store ptr %r389, ptr %r2
   %r390 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_167)
-  %r391 = ptrtoint ptr @.str_167 to i64
+  call void @bs_inc_rc(ptr @.str_169)
+  %r391 = ptrtoint ptr @.str_169 to i64
   %r392 = call ptr @bs_list_push(ptr %r390, i64 %r391)
   store ptr %r392, ptr %r2
   %r393 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_168)
-  %r394 = ptrtoint ptr @.str_168 to i64
+  call void @bs_inc_rc(ptr @.str_170)
+  %r394 = ptrtoint ptr @.str_170 to i64
   %r395 = call ptr @bs_list_push(ptr %r393, i64 %r394)
   store ptr %r395, ptr %r2
   %r396 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_169)
-  %r397 = ptrtoint ptr @.str_169 to i64
+  call void @bs_inc_rc(ptr @.str_171)
+  %r397 = ptrtoint ptr @.str_171 to i64
   %r398 = call ptr @bs_list_push(ptr %r396, i64 %r397)
   store ptr %r398, ptr %r2
   %r399 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_170)
-  %r400 = ptrtoint ptr @.str_170 to i64
+  call void @bs_inc_rc(ptr @.str_172)
+  %r400 = ptrtoint ptr @.str_172 to i64
   %r401 = call ptr @bs_list_push(ptr %r399, i64 %r400)
   store ptr %r401, ptr %r2
   %r402 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_171)
-  %r403 = ptrtoint ptr @.str_171 to i64
+  call void @bs_inc_rc(ptr @.str_173)
+  %r403 = ptrtoint ptr @.str_173 to i64
   %r404 = call ptr @bs_list_push(ptr %r402, i64 %r403)
   store ptr %r404, ptr %r2
   %r405 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_172)
-  %r406 = ptrtoint ptr @.str_172 to i64
+  call void @bs_inc_rc(ptr @.str_174)
+  %r406 = ptrtoint ptr @.str_174 to i64
   %r407 = call ptr @bs_list_push(ptr %r405, i64 %r406)
   store ptr %r407, ptr %r2
   %r408 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_173)
-  %r409 = ptrtoint ptr @.str_173 to i64
+  call void @bs_inc_rc(ptr @.str_175)
+  %r409 = ptrtoint ptr @.str_175 to i64
   %r410 = call ptr @bs_list_push(ptr %r408, i64 %r409)
   store ptr %r410, ptr %r2
   %r411 = load ptr, ptr %r2
-  call void @bs_inc_rc(ptr @.str_174)
-  %r412 = ptrtoint ptr @.str_174 to i64
+  call void @bs_inc_rc(ptr @.str_176)
+  %r412 = ptrtoint ptr @.str_176 to i64
   %r413 = call ptr @bs_list_push(ptr %r411, i64 %r412)
   store ptr %r413, ptr %r2
   %r414 = load ptr, ptr %r2
-  %r415 = call ptr @bs_list_join(ptr %r414, ptr @.str_28)
-  %r416 = load ptr, ptr %r2
-  %r417 = icmp ne ptr %r416, %r415
-  br i1 %r417, label %arc_d_1, label %arc_s_2
+  call void @bs_inc_rc(ptr @.str_177)
+  %r415 = ptrtoint ptr @.str_177 to i64
+  %r416 = call ptr @bs_list_push(ptr %r414, i64 %r415)
+  store ptr %r416, ptr %r2
+  %r417 = load ptr, ptr %r2
+  %r418 = call ptr @bs_list_join(ptr %r417, ptr @.str_28)
+  %r419 = load ptr, ptr %r2
+  %r420 = icmp ne ptr %r419, %r418
+  br i1 %r420, label %arc_d_1, label %arc_s_2
 arc_d_1:
-  call void @bs_dec_rc(ptr %r416)
+  call void @bs_dec_rc(ptr %r419)
   br label %arc_s_2
 arc_s_2:
-  ret ptr %r415
+  ret ptr %r418
 }

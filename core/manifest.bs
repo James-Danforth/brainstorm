@@ -1,5 +1,6 @@
 pub type ManifestInfo {
   name: str
+  version: str
   entry: str
   cli: bool
   clock: bool
@@ -58,6 +59,7 @@ fn parse_str_array(raw: str) -> List<str> {
 
 pub fn parse_manifest(toml_text: str) -> ManifestInfo {
   let mut name = "app"
+  let mut version = "0.0.0"
   let mut entry = "boundaries/main.bs"
   let mut cli = false
   let mut clock = false
@@ -114,6 +116,8 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
     }
     if line.starts_with("name = ") {
       name = line.replace("name = ", "").replace("\"", "").trim()
+    } else if line.starts_with("version = ") {
+      version = line.replace("version = ", "").replace("\"", "").trim()
     } else if line.starts_with("entry = ") {
       entry = line.replace("entry = ", "").replace("\"", "").trim()
     } else if line == "cli = true" {
@@ -134,7 +138,7 @@ pub fn parse_manifest(toml_text: str) -> ManifestInfo {
       proc_cmds = parse_str_array(line)
     }
   }
-  ManifestInfo { name: name, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds, deps: deps }
+  ManifestInfo { name: name, version: version, entry: entry, cli: cli, clock: clock, net: net, fs_read: fs_read, fs_write: fs_write, env_vars: env_vars, http_hosts: http_hosts, proc_cmds: proc_cmds, deps: deps }
 }
 
 pub fn manifest_allows(m: ManifestInfo, cap: str) -> bool {
