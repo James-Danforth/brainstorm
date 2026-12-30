@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -36,7 +37,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang lld
 
-      - name: Bootstrap Stage-0 & Self-Host Stage-1 (Windows)
+      - name: Bootstrap Stage-0 -> Stage-1 -> Stage-2 (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -49,7 +50,13 @@ jobs:
           & $clang -O3 -Wno-override-module @lls runtime\bs_rt.c -o stage0.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\stage0.exe --project . check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           .\stage0.exe --project . build --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item "dist\brainstorm.exe" "stage1.exe" -Force
+          Remove-Item -Recurse -Force ".brainstorm\self_obj", ".brainstorm\self_ir" -ErrorAction SilentlyContinue
+          .\stage1.exe --project . build --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls")) {
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -62,16 +69,22 @@ jobs:
           Get-ChildItem "pkg\stdlib" -Recurse -Include ".brainstorm","dist" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path "pkg\*" -DestinationPath "${{ matrix.asset }}" -Force
 
-      - name: Bootstrap Stage-0 & Self-Host Stage-1 (Unix)
+      - name: Bootstrap Stage-0 -> Stage-1 -> Stage-2 (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$HOME/.brainstorm/runtime" "$HOME/.brainstorm/stdlib"
           cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
           cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
           clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -lm -lpthread -o stage0
           ./stage0 --project . check
           ./stage0 --project . build --release
+          BIN=$(ls dist/brainstorm* | head -n 1)
+          chmod +x "$BIN"
+          cp "$BIN" ./stage1
+          rm -rf .brainstorm/self_obj .brainstorm/self_ir
+          ./stage1 --project . build --release
           BIN=$(ls dist/brainstorm* | head -n 1)
           chmod +x "$BIN"
           for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls; do
