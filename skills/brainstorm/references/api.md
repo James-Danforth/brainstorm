@@ -128,6 +128,24 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
 
 ## First-Party External Packages (`[dependencies]`)
 
+## Tier 1 Language Features (`@derive(Json)`, Closures, `Channel`, `Task`, Interpolation)
+
+- **Full-expression string interpolation:** `"{Env.version()}"`, `"{1 + 2 * 3}"`, `"{(a + b) * 2}"`, `"{xs.len()}"`, `"{if ok { \"yes\" } else { \"no\" }}"` (literal JSON strings like `"{\"k\":\"v\"}"` remain untouched).
+- **`@derive(Json)` on `type` records:**
+  - Put `@derive(Json)` before `[pub] type Foo { ... }`.
+  - Generates `rec.to_json() -> str` and `Foo.from_json(raw: str) -> Option<Foo>`.
+  - Supports `str` (auto-escaped), `int`, `bool`, `float`, `List<str>`, `Option<T>`, and nested `@derive(Json)` records.
+- **Capturing closures & List higher-order methods:**
+  - Syntax: `|| expr`, `|| { stmts }`, `|x| expr`, `|a, b| expr`, `|x| { stmts }`.
+  - Captures outer locals automatically: `let add = |x| x + offset; add(5)`.
+  - List methods: `.map(|x| ...)`, `.filter(|x| ...)`, `.fold(init, |acc, x| ...)`, `.any(|x| ...)`, `.all(|x| ...)`, `.find(|x| ...) -> Option<T>`, `.each(|x| ...)`.
+- **Structured concurrency (`Channel<T>` & `Task<T>`):**
+  - `Channel.new() -> Channel<T>`: thread-safe growable FIFO queue.
+  - `ch.send(val) -> bool`, `ch.recv() -> Option<T>`, `ch.try_recv() -> Option<T>`, `ch.recv_timeout(ms: int) -> Option<T>`, `ch.close()`, `ch.len() -> int`.
+  - `Task.spawn(|| expr) -> Task<T>` (captures outer locals & channels), `t.await() -> T`, `t.await_timeout(ms: int) -> Option<T>`, `Task.all(tasks: List<Task<T>>) -> List<T>`, `Task.sleep_ms(ms: int)`.
+
+### External Packages
+
 External packages live in their own GitHub repos, are added under `[dependencies]` in `brainstorm.toml`, resolved via `brainstorm --project <dir> deps`, and import their pure `core/*.bs` modules under `<dep_key>.<module>`:
 
 - **`dag`** (`https://github.com/James-Danforth/brainstorm-dag`, `dag = { git = "https://github.com/James-Danforth/brainstorm-dag", tag = "v0.1.0" }`) — Pure O(V+E) immutable Directed Acyclic Graph library (`IntBuf`/`BitSet` backed):

@@ -26,6 +26,7 @@ pub type TypeDef {
   name: str
   type_params: List<str>
   fields: List<FieldDecl>
+  derives: List<str>
 }
 
 pub type VariantDecl {
@@ -63,7 +64,7 @@ pub enum Expr {
   ECoalesce(Expr, Expr)
   ETry(Expr)
   EPipe(Expr, Expr)
-  ELambda(str, Expr)
+  ELambda(List<str>, Expr)
   EIf(Expr, List<Stmt>, List<Stmt>)
   EMatch(Expr, List<str>, List<Expr>)
 }

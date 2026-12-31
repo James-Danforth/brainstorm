@@ -136,10 +136,47 @@ fn parse_primary(toks: List<Token>, pos: int) -> ExprRes {
     _ => {
     }
   }
-  if t == "|" && i + 2 < n && toks[i + 2].text == "|" {
-    let pname = toks[i + 1].text
-    let body = parse_expr(toks, i + 3)
-    return ExprRes { expr: Expr.ELambda(pname, body.expr), pos: body.pos }
+  if t == "||" {
+    let bpos = skip_nl(toks, i + 1)
+    let body = if bpos < n && toks[bpos].text == "{" {
+      let blk = parse_block(toks, bpos)
+      ExprRes { expr: Expr.EIf(Expr.EBool(true), blk.stmts, []), pos: blk.pos }
+    } else {
+      parse_expr(toks, bpos)
+    }
+    return ExprRes { expr: Expr.ELambda([], body.expr), pos: body.pos }
+  }
+  if t == "|" {
+    let mut k = i + 1
+    let mut pnames: List<str> = []
+    let mut ok_lam = false
+    while k < n {
+      let tk = toks[k].text
+      if tk == "|" {
+        ok_lam = true
+        k = k + 1
+        break
+      }
+      if tk == "," {
+        k = k + 1
+        continue
+      }
+      if tk == "\n" || tk == "" {
+        break
+      }
+      pnames = pnames.push(tk)
+      k = k + 1
+    }
+    if ok_lam {
+      let bpos = skip_nl(toks, k)
+      let body = if bpos < n && toks[bpos].text == "{" {
+        let blk = parse_block(toks, bpos)
+        ExprRes { expr: Expr.EIf(Expr.EBool(true), blk.stmts, []), pos: blk.pos }
+      } else {
+        parse_expr(toks, bpos)
+      }
+      return ExprRes { expr: Expr.ELambda(pnames, body.expr), pos: body.pos }
+    }
   }
   if t == "(" {
     i = skip_nl(toks, i + 1)
@@ -174,10 +211,11 @@ fn parse_primary(toks: List<Token>, pos: int) -> ExprRes {
   if t == "if" {
     let cr = parse_expr(toks, i + 1)
     let tb = parse_block(toks, cr.pos)
-    let mut j = skip_nl(toks, tb.pos)
+    let j_else = skip_nl(toks, tb.pos)
+    let mut j = tb.pos
     let mut eb: List<Stmt> = []
-    if j < n && toks[j].text == "else" {
-      j = skip_nl(toks, j + 1)
+    if j_else < n && toks[j_else].text == "else" {
+      j = skip_nl(toks, j_else + 1)
       if j < n && toks[j].text == "if" {
         let elif_r = parse_primary(toks, j)
         eb = eb.push(Stmt.SExpr(elif_r.expr))
@@ -313,7 +351,7 @@ fn parse_postfix(toks: List<Token>, pos: int) -> ExprRes {
       cur = ExprRes { expr: Expr.EField(cur.expr, fld), pos: cur.pos + 2 }
       continue
     }
-    if t == "(" {
+    if t == "(" && (cur.pos == 0 || toks[cur.pos - 1].line == toks[cur.pos].line) {
       let mut j = skip_nl(toks, cur.pos + 1)
       let mut args: List<Expr> = []
       while j < n && toks[j].text != ")" {
@@ -332,7 +370,7 @@ fn parse_postfix(toks: List<Token>, pos: int) -> ExprRes {
       cur = ExprRes { expr: Expr.ECall(cur.expr, args), pos: j }
       continue
     }
-    if t == "[" {
+    if t == "[" && (cur.pos == 0 || toks[cur.pos - 1].line == toks[cur.pos].line) {
       let ir = parse_expr(toks, cur.pos + 1)
       let mut j = skip_nl(toks, ir.pos)
       if j < n && toks[j].text == "]" {
@@ -704,8 +742,36 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
       }
       continue
     }
+    let mut derives: List<str> = []
+    while i < n && toks[i].text == "@" {
+      i = i + 1
+      if i < n && toks[i].text == "derive" {
+        i = i + 1
+        if i < n && toks[i].text == "(" {
+          i = i + 1
+          while i < n && toks[i].text != ")" {
+            let dt = toks[i].text
+            if dt != "," && dt != "\n" {
+              derives = derives.push(dt)
+            }
+            i = i + 1
+          }
+          if i < n && toks[i].text == ")" {
+            i = i + 1
+          }
+        }
+      } else {
+        while i < n && toks[i].text != "\n" {
+          i = i + 1
+        }
+      }
+      i = skip_nl(toks, i)
+    }
+    if i >= n || toks[i].text == "" {
+      break
+    }
     let mut is_pub = false
-    if t == "pub" {
+    if toks[i].text == "pub" {
       is_pub = true
       i = i + 1
       if i >= n {
@@ -752,7 +818,7 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
       if i < n && toks[i].text == "}" {
         i = i + 1
       }
-      types = types.push(TypeDef { is_pub: is_pub, name: tname, type_params: tparams, fields: flds })
+      types = types.push(TypeDef { is_pub: is_pub, name: tname, type_params: tparams, fields: flds, derives: derives })
       continue
     }
     if kw == "enum" && i + 1 < n {

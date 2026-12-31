@@ -1531,6 +1531,206 @@ int64_t bs_net_serve(int64_t server_fd, void* handler_fn) {
 #endif
 }
 
+// ---- OS Synchronization & Threading Shim (used by runtime/bs/sync.bs) ----
+void bs_sleep_ms(int64_t ms) {
+    if (ms <= 0) return;
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    struct timespec ts;
+    ts.tv_sec = (time_t)(ms / 1000);
+    ts.tv_nsec = (long)((ms % 1000) * 1000000LL);
+    nanosleep(&ts, NULL);
+#endif
+}
+
+void* bs_mutex_new(void) {
+#ifdef _WIN32
+    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)malloc(sizeof(CRITICAL_SECTION));
+    if (cs) InitializeCriticalSection(cs);
+    return cs;
+#else
+    pthread_mutex_t* m = (pthread_mutex_t*)malloc(sizeof(pthread_mutex_t));
+    if (m) pthread_mutex_init(m, NULL);
+    return m;
+#endif
+}
+
+void bs_mutex_lock(void* m) {
+    if (!m) return;
+#ifdef _WIN32
+    EnterCriticalSection((CRITICAL_SECTION*)m);
+#else
+    pthread_mutex_lock((pthread_mutex_t*)m);
+#endif
+}
+
+void bs_mutex_unlock(void* m) {
+    if (!m) return;
+#ifdef _WIN32
+    LeaveCriticalSection((CRITICAL_SECTION*)m);
+#else
+    pthread_mutex_unlock((pthread_mutex_t*)m);
+#endif
+}
+
+void* bs_cond_new(void) {
+#ifdef _WIN32
+    CONDITION_VARIABLE* cv = (CONDITION_VARIABLE*)malloc(sizeof(CONDITION_VARIABLE));
+    if (cv) InitializeConditionVariable(cv);
+    return cv;
+#else
+    pthread_cond_t* cv = (pthread_cond_t*)malloc(sizeof(pthread_cond_t));
+    if (cv) pthread_cond_init(cv, NULL);
+    return cv;
+#endif
+}
+
+void bs_cond_wait(void* cv, void* m) {
+    if (!cv || !m) return;
+#ifdef _WIN32
+    SleepConditionVariableCS((CONDITION_VARIABLE*)cv, (CRITICAL_SECTION*)m, INFINITE);
+#else
+    pthread_cond_wait((pthread_cond_t*)cv, (pthread_mutex_t*)m);
+#endif
+}
+
+int64_t bs_cond_wait_ms(void* cv, void* m, int64_t ms) {
+    if (!cv || !m) return 0;
+    if (ms <= 0) return 0;
+#ifdef _WIN32
+    return SleepConditionVariableCS((CONDITION_VARIABLE*)cv, (CRITICAL_SECTION*)m, (DWORD)ms) ? 1 : 0;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += (time_t)(ms / 1000);
+    ts.tv_nsec += (long)((ms % 1000) * 1000000LL);
+    if (ts.tv_nsec >= 1000000000L) {
+        ts.tv_sec += 1;
+        ts.tv_nsec -= 1000000000L;
+    }
+    int rc = pthread_cond_timedwait((pthread_cond_t*)cv, (pthread_mutex_t*)m, &ts);
+    return rc == 0 ? 1 : 0;
+#endif
+}
+
+void bs_cond_signal(void* cv) {
+    if (!cv) return;
+#ifdef _WIN32
+    WakeConditionVariable((CONDITION_VARIABLE*)cv);
+#else
+    pthread_cond_signal((pthread_cond_t*)cv);
+#endif
+}
+
+void bs_cond_broadcast(void* cv) {
+    if (!cv) return;
+#ifdef _WIN32
+    WakeAllConditionVariable((CONDITION_VARIABLE*)cv);
+#else
+    pthread_cond_broadcast((pthread_cond_t*)cv);
+#endif
+}
+
+typedef struct {
+    BsHeader hdr;
+    int64_t (*fn)(void*);
+    void* arg;
+    int64_t result;
+    int done;
+    int joined;
+    void* mu;
+    void* cv;
+#ifdef _WIN32
+    HANDLE th;
+#else
+    pthread_t th;
+#endif
+} BsTaskHandle;
+
+#ifdef _WIN32
+static DWORD WINAPI bs_task_trampoline(LPVOID p) {
+    BsTaskHandle* h = (BsTaskHandle*)p;
+    int64_t r = h->fn(h->arg);
+    bs_mutex_lock(h->mu);
+    h->result = r;
+    h->done = 1;
+    bs_cond_broadcast(h->cv);
+    bs_mutex_unlock(h->mu);
+    return 0;
+}
+#else
+static void* bs_task_trampoline(void* p) {
+    BsTaskHandle* h = (BsTaskHandle*)p;
+    int64_t r = h->fn(h->arg);
+    bs_mutex_lock(h->mu);
+    h->result = r;
+    h->done = 1;
+    bs_cond_broadcast(h->cv);
+    bs_mutex_unlock(h->mu);
+    return NULL;
+}
+#endif
+
+void* bs_thread_spawn(void* fn_ptr, void* arg) {
+    int64_t payload = (int64_t)(sizeof(BsTaskHandle) - sizeof(BsHeader));
+    BsTaskHandle* h = (BsTaskHandle*)bs_alloc(16, 0, payload);
+    if (!h) return NULL;
+    memset((char*)h + sizeof(BsHeader), 0, (size_t)payload);
+    h->fn = (int64_t (*)(void*))fn_ptr;
+    h->arg = arg;
+    h->mu = bs_mutex_new();
+    h->cv = bs_cond_new();
+#ifdef _WIN32
+    h->th = CreateThread(NULL, 0, bs_task_trampoline, h, 0, NULL);
+#else
+    pthread_create(&h->th, NULL, bs_task_trampoline, h);
+#endif
+    return h;
+}
+
+int64_t bs_thread_join(void* p) {
+    if (!p) return 0;
+    BsTaskHandle* h = (BsTaskHandle*)p;
+    bs_mutex_lock(h->mu);
+    while (!h->done) bs_cond_wait(h->cv, h->mu);
+    int64_t r = h->result;
+    int do_join = !h->joined;
+    h->joined = 1;
+    bs_mutex_unlock(h->mu);
+    if (do_join) {
+#ifdef _WIN32
+        if (h->th) { WaitForSingleObject(h->th, INFINITE); CloseHandle(h->th); h->th = NULL; }
+#else
+        pthread_join(h->th, NULL);
+#endif
+    }
+    return r;
+}
+
+int64_t bs_thread_join_timeout(void* p, int64_t ms, int64_t* out_val) {
+    if (!p) return 0;
+    BsTaskHandle* h = (BsTaskHandle*)p;
+    bs_mutex_lock(h->mu);
+    if (!h->done && ms > 0) {
+        bs_cond_wait_ms(h->cv, h->mu, ms);
+    }
+    int ok = h->done;
+    int64_t r = h->result;
+    int do_join = ok && !h->joined;
+    if (do_join) h->joined = 1;
+    bs_mutex_unlock(h->mu);
+    if (do_join) {
+#ifdef _WIN32
+        if (h->th) { WaitForSingleObject(h->th, INFINITE); CloseHandle(h->th); h->th = NULL; }
+#else
+        pthread_join(h->th, NULL);
+#endif
+    }
+    if (ok && out_val) *out_val = r;
+    return ok ? 1 : 0;
+}
+
 #ifndef BS_BUILD_LIB
 #ifdef _WIN32
 static DWORD WINAPI bs_watchdog_thread(LPVOID arg) {
