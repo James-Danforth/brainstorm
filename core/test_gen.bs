@@ -66,31 +66,45 @@ pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
   out
 }
 
+fn example_arrow(clause: str, first: int, second: int) -> int {
+  let mut i = 0
+  let mut quoted = false
+  let mut depth = 0
+  while i + 1 < clause.len() {
+    let b = clause.byte_at(i)
+    if quoted && b == 92 {
+      i += 2
+      continue
+    }
+    if b == 34 {
+      quoted = !quoted
+    } else if !quoted {
+      if b == 40 || b == 91 || b == 123 { depth += 1 }
+      if b == 41 || b == 93 || b == 125 { depth -= 1 }
+      if depth == 0 && b == first && clause.byte_at(i + 1) == second {
+        return i
+      }
+    }
+    i += 1
+  }
+  -1
+}
+
 fn push_example_clause(out: List<ExampleCase>, rel_path: str, fn_name: str, clause: str) -> List<ExampleCase> {
-  if clause.starts_with("forall ") && clause.contains("=>") {
-    let arrow = clause.index_of("=>")
+  if clause.starts_with("forall ") {
+    let arrow = example_arrow(clause, 61, 62)
+    if arrow < 0 { return out }
     let hdr = clause.slice(7, arrow).trim()
     let pred = clause.slice(arrow + 2, clause.len()).trim()
     return out.push(ExampleCase { rel_path: rel_path, fn_name: fn_name, args_src: "__FORALL__:{hdr}", exp_src: pred })
   }
-  if !clause.contains("->") {
-    return out
-  }
-  let parts = clause.split("->")
-  if parts.len() < 2 {
-    return out
-  }
-  let mut lhs = parts[0].trim()
+  let arrow = example_arrow(clause, 45, 62)
+  if arrow < 0 { return out }
+  let mut lhs = clause.slice(0, arrow).trim()
   if lhs.starts_with("given ") {
     lhs = lhs.slice(6, lhs.len()).trim()
   }
-  let mut rhs_parts: List<str> = []
-  let mut k = 1
-  while k < parts.len() {
-    rhs_parts = rhs_parts.push(parts[k])
-    k = k + 1
-  }
-  let rhs = rhs_parts.join("->").trim()
+  let rhs = clause.slice(arrow + 2, clause.len()).trim()
   let args = if lhs.starts_with("(") && lhs.ends_with(")") {
     lhs.slice(1, lhs.len() - 1)
   } else {
