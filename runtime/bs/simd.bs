@@ -1,0 +1,127 @@
+boundary allow { Ffi }
+
+export "C" fn bs_simd_dot_i64(a_ib: RawPtr, b_ib: RawPtr, a_off: int, b_off: int, n: int) -> int {
+  if a_ib.is_null() || b_ib.is_null() || n <= 0 || a_off < 0 || b_off < 0 {
+    return 0
+  }
+  let la = a_ib.offset(12).read_i32()
+  let lb = b_ib.offset(12).read_i32()
+  if a_off > la || n > la - a_off || b_off > lb || n > lb - b_off {
+    return 0
+  }
+  let a = a_ib.offset(16 + a_off * 8)
+  let b = b_ib.offset(16 + b_off * 8)
+  let mut acc = 0
+  let mut i = 0
+  while i < n {
+    acc = acc + a.offset(i * 8).read_i64() * b.offset(i * 8).read_i64()
+    i = i + 1
+  }
+  acc
+}
+
+export "C" fn bs_simd_sad_u8(a_bytes: RawPtr, b_bytes: RawPtr, a_off: int, b_off: int, n: int) -> int {
+  if a_bytes.is_null() || b_bytes.is_null() || n <= 0 || a_off < 0 || b_off < 0 {
+    return 0
+  }
+  let la = a_bytes.offset(12).read_i32()
+  let lb = b_bytes.offset(12).read_i32()
+  if a_off > la || n > la - a_off || b_off > lb || n > lb - b_off {
+    return 0
+  }
+  let a = a_bytes.offset(16 + a_off)
+  let b = b_bytes.offset(16 + b_off)
+  let mut acc = 0
+  let mut i = 0
+  while i < n {
+    let d = a.offset(i).read_u8() - b.offset(i).read_u8()
+    acc = acc + (if d < 0 { -d } else { d })
+    i = i + 1
+  }
+  acc
+}
+
+export "C" fn bs_simd_add_i64(a_ib: RawPtr, b_ib: RawPtr, out_ib: RawPtr, n: int) {
+  if a_ib.is_null() || b_ib.is_null() || out_ib.is_null() || n <= 0 {
+    return
+  }
+  let la = a_ib.offset(12).read_i32()
+  let lb = b_ib.offset(12).read_i32()
+  let lo = out_ib.offset(12).read_i32()
+  if n > la || n > lb || n > lo {
+    return
+  }
+  let a = a_ib.offset(16)
+  let b = b_ib.offset(16)
+  let o = out_ib.offset(16)
+  let mut i = 0
+  while i < n {
+    o.offset(i * 8).write_i64(a.offset(i * 8).read_i64() + b.offset(i * 8).read_i64())
+    i = i + 1
+  }
+}
+
+export "C" fn bs_simd_dot_i8(a_bytes: RawPtr, b_bytes: RawPtr, a_off: int, b_off: int, n: int) -> int {
+  if a_bytes.is_null() || b_bytes.is_null() || n <= 0 || a_off < 0 || b_off < 0 {
+    return 0
+  }
+  let la = a_bytes.offset(12).read_i32()
+  let lb = b_bytes.offset(12).read_i32()
+  if a_off > la || n > la - a_off || b_off > lb || n > lb - b_off {
+    return 0
+  }
+  let a = a_bytes.offset(16 + a_off)
+  let b = b_bytes.offset(16 + b_off)
+  let mut acc = 0
+  let mut i = 0
+  while i < n {
+    let ua = a.offset(i).read_u8()
+    let ub = b.offset(i).read_u8()
+    let sa = if ua >= 128 { ua - 256 } else { ua }
+    let sb = if ub >= 128 { ub - 256 } else { ub }
+    acc = acc + sa * sb
+    i = i + 1
+  }
+  acc
+}
+
+export "C" fn bs_simd_dot_f64(a_fb: RawPtr, b_fb: RawPtr, a_off: int, b_off: int, n: int) -> float {
+  if a_fb.is_null() || b_fb.is_null() || n <= 0 || a_off < 0 || b_off < 0 {
+    return 0.0
+  }
+  let la = a_fb.offset(12).read_i32()
+  let lb = b_fb.offset(12).read_i32()
+  if a_off > la || n > la - a_off || b_off > lb || n > lb - b_off {
+    return 0.0
+  }
+  let a = a_fb.offset(16 + a_off * 8)
+  let b = b_fb.offset(16 + b_off * 8)
+  let mut acc = 0.0
+  let mut i = 0
+  while i < n {
+    acc = acc + a.offset(i * 8).read_f64() * b.offset(i * 8).read_f64()
+    i = i + 1
+  }
+  acc
+}
+
+export "C" fn bs_simd_l2_f64(a_fb: RawPtr, b_fb: RawPtr, a_off: int, b_off: int, n: int) -> float {
+  if a_fb.is_null() || b_fb.is_null() || n <= 0 || a_off < 0 || b_off < 0 {
+    return 0.0
+  }
+  let la = a_fb.offset(12).read_i32()
+  let lb = b_fb.offset(12).read_i32()
+  if a_off > la || n > la - a_off || b_off > lb || n > lb - b_off {
+    return 0.0
+  }
+  let a = a_fb.offset(16 + a_off * 8)
+  let b = b_fb.offset(16 + b_off * 8)
+  let mut acc = 0.0
+  let mut i = 0
+  while i < n {
+    let d = a.offset(i * 8).read_f64() - b.offset(i * 8).read_f64()
+    acc = acc + d * d
+    i = i + 1
+  }
+  acc
+}

@@ -1,0 +1,109 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_enum_pool_push(p: RawPtr) -> i8
+extern "C" fn bs_mmap_unmap(p: RawPtr)
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+
+export "C" fn bs_inc_rc(ptr: RawPtr) {
+  if ptr.is_null() {
+    return
+  }
+  if ptr.read_i64() > 0 {
+    let _ = ptr.atomic_add(1)
+  }
+}
+
+export "C" fn bs_dec_rc(ptr: RawPtr) {
+  if ptr.is_null() {
+    return
+  }
+  if ptr.read_i64() <= 0 {
+    return
+  }
+  let old_rc = ptr.atomic_sub(1)
+  if old_rc == 1 {
+    let kind = ptr.offset(8).read_i32()
+    if kind == 12 {
+      if bs_enum_pool_push(ptr) != 0 {
+        return
+      }
+      free(ptr)
+      return
+    }
+    if kind == 14 {
+      bs_mmap_unmap(ptr)
+    } else if kind == 8 {
+      let cap = ptr.offset(24).read_i64()
+      let keys = ptr.offset(32).read_ptr()
+      let vals = ptr.offset(40).read_ptr()
+      let hashes = ptr.offset(48).read_ptr()
+      if !keys.is_null() {
+        let mut i = 0
+        while i < cap {
+          let kbits = keys.offset(i * 8).read_i64()
+          if kbits != 0 && kbits != 1 {
+            bs_dec_rc(keys.offset(i * 8).read_ptr())
+          }
+          i = i + 1
+        }
+        free(keys)
+      }
+      if !vals.is_null() {
+        free(vals)
+      }
+      if !hashes.is_null() {
+        free(hashes)
+      }
+    } else if kind == 5 {
+      let data = ptr.offset(24).read_ptr()
+      if !data.is_null() {
+        free(data)
+      }
+    } else if kind == 9 || kind == 11 {
+      let data = ptr.offset(16).read_ptr()
+      if !data.is_null() {
+        free(data)
+      }
+    } else if kind == 10 {
+      let ks = ptr.offset(32).read_ptr()
+      let vs = ptr.offset(40).read_ptr()
+      let st = ptr.offset(48).read_ptr()
+      if !ks.is_null() {
+        free(ks)
+      }
+      if !vs.is_null() {
+        free(vs)
+      }
+      if !st.is_null() {
+        free(st)
+      }
+    }
+    free(ptr)
+  }
+}
+
+export "C" fn bs_assign_dec(old_p: RawPtr, new_p: RawPtr) {
+  if !old_p.is_null() && !old_p.eq(new_p) {
+    bs_dec_rc(old_p)
+  }
+}
+
+export "C" fn bs_is_unique(ptr: RawPtr) -> int {
+  if ptr.is_null() {
+    return 0
+  }
+  if ptr.read_i64() == 1 { 1 } else { 0 }
+}
+
+export "C" fn bs_record_reuse(old_ptr: RawPtr, num_fields: int) -> RawPtr {
+  if !old_ptr.is_null() && old_ptr.read_i64() == 1 {
+    return old_ptr
+  }
+  let fresh = bs_alloc(6, num_fields, num_fields * 8)
+  if !old_ptr.is_null() && num_fields > 0 {
+    let _ = memcpy(fresh.offset(16), old_ptr.offset(16), num_fields * 8)
+  }
+  fresh
+}

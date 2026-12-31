@@ -1,0 +1,152 @@
+boundary allow { Ffi }
+
+extern "C" fn strlen(s: RawPtr) -> int
+extern "C" fn strstr(hay: RawPtr, needle: RawPtr) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+
+fn glob_match_bounded(pat: RawPtr, pi_in: int, s: RawPtr, si_in: int, budget_ptr: RawPtr) -> i32 {
+  let b_rem = budget_ptr.read_i64() - 1
+  budget_ptr.write_i64(b_rem)
+  if b_rem <= 0 {
+    return 0
+  }
+  let mut pi = pi_in
+  let mut si = si_in
+  while pat.offset(pi).read_u8() != 0 && s.offset(si).read_u8() != 0 {
+    let pc = pat.offset(pi).read_u8()
+    let sc = s.offset(si).read_u8()
+    if pc == 42 && pat.offset(pi + 1).read_u8() == 42 {
+      while pat.offset(pi).read_u8() == 42 && pat.offset(pi + 1).read_u8() == 42 {
+        pi = pi + 2
+      }
+      if pat.offset(pi).read_u8() == 47 {
+        pi = pi + 1
+      }
+      if pat.offset(pi).read_u8() == 0 {
+        return 1
+      }
+      let mut cur = si
+      while s.offset(cur).read_u8() != 0 {
+        if glob_match_bounded(pat, pi, s, cur, budget_ptr) != 0 {
+          return 1
+        }
+        if budget_ptr.read_i64() <= 0 {
+          return 0
+        }
+        cur = cur + 1
+      }
+      return glob_match_bounded(pat, pi, s, cur, budget_ptr)
+    } else if pc == 42 {
+      while pat.offset(pi).read_u8() == 42 {
+        pi = pi + 1
+      }
+      while s.offset(si).read_u8() != 0 && s.offset(si).read_u8() != 47 {
+        if glob_match_bounded(pat, pi, s, si, budget_ptr) != 0 {
+          return 1
+        }
+        if budget_ptr.read_i64() <= 0 {
+          return 0
+        }
+        si = si + 1
+      }
+      return glob_match_bounded(pat, pi, s, si, budget_ptr)
+    } else if pc == sc {
+      pi = pi + 1
+      si = si + 1
+    } else {
+      return 0
+    }
+  }
+  while pat.offset(pi).read_u8() == 42 {
+    pi = pi + 1
+  }
+  if pat.offset(pi).read_u8() == 0 && s.offset(si).read_u8() == 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_glob_match(pat: RawPtr, s: RawPtr) -> i32 {
+  if pat.is_null() || s.is_null() {
+    return 0
+  }
+  let bptr = malloc(8)
+  if bptr.is_null() {
+    return 0
+  }
+  bptr.write_i64(10000)
+  let res = glob_match_bounded(pat, 0, s, 0, bptr)
+  free(bptr)
+  res
+}
+
+fn has_dotdot(s: RawPtr, len: int) -> bool {
+  let mut i = 0
+  while i + 1 < len {
+    if s.offset(i).read_u8() == 46 && s.offset(i + 1).read_u8() == 46 {
+      return true
+    }
+    i = i + 1
+  }
+  false
+}
+
+export "C" fn bs_path_allowed(path: RawPtr, globs: RawPtr, count: int) -> i32 {
+  if path.is_null() || path.read_u8() == 0 {
+    return 0
+  }
+  let plen = strlen(path)
+  if plen <= 0 || plen >= 2048 {
+    return 0
+  }
+  let norm = malloc(2048)
+  let gnorm = malloc(2048)
+  if norm.is_null() || gnorm.is_null() {
+    if !norm.is_null() { free(norm) }
+    if !gnorm.is_null() { free(gnorm) }
+    return 0
+  }
+  let mut i = 0
+  while i <= plen {
+    let b = path.offset(i).read_u8()
+    norm.offset(i).write_u8(if b == 92 { 47 } else { b })
+    i = i + 1
+  }
+  if has_dotdot(norm, plen) {
+    free(norm)
+    free(gnorm)
+    return 0
+  }
+  let stripped = if plen >= 2 && norm.read_u8() == 46 && norm.offset(1).read_u8() == 47 {
+    norm.offset(2)
+  } else {
+    norm
+  }
+  let mut gi = 0
+  let mut ok = 0
+  while gi < count {
+    let gp = globs.offset(gi * 8).read_ptr()
+    if !gp.is_null() {
+      let glen = strlen(gp)
+      if glen < 2048 {
+        let mut j = 0
+        while j <= glen {
+          let b = gp.offset(j).read_u8()
+          gnorm.offset(j).write_u8(if b == 92 { 47 } else { b })
+          j = j + 1
+        }
+        let gs = if glen >= 2 && gnorm.read_u8() == 46 && gnorm.offset(1).read_u8() == 47 {
+          gnorm.offset(2)
+        } else {
+          gnorm
+        }
+        if bs_glob_match(gnorm, norm) != 0 || bs_glob_match(gs, stripped) != 0 {
+          ok = 1
+          break
+        }
+      }
+    }
+    gi = gi + 1
+  }
+  free(norm)
+  free(gnorm)
+  ok
+}

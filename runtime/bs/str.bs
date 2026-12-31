@@ -1,0 +1,492 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_inc_rc(p: RawPtr)
+extern "C" fn bs_dec_rc(p: RawPtr)
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn memcmp(a: RawPtr, b: RawPtr, n: int) -> i32
+extern "C" fn exit(code: i32)
+
+fn is_ws(b: int) -> bool {
+  b == 32 || b == 9 || b == 10 || b == 13 || b == 11 || b == 12
+}
+
+fn str_len_raw(p: RawPtr) -> int {
+  if p.is_null() { 0 } else { p.offset(12).read_i32() }
+}
+
+export "C" fn bs_str_concat(a: RawPtr, b: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  let lb = str_len_raw(b)
+  if la == 0 {
+    if !b.is_null() && lb > 0 {
+      bs_inc_rc(b)
+      return b
+    }
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  if lb == 0 {
+    if !a.is_null() {
+      bs_inc_rc(a)
+      return a
+    }
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  if la < 0 || lb < 0 || la > 2147483646 - lb {
+    exit(1)
+  }
+  let total = la + lb
+  let p = bs_alloc(1, total, total + 1)
+  let dst = p.offset(16)
+  let _ = memcpy(dst, a.offset(16), la)
+  let _ = memcpy(dst.offset(la), b.offset(16), lb)
+  dst.offset(total).write_u8(0)
+  p
+}
+
+export "C" fn bs_str_eq(a: RawPtr, b: RawPtr) -> i8 {
+  let la = str_len_raw(a)
+  let lb = str_len_raw(b)
+  if la != lb {
+    return 0
+  }
+  if la == 0 {
+    return 1
+  }
+  if memcmp(a.offset(16), b.offset(16), la) == 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_str_len(a: RawPtr) -> int {
+  str_len_raw(a)
+}
+
+export "C" fn bs_str_trim(a: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  if la == 0 {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let s = a.offset(16)
+  let mut start = 0
+  let mut end = la
+  while start < end && is_ws(s.offset(start).read_u8()) {
+    start = start + 1
+  }
+  while end > start && is_ws(s.offset(end - 1).read_u8()) {
+    end = end - 1
+  }
+  if end <= start {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  bs_str_new(s.offset(start), end - start)
+}
+
+export "C" fn bs_str_upper(a: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  let p = bs_alloc(1, la, la + 1)
+  let dst = p.offset(16)
+  if la > 0 {
+    let s = a.offset(16)
+    let mut i = 0
+    while i < la {
+      let b = s.offset(i).read_u8()
+      if b >= 97 && b <= 122 {
+        dst.offset(i).write_u8(b - 32)
+      } else {
+        dst.offset(i).write_u8(b)
+      }
+      i = i + 1
+    }
+  }
+  dst.offset(la).write_u8(0)
+  p
+}
+
+export "C" fn bs_str_lower(a: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  let p = bs_alloc(1, la, la + 1)
+  let dst = p.offset(16)
+  if la > 0 {
+    let s = a.offset(16)
+    let mut i = 0
+    while i < la {
+      let b = s.offset(i).read_u8()
+      if b >= 65 && b <= 90 {
+        dst.offset(i).write_u8(b + 32)
+      } else {
+        dst.offset(i).write_u8(b)
+      }
+      i = i + 1
+    }
+  }
+  dst.offset(la).write_u8(0)
+  p
+}
+
+export "C" fn bs_str_index_of_from(s_ptr: RawPtr, sub_ptr: RawPtr, start_in: int) -> int {
+  let slen = str_len_raw(s_ptr)
+  let sublen = str_len_raw(sub_ptr)
+  let start = if start_in < 0 { 0 } else { start_in }
+  if sublen == 0 {
+    return if start <= slen { start } else { -1 }
+  }
+  if start + sublen > slen {
+    return -1
+  }
+  let s = s_ptr.offset(16)
+  let sub = sub_ptr.offset(16)
+  let first = sub.read_u8()
+  let limit = slen - sublen + 1
+  if sublen == 1 {
+    let mut i = start
+    while i < slen {
+      if s.offset(i).read_u8() == first {
+        return i
+      }
+      i = i + 1
+    }
+    return -1
+  }
+  let last = sub.offset(sublen - 1).read_u8()
+  let mut i = start
+  while i < limit {
+    if s.offset(i).read_u8() == first && s.offset(i + sublen - 1).read_u8() == last {
+      if sublen == 2 || memcmp(s.offset(i + 1), sub.offset(1), sublen - 2) == 0 {
+        return i
+      }
+    }
+    i = i + 1
+  }
+  -1
+}
+
+export "C" fn bs_str_index_of(s_ptr: RawPtr, sub_ptr: RawPtr) -> int {
+  bs_str_index_of_from(s_ptr, sub_ptr, 0)
+}
+
+export "C" fn bs_str_last_index_of(s_ptr: RawPtr, sub_ptr: RawPtr) -> int {
+  let slen = str_len_raw(s_ptr)
+  let sublen = str_len_raw(sub_ptr)
+  if sublen == 0 {
+    return slen
+  }
+  if sublen > slen {
+    return -1
+  }
+  let s = s_ptr.offset(16)
+  let sub = sub_ptr.offset(16)
+  let mut i = slen - sublen
+  while i >= 0 {
+    if memcmp(s.offset(i), sub, sublen) == 0 {
+      return i
+    }
+    i = i - 1
+  }
+  -1
+}
+
+export "C" fn bs_str_count_byte(s_ptr: RawPtr, byte_val: int, start_in: int, end_in: int) -> int {
+  let slen = str_len_raw(s_ptr)
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > slen { slen } else { end_in }
+  if end <= start {
+    return 0
+  }
+  let target = byte_val & 255
+  let s = s_ptr.offset(16)
+  let mut cnt = 0
+  let mut i = start
+  while i < end {
+    if s.offset(i).read_u8() == target {
+      cnt = cnt + 1
+    }
+    i = i + 1
+  }
+  cnt
+}
+
+export "C" fn bs_str_contains(a: RawPtr, b: RawPtr) -> i8 {
+  if bs_str_index_of_from(a, b, 0) >= 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_str_starts_with(a: RawPtr, b: RawPtr) -> i8 {
+  let la = str_len_raw(a)
+  let lb = str_len_raw(b)
+  if lb > la {
+    return 0
+  }
+  if lb == 0 {
+    return 1
+  }
+  if memcmp(a.offset(16), b.offset(16), lb) == 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_str_ends_with(a: RawPtr, b: RawPtr) -> i8 {
+  let la = str_len_raw(a)
+  let lb = str_len_raw(b)
+  if lb > la {
+    return 0
+  }
+  if lb == 0 {
+    return 1
+  }
+  if memcmp(a.offset(16 + la - lb), b.offset(16), lb) == 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_str_slice(a: RawPtr, start_in: int, end_in: int) -> RawPtr {
+  let la = str_len_raw(a)
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > la { la } else { end_in }
+  if end <= start {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  bs_str_new(a.offset(16 + start), end - start)
+}
+
+export "C" fn bs_str_replace(a: RawPtr, from: RawPtr, to: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  let lf = str_len_raw(from)
+  let lt = str_len_raw(to)
+  if lf == 0 {
+    if !a.is_null() {
+      bs_inc_rc(a)
+      return a
+    }
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let mut count = 0
+  let mut pos = 0
+  while true {
+    let hit = bs_str_index_of_from(a, from, pos)
+    if hit < 0 {
+      break
+    }
+    count = count + 1
+    pos = hit + lf
+  }
+  if count == 0 {
+    if !a.is_null() {
+      bs_inc_rc(a)
+      return a
+    }
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  if lt > lf && (lt - lf) > (2147483647 - la) / count {
+    exit(1)
+  }
+  let out_len = la + count * (lt - lf)
+  let p = bs_alloc(1, out_len, out_len + 1)
+  let dst = p.offset(16)
+  let sa = a.offset(16)
+  let mut w = 0
+  pos = 0
+  while true {
+    let hit = bs_str_index_of_from(a, from, pos)
+    if hit < 0 {
+      break
+    }
+    let chunk = hit - pos
+    if chunk > 0 {
+      let _ = memcpy(dst.offset(w), sa.offset(pos), chunk)
+      w = w + chunk
+    }
+    if lt > 0 {
+      let _ = memcpy(dst.offset(w), to.offset(16), lt)
+      w = w + lt
+    }
+    pos = hit + lf
+  }
+  let tail = la - pos
+  if tail > 0 {
+    let _ = memcpy(dst.offset(w), sa.offset(pos), tail)
+    w = w + tail
+  }
+  dst.offset(w).write_u8(0)
+  p
+}
+
+export "C" fn bs_int_to_str(v: int) -> RawPtr {
+  let p = bs_alloc(1, 0, 32)
+  let dst = p.offset(16)
+  let mut pos = 0
+  if v < 0 {
+    dst.offset(0).write_u8(45)
+    pos = 1
+    let rem = -(v % 10)
+    dst.offset(1).write_u8(48 + rem)
+    pos = 2
+    let mut q = -(v / 10)
+    while q > 0 {
+      dst.offset(pos).write_u8(48 + (q % 10))
+      pos = pos + 1
+      q = q / 10
+    }
+    let mut lo = 1
+    let mut hi = pos - 1
+    while lo < hi {
+      let a = dst.offset(lo).read_u8()
+      let b = dst.offset(hi).read_u8()
+      dst.offset(lo).write_u8(b)
+      dst.offset(hi).write_u8(a)
+      lo = lo + 1
+      hi = hi - 1
+    }
+  } else if v == 0 {
+    dst.offset(0).write_u8(48)
+    pos = 1
+  } else {
+    let mut q = v
+    while q > 0 {
+      dst.offset(pos).write_u8(48 + (q % 10))
+      pos = pos + 1
+      q = q / 10
+    }
+    let mut lo = 0
+    let mut hi = pos - 1
+    while lo < hi {
+      let a = dst.offset(lo).read_u8()
+      let b = dst.offset(hi).read_u8()
+      dst.offset(lo).write_u8(b)
+      dst.offset(hi).write_u8(a)
+      lo = lo + 1
+      hi = hi - 1
+    }
+  }
+  dst.offset(pos).write_u8(0)
+  p.offset(12).write_i32(pos)
+  p
+}
+
+export "C" fn bs_str_to_int(a: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  if la == 0 {
+    return bs_enum_new(0, 0)
+  }
+  let s = a.offset(16)
+  let mut p = 0
+  while p < la && is_ws(s.offset(p).read_u8()) {
+    p = p + 1
+  }
+  if p >= la {
+    return bs_enum_new(0, 0)
+  }
+  let mut neg = false
+  let c0 = s.offset(p).read_u8()
+  if c0 == 45 {
+    neg = true
+    p = p + 1
+  } else if c0 == 43 {
+    p = p + 1
+  }
+  if p >= la {
+    return bs_enum_new(0, 0)
+  }
+  let d0 = s.offset(p).read_u8()
+  if d0 < 48 || d0 > 57 {
+    return bs_enum_new(0, 0)
+  }
+  let mut acc = 0
+  while p < la {
+    let b = s.offset(p).read_u8()
+    if b < 48 || b > 57 {
+      break
+    }
+    if neg {
+      acc = acc * 10 - (b - 48)
+    } else {
+      acc = acc * 10 + (b - 48)
+    }
+    p = p + 1
+  }
+  while p < la && is_ws(s.offset(p).read_u8()) {
+    p = p + 1
+  }
+  if p != la {
+    return bs_enum_new(0, 0)
+  }
+  bs_enum_new(1, acc)
+}
+
+export "C" fn bs_str_split(a: RawPtr, sep: RawPtr) -> RawPtr {
+  let la = str_len_raw(a)
+  let ls = str_len_raw(sep)
+  if ls == 0 {
+    let l = bs_list_alloc(1)
+    let item = if la > 0 { bs_str_new(a.offset(16), la) } else { bs_str_new(RawPtr.null(), 0) }
+    l.offset(24).read_ptr().write_ptr(item)
+    return l
+  }
+  let mut parts = 1
+  let mut pos = 0
+  while true {
+    let hit = bs_str_index_of_from(a, sep, pos)
+    if hit < 0 {
+      break
+    }
+    parts = parts + 1
+    pos = hit + ls
+  }
+  let l = bs_list_alloc(parts)
+  let items = l.offset(24).read_ptr()
+  let mut idx = 0
+  pos = 0
+  while true {
+    let hit = bs_str_index_of_from(a, sep, pos)
+    if hit < 0 {
+      break
+    }
+    let item = if hit > pos { bs_str_new(a.offset(16 + pos), hit - pos) } else { bs_str_new(RawPtr.null(), 0) }
+    items.offset(idx * 8).write_ptr(item)
+    idx = idx + 1
+    pos = hit + ls
+  }
+  let last_item = if la > pos { bs_str_new(a.offset(16 + pos), la - pos) } else { bs_str_new(RawPtr.null(), 0) }
+  items.offset(idx * 8).write_ptr(last_item)
+  l
+}
+
+export "C" fn bs_str_lines(a: RawPtr) -> RawPtr {
+  let sep = bs_alloc(1, 1, 2)
+  sep.offset(16).write_u8(10)
+  sep.offset(17).write_u8(0)
+  let res = bs_str_split(a, sep)
+  bs_dec_rc(sep)
+  res
+}
+
+export "C" fn bs_arena_persist_str(s_ptr: RawPtr) -> RawPtr {
+  let len = str_len_raw(s_ptr)
+  if len <= 0 {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let hdr = malloc(16 + len + 1)
+  if hdr.is_null() {
+    exit(1)
+  }
+  hdr.write_i64(1)
+  hdr.offset(8).write_i32(1)
+  hdr.offset(12).write_i32(len)
+  let dst = hdr.offset(16)
+  let _ = memcpy(dst, s_ptr.offset(16), len)
+  dst.offset(len).write_u8(0)
+  hdr
+}
+
+export "C" fn bs_arena_persist_bytes(b_ptr: RawPtr) -> RawPtr {
+  let len = str_len_raw(b_ptr)
+  let pay = if len > 0 { len } else { 0 }
+  let hdr = malloc(16 + pay)
+  if hdr.is_null() {
+    exit(1)
+  }
+  hdr.write_i64(1)
+  hdr.offset(8).write_i32(2)
+  hdr.offset(12).write_i32(len)
+  if len > 0 {
+    let _ = memcpy(hdr.offset(16), b_ptr.offset(16), len)
+  }
+  hdr
+}

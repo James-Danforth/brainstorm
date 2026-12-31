@@ -1,0 +1,101 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn calloc(n: int, sz: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+export "C" fn bs_list_alloc(len: int) -> RawPtr {
+  if len <= 0 {
+    return bs_alloc(5, 0, 16)
+  }
+  let cap = if len > 4 { len } else { 4 }
+  let l = bs_alloc(5, len, 16)
+  let data = calloc(cap, 8)
+  if data.is_null() {
+    exit(1)
+  }
+  l.offset(16).write_i64(cap)
+  l.offset(24).write_ptr(data)
+  l
+}
+
+export "C" fn bs_list_push(list_ptr: RawPtr, val: int) -> RawPtr {
+  if !list_ptr.is_null() && list_ptr.read_i64() == 1 {
+    let len = list_ptr.offset(12).read_i32()
+    let cap = list_ptr.offset(16).read_i64()
+    let mut data = list_ptr.offset(24).read_ptr()
+    if len >= cap {
+      let ncap = if cap > 0 { cap * 2 } else { 4 }
+      let ndata = realloc(data, ncap * 8)
+      if ndata.is_null() {
+        exit(1)
+      }
+      data = ndata
+      list_ptr.offset(16).write_i64(ncap)
+      list_ptr.offset(24).write_ptr(data)
+    }
+    data.offset(len * 8).write_i64(val)
+    list_ptr.offset(12).write_i32(len + 1)
+    return list_ptr
+  }
+  let mut old_len = 0
+  if !list_ptr.is_null() {
+    old_len = list_ptr.offset(12).read_i32()
+  }
+  let fresh = bs_list_alloc(old_len + 1)
+  let dst = fresh.offset(24).read_ptr()
+  if !list_ptr.is_null() && old_len > 0 {
+    let src = list_ptr.offset(24).read_ptr()
+    let _ = memcpy(dst, src, old_len * 8)
+  }
+  dst.offset(old_len * 8).write_i64(val)
+  fresh
+}
+
+export "C" fn bs_list_join(list_ptr: RawPtr, sep: RawPtr) -> RawPtr {
+  let mut n = 0
+  if !list_ptr.is_null() {
+    n = list_ptr.offset(12).read_i32()
+  }
+  let mut ls = 0
+  if !sep.is_null() {
+    ls = sep.offset(12).read_i32()
+  }
+  let mut total = if n > 1 { (n - 1) * ls } else { 0 }
+  if n > 0 {
+    let items = list_ptr.offset(24).read_ptr()
+    let mut i = 0
+    while i < n {
+      let sp = items.offset(i * 8).read_ptr()
+      if !sp.is_null() {
+        total = total + sp.offset(12).read_i32()
+      }
+      i = i + 1
+    }
+  }
+  let p = bs_alloc(1, total, total + 1)
+  let mut w = p.offset(16)
+  if n > 0 {
+    let items = list_ptr.offset(24).read_ptr()
+    let mut i = 0
+    while i < n {
+      if i > 0 && ls > 0 {
+        let _ = memcpy(w, sep.offset(16), ls)
+        w = w.offset(ls)
+      }
+      let sp = items.offset(i * 8).read_ptr()
+      if !sp.is_null() {
+        let li = sp.offset(12).read_i32()
+        if li > 0 {
+          let _ = memcpy(w, sp.offset(16), li)
+          w = w.offset(li)
+        }
+      }
+      i = i + 1
+    }
+  }
+  w.write_u8(0)
+  p
+}

@@ -1,0 +1,518 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn bs_list_push(list_ptr: RawPtr, val: int) -> RawPtr
+extern "C" fn bs_dec_rc(p: RawPtr)
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn memcmp(a: RawPtr, b: RawPtr, n: int) -> i32
+
+fn is_ws(b: int) -> bool {
+  b == 32 || b == 9 || b == 10 || b == 13 || b == 11 || b == 12
+}
+
+fn is_digit(b: int) -> bool {
+  b >= 48 && b <= 57
+}
+
+fn is_xdigit(b: int) -> bool {
+  (b >= 48 && b <= 57) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102)
+}
+
+fn json_skip_ws(s: RawPtr, pos: int) -> int {
+  let mut p = pos
+  while true {
+    let b = s.offset(p).read_u8()
+    if b == 0 || !is_ws(b) {
+      return p
+    }
+    p = p + 1
+  }
+  p
+}
+
+fn json_skip_str(s: RawPtr, pos: int) -> int {
+  if s.offset(pos).read_u8() != 34 {
+    return pos
+  }
+  let mut p = pos + 1
+  while true {
+    let b = s.offset(p).read_u8()
+    if b == 0 || b == 34 {
+      break
+    }
+    if b == 92 && s.offset(p + 1).read_u8() != 0 {
+      p = p + 2
+    } else {
+      p = p + 1
+    }
+  }
+  if s.offset(p).read_u8() == 34 { p + 1 } else { p }
+}
+
+fn json_skip_val(s: RawPtr, pos: int) -> int {
+  let mut p = json_skip_ws(s, pos)
+  let c0 = s.offset(p).read_u8()
+  if c0 == 34 {
+    return json_skip_str(s, p)
+  }
+  if c0 == 123 || c0 == 91 {
+    let mut depth = 1
+    p = p + 1
+    while depth > 0 {
+      let b = s.offset(p).read_u8()
+      if b == 0 {
+        break
+      }
+      if b == 34 {
+        p = json_skip_str(s, p)
+        continue
+      }
+      if b == 123 || b == 91 {
+        depth = depth + 1
+      } else if b == 125 || b == 93 {
+        depth = depth - 1
+      }
+      p = p + 1
+    }
+    return p
+  }
+  while true {
+    let b = s.offset(p).read_u8()
+    if b == 0 || b == 44 || b == 125 || b == 93 || is_ws(b) {
+      break
+    }
+    p = p + 1
+  }
+  p
+}
+
+fn json_find_key(s: RawPtr, pos: int, key: RawPtr, klen: int) -> int {
+  let mut p = json_skip_ws(s, pos)
+  if s.offset(p).read_u8() != 123 {
+    return -1
+  }
+  p = p + 1
+  while s.offset(p).read_u8() != 0 {
+    p = json_skip_ws(s, p)
+    let b = s.offset(p).read_u8()
+    if b == 125 || b == 0 {
+      return -1
+    }
+    if b != 34 {
+      return -1
+    }
+    let ks = p + 1
+    p = json_skip_str(s, p)
+    let cur_len = p - 1 - ks
+    p = json_skip_ws(s, p)
+    if s.offset(p).read_u8() != 58 {
+      return -1
+    }
+    p = json_skip_ws(s, p + 1)
+    if cur_len == klen && (klen == 0 || memcmp(s.offset(ks), key, klen) == 0) {
+      return p
+    }
+    p = json_skip_val(s, p)
+    p = json_skip_ws(s, p)
+    if s.offset(p).read_u8() == 44 {
+      p = p + 1
+    }
+  }
+  -1
+}
+
+fn json_lookup_path(s: RawPtr, path: RawPtr, path_len: int) -> int {
+  let mut cur = 0
+  let mut seg = 0
+  while seg < path_len {
+    let mut dot = seg
+    while dot < path_len && path.offset(dot).read_u8() != 46 {
+      dot = dot + 1
+    }
+    let slen = dot - seg
+    cur = json_find_key(s, cur, path.offset(seg), slen)
+    if cur < 0 {
+      return -1
+    }
+    if dot >= path_len {
+      return cur
+    }
+    seg = dot + 1
+  }
+  cur
+}
+
+fn json_validate_str(s: RawPtr, pos: int) -> int {
+  if s.offset(pos).read_u8() != 34 {
+    return -1
+  }
+  let mut p = pos + 1
+  while true {
+    let b = s.offset(p).read_u8()
+    if b == 0 || b == 34 {
+      break
+    }
+    if b < 32 {
+      return -1
+    }
+    if b == 92 {
+      p = p + 1
+      let e = s.offset(p).read_u8()
+      if e == 0 {
+        return -1
+      }
+      if e == 34 || e == 92 || e == 47 || e == 98 || e == 102 || e == 110 || e == 114 || e == 116 {
+        p = p + 1
+      } else if e == 117 {
+        p = p + 1
+        let mut k = 0
+        while k < 4 {
+          if !is_xdigit(s.offset(p).read_u8()) {
+            return -1
+          }
+          p = p + 1
+          k = k + 1
+        }
+      } else {
+        return -1
+      }
+    } else {
+      p = p + 1
+    }
+  }
+  if s.offset(p).read_u8() == 34 { p + 1 } else { -1 }
+}
+
+fn match_lit4(s: RawPtr, p: int, b0: int, b1: int, b2: int, b3: int) -> bool {
+  s.offset(p).read_u8() == b0 && s.offset(p + 1).read_u8() == b1 && s.offset(p + 2).read_u8() == b2 && s.offset(p + 3).read_u8() == b3
+}
+
+fn match_lit5(s: RawPtr, p: int, b0: int, b1: int, b2: int, b3: int, b4: int) -> bool {
+  match_lit4(s, p, b0, b1, b2, b3) && s.offset(p + 4).read_u8() == b4
+}
+
+fn json_validate_val(s: RawPtr, pos: int, depth: int) -> int {
+  if depth > 64 {
+    return -1
+  }
+  let mut p = json_skip_ws(s, pos)
+  let c0 = s.offset(p).read_u8()
+  if c0 == 0 {
+    return -1
+  }
+  if c0 == 34 {
+    return json_validate_str(s, p)
+  }
+  if c0 == 123 {
+    p = json_skip_ws(s, p + 1)
+    if s.offset(p).read_u8() == 125 {
+      return p + 1
+    }
+    while s.offset(p).read_u8() != 0 {
+      p = json_validate_str(s, p)
+      if p < 0 {
+        return -1
+      }
+      p = json_skip_ws(s, p)
+      if s.offset(p).read_u8() != 58 {
+        return -1
+      }
+      p = json_validate_val(s, p + 1, depth + 1)
+      if p < 0 {
+        return -1
+      }
+      p = json_skip_ws(s, p)
+      let b = s.offset(p).read_u8()
+      if b == 125 {
+        return p + 1
+      }
+      if b != 44 {
+        return -1
+      }
+      p = json_skip_ws(s, p + 1)
+    }
+    return -1
+  }
+  if c0 == 91 {
+    p = json_skip_ws(s, p + 1)
+    if s.offset(p).read_u8() == 93 {
+      return p + 1
+    }
+    while s.offset(p).read_u8() != 0 {
+      p = json_validate_val(s, p, depth + 1)
+      if p < 0 {
+        return -1
+      }
+      p = json_skip_ws(s, p)
+      let b = s.offset(p).read_u8()
+      if b == 93 {
+        return p + 1
+      }
+      if b != 44 {
+        return -1
+      }
+      p = json_skip_ws(s, p + 1)
+    }
+    return -1
+  }
+  if match_lit4(s, p, 116, 114, 117, 101) {
+    return p + 4
+  }
+  if match_lit5(s, p, 102, 97, 108, 115, 101) {
+    return p + 5
+  }
+  if match_lit4(s, p, 110, 117, 108, 108) {
+    return p + 4
+  }
+  if c0 == 45 || is_digit(c0) {
+    if c0 == 45 {
+      p = p + 1
+    }
+    if !is_digit(s.offset(p).read_u8()) {
+      return -1
+    }
+    while is_digit(s.offset(p).read_u8()) {
+      p = p + 1
+    }
+    if s.offset(p).read_u8() == 46 {
+      p = p + 1
+      if !is_digit(s.offset(p).read_u8()) {
+        return -1
+      }
+      while is_digit(s.offset(p).read_u8()) {
+        p = p + 1
+      }
+    }
+    let ep = s.offset(p).read_u8()
+    if ep == 101 || ep == 69 {
+      p = p + 1
+      let sg = s.offset(p).read_u8()
+      if sg == 43 || sg == 45 {
+        p = p + 1
+      }
+      if !is_digit(s.offset(p).read_u8()) {
+        return -1
+      }
+      while is_digit(s.offset(p).read_u8()) {
+        p = p + 1
+      }
+    }
+    return p
+  }
+  -1
+}
+
+export "C" fn bs_json_is_valid(raw_s: RawPtr) -> i8 {
+  if raw_s.is_null() {
+    return 0
+  }
+  let s = raw_s.offset(16)
+  let end = json_validate_val(s, 0, 0)
+  if end < 0 {
+    return 0
+  }
+  let fin = json_skip_ws(s, end)
+  if s.offset(fin).read_u8() == 0 { 1 } else { 0 }
+}
+
+export "C" fn bs_json_get_str(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let v = json_lookup_path(s, key_s.offset(16), key_s.offset(12).read_i32())
+  if v < 0 || s.offset(v).read_u8() != 34 {
+    return bs_enum_new(0, 0)
+  }
+  let end = json_skip_str(s, v)
+  let raw_len = if end > v + 1 { end - 1 - (v + 1) } else { 0 }
+  let unesc = malloc(raw_len + 1)
+  if unesc.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let mut out_len = 0
+  let mut p = v + 1
+  let stop = v + 1 + raw_len
+  while p < stop {
+    let b = s.offset(p).read_u8()
+    if b == 92 && p + 1 < stop {
+      p = p + 1
+      let e = s.offset(p).read_u8()
+      if e == 110 {
+        unesc.offset(out_len).write_u8(10)
+      } else if e == 114 {
+        unesc.offset(out_len).write_u8(13)
+      } else if e == 116 {
+        unesc.offset(out_len).write_u8(9)
+      } else if e == 34 {
+        unesc.offset(out_len).write_u8(34)
+      } else if e == 92 {
+        unesc.offset(out_len).write_u8(92)
+      } else if e == 47 {
+        unesc.offset(out_len).write_u8(47)
+      } else {
+        unesc.offset(out_len).write_u8(e)
+      }
+      out_len = out_len + 1
+      p = p + 1
+    } else {
+      unesc.offset(out_len).write_u8(b)
+      out_len = out_len + 1
+      p = p + 1
+    }
+  }
+  let res = bs_str_new(unesc, out_len)
+  free(unesc)
+  let box_p = bs_enum_new(1, 0)
+  box_p.offset(24).write_ptr(res)
+  box_p
+}
+
+export "C" fn bs_json_get_int(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let v = json_lookup_path(s, key_s.offset(16), key_s.offset(12).read_i32())
+  if v < 0 {
+    return bs_enum_new(0, 0)
+  }
+  let c0 = s.offset(v).read_u8()
+  if !is_digit(c0) && c0 != 45 {
+    return bs_enum_new(0, 0)
+  }
+  let mut p = v
+  let mut neg = false
+  if c0 == 45 {
+    neg = true
+    p = p + 1
+  }
+  let mut acc = 0
+  while is_digit(s.offset(p).read_u8()) {
+    acc = acc * 10 + (s.offset(p).read_u8() - 48)
+    p = p + 1
+  }
+  let out = if neg { -acc } else { acc }
+  bs_enum_new(1, out)
+}
+
+export "C" fn bs_json_get_bool(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let v = json_lookup_path(s, key_s.offset(16), key_s.offset(12).read_i32())
+  if v < 0 {
+    return bs_enum_new(0, 0)
+  }
+  if match_lit4(s, v, 116, 114, 117, 101) {
+    return bs_enum_new(1, 1)
+  }
+  if match_lit5(s, v, 102, 97, 108, 115, 101) {
+    return bs_enum_new(1, 0)
+  }
+  bs_enum_new(0, 0)
+}
+
+export "C" fn bs_json_get_list(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let klen = key_s.offset(12).read_i32()
+  let v = if klen == 0 {
+    json_skip_ws(s, 0)
+  } else {
+    json_lookup_path(s, key_s.offset(16), klen)
+  }
+  if v < 0 || s.offset(v).read_u8() != 91 {
+    return bs_enum_new(0, 0)
+  }
+  let mut p = json_skip_ws(s, v + 1)
+  let mut list = bs_list_alloc(0)
+  while true {
+    p = json_skip_ws(s, p)
+    let b = s.offset(p).read_u8()
+    if b == 0 || b == 93 {
+      break
+    }
+    let start = p
+    let end = json_skip_val(s, p)
+    let item = if s.offset(start).read_u8() == 34 && end >= start + 2 {
+      bs_str_new(s.offset(start + 1), end - 1 - (start + 1))
+    } else {
+      bs_str_new(s.offset(start), end - start)
+    }
+    let tmp_slot = malloc(8)
+    tmp_slot.write_ptr(item)
+    let item_i64 = tmp_slot.read_i64()
+    free(tmp_slot)
+    let next = bs_list_push(list, item_i64)
+    list = next
+    p = json_skip_ws(s, end)
+    if s.offset(p).read_u8() == 44 {
+      p = p + 1
+    }
+  }
+  let box_p = bs_enum_new(1, 0)
+  box_p.offset(24).write_ptr(list)
+  box_p
+}
+
+export "C" fn bs_json_escape(s_ptr: RawPtr) -> RawPtr {
+  if s_ptr.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let len = s_ptr.offset(12).read_i32()
+  let s = s_ptr.offset(16)
+  let mut cap = len * 2 + 16
+  let mut buf = malloc(cap)
+  if buf.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let mut w = 0
+  let mut i = 0
+  while i < len {
+    let c = s.offset(i).read_u8()
+    if w + 4 > cap {
+      cap = cap * 2
+      let nb = realloc(buf, cap)
+      if nb.is_null() {
+        break
+      }
+      buf = nb
+    }
+    if c == 92 {
+      buf.offset(w).write_u8(92)
+      buf.offset(w + 1).write_u8(92)
+      w = w + 2
+    } else if c == 34 {
+      buf.offset(w).write_u8(92)
+      buf.offset(w + 1).write_u8(34)
+      w = w + 2
+    } else if c == 10 {
+      buf.offset(w).write_u8(92)
+      buf.offset(w + 1).write_u8(110)
+      w = w + 2
+    } else if c == 13 {
+      buf.offset(w).write_u8(92)
+      buf.offset(w + 1).write_u8(114)
+      w = w + 2
+    } else if c == 9 {
+      buf.offset(w).write_u8(92)
+      buf.offset(w + 1).write_u8(116)
+      w = w + 2
+    } else {
+      buf.offset(w).write_u8(c)
+      w = w + 1
+    }
+    i = i + 1
+  }
+  let out = bs_str_new(buf, w)
+  free(buf)
+  out
+}

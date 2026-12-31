@@ -1,0 +1,303 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_rt_alloc_raw(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn bs_rt_policy_cli() -> int
+extern "C" fn bs_rt_policy_clock() -> int
+extern "C" fn bs_rt_policy_fs_read_ok(path: RawPtr) -> i8
+extern "C" fn bs_rt_policy_fs_write_ok(path: RawPtr) -> i8
+extern "C" fn bs_rt_policy_env_ok(key: RawPtr) -> i8
+extern "C" fn bs_rt_pkg_version_ptr() -> RawPtr
+extern "C" fn bs_rt_argc() -> int
+extern "C" fn bs_rt_argv_at(i: int) -> RawPtr
+extern "C" fn bs_rt_is_dry_run() -> i8
+extern "C" fn bs_rt_note_denial(op: RawPtr, arg: RawPtr)
+extern "C" fn bs_rt_ensure_parent_dirs(path: RawPtr)
+
+extern "C" fn puts(s: RawPtr) -> i32
+extern "C" fn fflush(f: RawPtr) -> i32
+extern "C" fn fopen(path: RawPtr, mode: RawPtr) -> RawPtr
+extern "C" fn fseek(f: RawPtr, off: int, whence: i32) -> i32
+extern "C" fn ftell(f: RawPtr) -> i32
+extern "C" fn fread(buf: RawPtr, sz: int, n: int, f: RawPtr) -> int
+extern "C" fn fwrite(buf: RawPtr, sz: int, n: int, f: RawPtr) -> int
+extern "C" fn fclose(f: RawPtr) -> i32
+extern "C" fn getenv(k: RawPtr) -> RawPtr
+extern "C" fn strlen(s: RawPtr) -> int
+extern "C" fn time(t: RawPtr) -> int
+extern "C" fn exit(code: i32)
+
+fn make_err(msg: str) -> RawPtr {
+  let e = bs_str_new(RawPtr.from_str(msg), msg.len())
+  let box_p = bs_enum_new(0, 0)
+  box_p.offset(24).write_ptr(e)
+  box_p
+}
+
+fn make_ok_ptr(p: RawPtr) -> RawPtr {
+  let box_p = bs_enum_new(1, 0)
+  box_p.offset(24).write_ptr(p)
+  box_p
+}
+
+export "C" fn bs_todo(msg: RawPtr) {
+  if !msg.is_null() {
+    let _ = puts(msg.offset(16))
+  } else {
+    let _ = puts(RawPtr.from_str("[brainstorm] reached todo: not yet implemented"))
+  }
+  let _ = fflush(RawPtr.null())
+  exit(102)
+}
+
+export "C" fn bs_cli_print(msg: RawPtr) {
+  if bs_rt_policy_cli() == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Cli.print"), RawPtr.null())
+    return
+  }
+  if msg.is_null() {
+    let _ = puts(RawPtr.from_str(""))
+  } else {
+    let _ = puts(msg.offset(16))
+  }
+  let _ = fflush(RawPtr.null())
+}
+
+export "C" fn bs_cli_arg(idx: int) -> RawPtr {
+  if bs_rt_policy_cli() == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return bs_enum_new(0, 0)
+  }
+  let argc = bs_rt_argc()
+  if idx < 0 || idx + 1 >= argc {
+    return bs_enum_new(0, 0)
+  }
+  let a = bs_rt_argv_at(idx + 1)
+  if a.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  make_ok_ptr(bs_str_new(a, strlen(a)))
+}
+
+export "C" fn bs_cli_args() -> RawPtr {
+  if bs_rt_policy_cli() == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return bs_list_alloc(0)
+  }
+  let argc = bs_rt_argc()
+  let n = if argc > 1 { argc - 1 } else { 0 }
+  let l = bs_list_alloc(n)
+  if n > 0 {
+    let items = l.offset(24).read_ptr()
+    let mut i = 0
+    while i < n {
+      let a = bs_rt_argv_at(i + 1)
+      let s = if a.is_null() { bs_str_new(RawPtr.null(), 0) } else { bs_str_new(a, strlen(a)) }
+      items.offset(i * 8).write_ptr(s)
+      i = i + 1
+    }
+  }
+  l
+}
+
+export "C" fn bs_clock_now_unix() -> int {
+  if bs_rt_policy_clock() == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return 0
+  }
+  time(RawPtr.null())
+}
+
+export "C" fn bs_env_get(key_s: RawPtr) -> RawPtr {
+  if key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let k = key_s.offset(16)
+  if bs_rt_policy_env_ok(k) == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return bs_enum_new(0, 0)
+  }
+  let v = getenv(k)
+  if v.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  make_ok_ptr(bs_str_new(v, strlen(v)))
+}
+
+export "C" fn bs_pkg_version() -> RawPtr {
+  let v = bs_rt_pkg_version_ptr()
+  if v.is_null() {
+    return bs_str_new(RawPtr.from_str("0.0.0"), 5)
+  }
+  bs_str_new(v, strlen(v))
+}
+
+export "C" fn bs_mmap_slice_str(mm_ptr: RawPtr, start_in: int, end_in: int) -> RawPtr {
+  if mm_ptr.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let s = mm_ptr.offset(16).read_ptr()
+  let slen = mm_ptr.offset(24).read_i64()
+  if s.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > slen { slen } else { end_in }
+  if end <= start {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  bs_str_new(s.offset(start), end - start)
+}
+
+export "C" fn bs_fs_read(path_s: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_read_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.read_text"), p)
+    return make_err("denied")
+  }
+  let f = fopen(p, RawPtr.from_str("rb"))
+  if f.is_null() {
+    return make_err("not found")
+  }
+  let _ = fseek(f, 0, 2)
+  let sz: int = ftell(f)
+  if sz < 0 {
+    let _ = fclose(f)
+    return make_err("read failed")
+  }
+  let _ = fseek(f, 0, 0)
+  let s = bs_rt_alloc_raw(1, sz, sz + 1)
+  let dst = s.offset(16)
+  let nread = if sz > 0 { fread(dst, 1, sz, f) } else { 0 }
+  dst.offset(nread).write_u8(0)
+  s.offset(12).write_i32(nread)
+  let _ = fclose(f)
+  make_ok_ptr(s)
+}
+
+export "C" fn bs_fs_write(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_write_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.write_text"), p)
+    return make_err("denied")
+  }
+  if bs_rt_is_dry_run() != 0 {
+    return bs_enum_new(1, 0)
+  }
+  bs_rt_ensure_parent_dirs(p)
+  let f = fopen(p, RawPtr.from_str("wb"))
+  if f.is_null() {
+    return make_err("write failed")
+  }
+  let len = if data_s.is_null() { 0 } else { data_s.offset(12).read_i32() }
+  if len > 0 {
+    let _ = fwrite(data_s.offset(16), 1, len, f)
+  }
+  let _ = fclose(f)
+  bs_enum_new(1, 0)
+}
+
+export "C" fn bs_fs_append(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_write_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.append_text"), p)
+    return make_err("denied")
+  }
+  if bs_rt_is_dry_run() != 0 {
+    return bs_enum_new(1, 0)
+  }
+  bs_rt_ensure_parent_dirs(p)
+  let f = fopen(p, RawPtr.from_str("ab"))
+  if f.is_null() {
+    return make_err("append failed")
+  }
+  let len = if data_s.is_null() { 0 } else { data_s.offset(12).read_i32() }
+  if len > 0 {
+    let _ = fwrite(data_s.offset(16), 1, len, f)
+  }
+  let _ = fflush(f)
+  let _ = fclose(f)
+  bs_enum_new(1, 0)
+}
+
+export "C" fn bs_fs_read_bytes(path_s: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_read_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.read_bytes"), p)
+    return make_err("denied")
+  }
+  let f = fopen(p, RawPtr.from_str("rb"))
+  if f.is_null() {
+    return make_err("not found")
+  }
+  let _ = fseek(f, 0, 2)
+  let sz: int = ftell(f)
+  if sz < 0 {
+    let _ = fclose(f)
+    return make_err("read failed")
+  }
+  let _ = fseek(f, 0, 0)
+  let b = bs_alloc(2, sz, sz)
+  if sz > 0 {
+    let _ = fread(b.offset(16), 1, sz, f)
+  }
+  let _ = fclose(f)
+  make_ok_ptr(b)
+}
+
+export "C" fn bs_fs_write_bytes(path_s: RawPtr, bytes_ptr: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_write_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.write_bytes"), p)
+    return make_err("denied")
+  }
+  if bs_rt_is_dry_run() != 0 {
+    return bs_enum_new(1, 0)
+  }
+  bs_rt_ensure_parent_dirs(p)
+  let f = fopen(p, RawPtr.from_str("wb"))
+  if f.is_null() {
+    return make_err("write failed")
+  }
+  let len = if bytes_ptr.is_null() { 0 } else { bytes_ptr.offset(12).read_i32() }
+  if len > 0 {
+    let _ = fwrite(bytes_ptr.offset(16), 1, len, f)
+  }
+  let _ = fclose(f)
+  bs_enum_new(1, 0)
+}
+
+export "C" fn bs_fs_exists(path_s: RawPtr) -> i8 {
+  if path_s.is_null() {
+    return 0
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_read_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return 0
+  }
+  let f = fopen(p, RawPtr.from_str("rb"))
+  if !f.is_null() {
+    let _ = fclose(f)
+    return 1
+  }
+  0
+}
