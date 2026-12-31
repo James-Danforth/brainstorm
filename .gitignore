@@ -10,6 +10,7 @@ target/
 *.obj
 *.ll
 !bootstrap/*.ll
+!bootstrap/*/*.ll
 *.pdb
 *.lib
 *.exp
