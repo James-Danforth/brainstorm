@@ -2,13 +2,20 @@ boundary allow { Ffi }
 
 extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
 extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_rt_policy_cli() -> int
 extern "C" fn bs_rt_policy_clock() -> int
 extern "C" fn bs_rt_policy_fs_write_ok(path: RawPtr) -> i8
 extern "C" fn bs_rt_is_dry_run() -> i8
 extern "C" fn bs_rt_note_denial(op: RawPtr, arg: RawPtr)
 extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
 extern "C" fn free(p: RawPtr)
+extern "C" fn exit(code: i32)
 extern "C" fn remove(p: RawPtr) -> i32
+extern "C" fn read(fd: i32, buf: RawPtr, n: int) -> int
+extern "C" fn fopen(path: RawPtr, mode: RawPtr) -> RawPtr
+extern "C" fn fread(buf: RawPtr, sz: int, n: int, f: RawPtr) -> int
+extern "C" fn fclose(f: RawPtr) -> i32
 extern "C" fn gettimeofday(tv: RawPtr, tz: RawPtr) -> i32
 extern "C" fn munmap(addr: RawPtr, len: int) -> i32
 
@@ -62,4 +69,71 @@ export "C" fn bs_mmap_unmap(ptr: RawPtr) {
   if !data.is_null() && sz > 0 {
     let _ = munmap(data, sz)
   }
+}
+
+export "C" fn bs_cli_read_stdin() -> RawPtr {
+  if bs_rt_policy_cli() == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Cli.read_stdin"), RawPtr.null())
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let mut cap = 4096
+  let mut len = 0
+  let mut buf = malloc(cap)
+  if buf.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  while true {
+    let n = read(0, buf.offset(len), cap - len)
+    if n <= 0 {
+      break
+    }
+    len = len + n
+    if len == cap {
+      cap = cap * 2
+      let nb = realloc(buf, cap)
+      if nb.is_null() {
+        break
+      }
+      buf = nb
+    }
+  }
+  let s = bs_str_new(buf, len)
+  free(buf)
+  s
+}
+
+fn hex_nib(n: int) -> int {
+  if n < 10 { 48 + n } else { 87 + n }
+}
+
+export "C" fn bs_crypto_random_hex(n_in: int) -> RawPtr {
+  if n_in <= 0 {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let n_bytes = if n_in > 1024 { 1024 } else { n_in }
+  let raw = malloc(n_bytes)
+  let hex = malloc(n_bytes * 2 + 1)
+  if raw.is_null() || hex.is_null() {
+    exit(1)
+  }
+  let f = fopen(RawPtr.from_str("/dev/urandom"), RawPtr.from_str("rb"))
+  if f.is_null() {
+    exit(1)
+  }
+  let got = fread(raw, 1, n_bytes, f)
+  let _ = fclose(f)
+  if got != n_bytes {
+    exit(1)
+  }
+  let mut i = 0
+  while i < n_bytes {
+    let b = raw.offset(i).read_u8()
+    hex.offset(i * 2).write_u8(hex_nib(b >> 4))
+    hex.offset(i * 2 + 1).write_u8(hex_nib(b & 15))
+    i = i + 1
+  }
+  let s = bs_str_new(hex, n_bytes * 2)
+  free(raw)
+  free(hex)
+  s
 }
