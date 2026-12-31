@@ -154,7 +154,7 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
   ```
   Call as `add.run(5)`. `self` takes the impl target type. `check` emits `E0209` for unknown traits, missing required methods, or param-count mismatch. Methods compile to `bs_impl_<mod>_<Type>_<method>` and work across modules. (Generic trait bounds and dynamic dispatch are not supported yet.)
 - **`brainstorm lsp`**: JSON-RPC 2.0 over stdio (`Content-Length` framing). Supports `initialize`, `didOpen/didChange/didSave` (publishes `check` diagnostics), `hover`, `definition`, `documentSymbol`, `shutdown`, `exit`. New Cli host calls: `Cli.read_line() -> Option<str>`, `Cli.read_exact(n) -> str`, `Cli.write_raw(s)` (no trailing newline).
-- **`brainstorm build --target wasm`** (alias `wasm32`): emits `dist/<name>.wasm` via `wasm32-unknown-unknown` + `runtime/bs_rt_wasm.c` (freestanding bump allocator, no libc). Requires clang with `wasm-ld`. Use `export "C" fn` to expose functions; `int` is `i64` (BigInt in JS). Host capabilities (Fs/Net/Proc/Cli) are not available in wasm.
+- **`brainstorm build --target wasm`** (alias `wasm32`): emits `dist/<name>.wasm` via `wasm32-unknown-unknown` + `runtime/bs_rt_wasm.c` (freestanding bump allocator, no libc). Requires clang with `wasm-ld`. **Experimental:** the freestanding runtime only implements allocation, strings, lists, enums and int/bool-to-str, so programs using Map/Json/StrBuf/Bytes/Channel or any host capability link but have unresolved imports at instantiate time. Use `export "C" fn` to expose functions; `int` is `i64` (BigInt in JS).
 - **Compile memory:** per-module IR emission is wrapped in `Arena.begin()/end()`; self-compile peak RSS dropped from ~1.65 GB to ~120 MB.
 
 ### External Packages

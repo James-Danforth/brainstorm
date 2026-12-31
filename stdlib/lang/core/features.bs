@@ -1,0 +1,197 @@
+// Language-feature conformance suite. Each `example` pins down behaviour of the
+// compiler itself (parser edge cases, closures, @derive(Json), traits, Channel/Task).
+// Run via `brainstorm --project stdlib/lang test --strict`.
+
+// ---- Parser: `(`/`[` on the line after a block must not become a postfix call/index ----
+pub fn paren_after_block(x: int) -> int {
+  if x < 1 {
+    return 0
+  }
+  (x * 10) + 5
+}
+
+example paren_after_block {
+  given 0 -> 0
+  given 4 -> 45
+}
+
+pub fn list_after_block(x: int) -> int {
+  if x < 1 {
+    return 0
+  }
+  [x, x + 1, x + 2].len()
+}
+
+example list_after_block {
+  given 0 -> 0
+  given 5 -> 3
+}
+
+// ---- String interpolation of full expressions ----
+pub fn interp_exprs(a: int, b: int) -> str {
+  let xs = [a, b]
+  "sum={a + b} twice={(a + b) * 2} n={xs.len()}"
+}
+
+example interp_exprs {
+  given (2, 3) -> "sum=5 twice=10 n=2"
+}
+
+// ---- Capturing closures and list higher-order methods ----
+pub fn closure_capture(n: int) -> int {
+  let off = 10
+  let add = |x| x + off
+  let two = |x, y| (x + y) * off
+  add(n) + two(1, 2)
+}
+
+example closure_capture {
+  given 5 -> 45
+}
+
+pub fn list_ho(n: int) -> int {
+  let xs = [1, 2, 3, 4, 5]
+  let shifted = xs.map(|x| x + n)
+  let total = xs.fold(n, |acc, x| acc + x)
+  let big = xs.filter(|x| x > 2).len()
+  let has4 = if xs.any(|x| x == 4) { 1 } else { 0 }
+  let all_pos = if xs.all(|x| x > 0) { 1 } else { 0 }
+  let found = xs.find(|x| x > n - 7) ?? 0
+  shifted[0] * 100000 + total * 1000 + big * 100 + has4 * 10 + all_pos + found * 0
+}
+
+example list_ho {
+  given 10 -> 1125311
+}
+
+// ---- @derive(Json) ----
+@derive(Json)
+pub type Meta {
+  role: str
+  level: int
+}
+
+@derive(Json)
+pub type Person {
+  name: str
+  age: int
+  active: bool
+  tags: List<str>
+  nick: Option<str>
+  meta: Meta
+}
+
+pub fn json_roundtrip(age: int) -> str {
+  let p = Person { name: "Alice", age: age, active: true, tags: ["a", "b"], nick: Option.Some("al"), meta: Meta { role: "admin", level: 3 } }
+  match Person.from_json(p.to_json()) {
+    Option.Some(q) => {
+      let nick = q.nick ?? "none"
+      "{q.name}|{q.age}|{q.meta.role}|{q.meta.level}|{q.tags.len()}|{nick}"
+    }
+    Option.None => "none"
+  }
+}
+
+example json_roundtrip {
+  given 31 -> "Alice|31|admin|3|2|al"
+}
+
+pub fn json_missing_field(n: int) -> bool {
+  match Person.from_json("{\"name\":\"only\"}") {
+    Option.Some(_) => false
+    Option.None => true
+  }
+}
+
+example json_missing_field {
+  given 0 -> true
+}
+
+// ---- Traits and impl blocks ----
+trait Tool {
+  fn label(self) -> str
+  fn run(self, input: int) -> int
+}
+
+pub type Adder {
+  delta: int
+}
+
+impl Tool for Adder {
+  fn label(self) -> str {
+    "adder"
+  }
+
+  fn run(self, input: int) -> int {
+    input + self.delta
+  }
+}
+
+impl Adder {
+  fn scaled(self, x: int, k: int) -> int {
+    self.run(x) * k
+  }
+}
+
+pub fn trait_dispatch(n: int) -> str {
+  let a = Adder { delta: 10 }
+  "{a.label()}:{a.run(n)}:{a.scaled(n, 2)}"
+}
+
+example trait_dispatch {
+  given 5 -> "adder:15:30"
+}
+
+// ---- Channel<T> and Task<T> ----
+pub fn task_channel(n: int) -> int {
+  let ch: Channel<int> = Channel.new()
+  let k = n
+  let t = Task.spawn(|| {
+    ch.send(k * 7)
+    ch.send(k * 8)
+    ch.close()
+    42
+  })
+  let a = ch.recv() ?? -1
+  let b = ch.recv() ?? -1
+  let c = ch.recv() ?? -1
+  a + b + c + t.await()
+}
+
+example task_channel {
+  given 10 -> 191
+}
+
+pub fn task_timeout(n: int) -> int {
+  let slow = Task.spawn(|| {
+    Task.sleep_ms(60)
+    99
+  })
+  let early = slow.await_timeout(n) ?? -1
+  early + slow.await()
+}
+
+example task_timeout {
+  given 1 -> 98
+}
+
+pub fn channel_try_recv(n: int) -> int {
+  let ch: Channel<int> = Channel.new()
+  let mut i = 0
+  while i < n {
+    ch.send(i)
+    i = i + 1
+  }
+  let mut sum = 0
+  let mut k = 0
+  while k < n {
+    sum = sum + (ch.try_recv() ?? 0)
+    k = k + 1
+  }
+  let empty = ch.try_recv() ?? -99
+  sum * 1000 + (0 - empty)
+}
+
+example channel_try_recv {
+  given 50 -> 1225099
+}

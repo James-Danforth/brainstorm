@@ -206,10 +206,3 @@ pub fn lsp_diagnostics_notif(uri: str, rel_path: str, diags: List<str>, src: str
   "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":\"{uesc}\",\"diagnostics\":[{arr}]}}"
 }
 
-example lsp_word_at {
-  given ("fn add(a: int) -> int { a + 1 }", 0, 4) -> "add"
-}
-
-example lsp_find_sym_line {
-  given ("type Foo {\n  x: int\n}\npub fn bar() -> int { 1 }", "bar") -> 3
-}

@@ -1,0 +1,7 @@
+boundary allow { Cli }
+use core.features.{closure_capture, interp_exprs}
+
+pub fn main() -> int {
+  Cli.print("std.lang conformance: {interp_exprs(2, 3)} / {closure_capture(5)}")
+  0
+}
