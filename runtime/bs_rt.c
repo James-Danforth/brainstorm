@@ -242,19 +242,7 @@ int8_t bs_enum_pool_push(void* p) {
     return 0;
 }
 
-void bs_mmap_unmap(void* ptr) {
-    BsHeader* hdr = (BsHeader*)ptr;
-    int64_t* body = (int64_t*)(hdr + 1);
-    void* data = (void*)(uintptr_t)body[0];
-#ifdef _WIN32
-    if (data) UnmapViewOfFile(data);
-    if (body[2]) CloseHandle((HANDLE)(uintptr_t)body[2]);
-    if (body[3]) CloseHandle((HANDLE)(uintptr_t)body[3]);
-#else
-    size_t sz = (size_t)body[1];
-    if (data && sz > 0) munmap(data, sz);
-#endif
-}
+// bs_mmap_unmap is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
 // ---- String Core (BsHeader + NUL-terminated UTF-8 bytes) ----
 typedef struct {
@@ -263,8 +251,6 @@ typedef struct {
 } BsStaticStr;
 
 static BsStaticStr BS_EMPTY_STR = { { -1, BS_KIND_STR, 0 }, "" };
-static BsStaticStr BS_TRUE_STR  = { { -1, BS_KIND_STR, 4 }, "true" };
-static BsStaticStr BS_FALSE_STR = { { -1, BS_KIND_STR, 5 }, "false" };
 static BsStaticStr BS_ASCII_CHARS[128];
 static int g_ascii_init = 0;
 
@@ -308,9 +294,7 @@ static const char* bs_str_cstr(void* p, int64_t* out_len) {
 
 // bs_str_{concat,eq,len,trim,upper,lower,contains,starts_with,ends_with,slice,replace}, bs_int_to_str are implemented in runtime/bs/str.bs
 
-void* bs_bool_to_str(int8_t v) {
-    return v ? (void*)&BS_TRUE_STR : (void*)&BS_FALSE_STR;
-}
+// bs_bool_to_str is implemented in runtime/bs/str.bs
 
 void* bs_float_to_str(double v) {
     char buf[64];
@@ -408,23 +392,7 @@ void* bs_cli_read_stdin(void) {
     return s;
 }
 
-int64_t bs_clock_now_ms(void) {
-    if (!BS_POLICY_CLOCK) {
-        g_security_denials++;
-        return 0;
-    }
-#ifdef _WIN32
-    static LARGE_INTEGER freq = {0};
-    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return (int64_t)((now.QuadPart * 1000LL) / freq.QuadPart);
-#else
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000 + (int64_t)(ts.tv_nsec / 1000000);
-#endif
-}
+// bs_clock_now_ms is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
 // ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
 void* bs_fs_mmap(void* path_s) {
@@ -492,74 +460,7 @@ void* bs_fs_mmap(void* path_s) {
     return bs_enum_new(1, (int64_t)(uintptr_t)mm);
 }
 
-int64_t bs_mmap_find_range(void* mm_ptr, void* sub_ptr, int64_t start, int64_t end) {
-    if (!mm_ptr) return -1;
-    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
-    const char* s = (const char*)(uintptr_t)body[0];
-    int64_t slen = body[1];
-    int64_t sublen = 0;
-    const char* sub = bs_str_cstr(sub_ptr, &sublen);
-    if (!s) return -1;
-    if (start < 0) start = 0;
-    if (end > slen) end = slen;
-    if (sublen == 0) return (start <= end) ? start : -1;
-    if (start + sublen > end) return -1;
-    unsigned char first = (unsigned char)sub[0];
-    if (sublen == 1) {
-        const char* hit = (const char*)memchr(s + start, first, (size_t)(end - start));
-        return hit ? (int64_t)(hit - s) : -1;
-    }
-    unsigned char last = (unsigned char)sub[sublen - 1];
-    const char* cur = s + start;
-    const char* limit = s + end - sublen + 1;
-    while (cur < limit) {
-        const char* hit = (const char*)memchr(cur, first, (size_t)(limit - cur));
-        if (!hit) return -1;
-        if ((unsigned char)hit[sublen - 1] == last &&
-            (sublen == 2 || memcmp(hit + 1, sub + 1, (size_t)(sublen - 2)) == 0)) {
-            return (int64_t)(hit - s);
-        }
-        cur = hit + 1;
-    }
-    return -1;
-}
-
-int64_t bs_mmap_find_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
-    if (!mm_ptr) return -1;
-    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
-    const char* s = (const char*)(uintptr_t)body[0];
-    int64_t slen = body[1];
-    if (!s) return -1;
-    if (start < 0) start = 0;
-    if (end > slen) end = slen;
-    if (end <= start) return -1;
-    const char* hit = (const char*)memchr(s + start, (unsigned char)(byte_val & 0xFF), (size_t)(end - start));
-    return hit ? (int64_t)(hit - s) : -1;
-}
-
-int64_t bs_mmap_count_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_t end) {
-    if (!mm_ptr) return 0;
-    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
-    const char* s = (const char*)(uintptr_t)body[0];
-    int64_t slen = body[1];
-    if (!s) return 0;
-    if (start < 0) start = 0;
-    if (end > slen) end = slen;
-    if (end <= start) return 0;
-    unsigned char target = (unsigned char)(byte_val & 0xFF);
-    int64_t cnt = 0;
-    const char* cur = s + start;
-    const char* lim = s + end;
-    while (cur < lim) {
-        const char* hit = (const char*)memchr(cur, target, (size_t)(lim - cur));
-        if (!hit) break;
-        cnt++;
-        cur = hit + 1;
-    }
-    return cnt;
-}
-
-// bs_mmap_slice_str is implemented in runtime/bs/io.bs
+// bs_mmap_{find_range,find_byte,count_byte,slice_str} are implemented in runtime/bs/{mmap_scan,io}.bs
 
 static void ensure_parent_dirs(const char* path) {
     char tmp[1024];
@@ -678,23 +579,7 @@ void* bs_fs_mkdir(void* path_s) {
     return bs_enum_new(1, 0);
 }
 
-void* bs_fs_remove(void* path_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.remove(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    if (g_dry_run) {
-        printf("[dry-run] Fs.remove -> %s\n", p);
-        return bs_enum_new(1, 0);
-    }
-    if (remove(p) == 0) return bs_enum_new(1, 0);
-#ifdef _WIN32
-    if (_rmdir(p) == 0) return bs_enum_new(1, 0);
-#endif
-    return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("remove failed", 13));
-}
+// bs_fs_remove is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
 // ---- Capability-Enforced Subprocess Execution (`Proc.exec`) ----
 static int proc_allowed(const char* cmd) {

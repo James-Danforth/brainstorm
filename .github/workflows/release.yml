@@ -51,7 +51,7 @@ jobs:
           Copy-Item "runtime\bs_rt.c" "$env:USERPROFILE\.brainstorm\runtime\bs_rt.c" -Force
           Copy-Item "runtime\bs\*.bs" "$env:USERPROFILE\.brainstorm\runtime\bs\" -Force
           Copy-Item -Recurse -Force "stdlib\*" "$env:USERPROFILE\.brainstorm\stdlib\"
-          $lls = Get-ChildItem "bootstrap\*.ll" | ForEach-Object { $_.FullName }
+          $lls = @(Get-ChildItem "bootstrap\*.ll") + @(Get-ChildItem "bootstrap\win\*.ll" -ErrorAction SilentlyContinue) | ForEach-Object { $_.FullName }
           & $clang -O3 -Wno-override-module @lls runtime\bs_rt.c -o stage0.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\stage0.exe --project . check
@@ -88,7 +88,7 @@ jobs:
           cp runtime/bs_rt.c "$HOME/.brainstorm/runtime/bs_rt.c"
           cp runtime/bs/*.bs "$HOME/.brainstorm/runtime/bs/"
           cp -r stdlib/* "$HOME/.brainstorm/stdlib/"
-          clang -O3 -Wno-override-module bootstrap/*.ll runtime/bs_rt.c -lm -lpthread -o stage0
+          clang -O3 -Wno-override-module bootstrap/*.ll bootstrap/unix/*.ll runtime/bs_rt.c -lm -lpthread -o stage0
           ./stage0 --project . check
           ./stage0 --project . build --release
           BIN=$(ls dist/brainstorm* | head -n 1)

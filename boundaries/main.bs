@@ -528,6 +528,19 @@ fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
   Crypto.sha256(parts.join("|")).slice(0, 12)
 }
 
+fn rt_bs_matches_os(rf: str, is_win: bool) -> bool {
+  if !rf.ends_with(".bs") {
+    return false
+  }
+  if rf.ends_with("_win.bs") {
+    return is_win
+  }
+  if rf.ends_with("_unix.bs") {
+    return !is_win
+  }
+  true
+}
+
 fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_lib: bool) -> str {
   let files = sort_strs(discover_bs_files_in(root, ""))
   let mut parts: List<str> = [out_bin, if release { "O3" } else { "O0" }, if is_lib { "lib" } else { "bin" }, Crypto.sha256(raw_toml).slice(0, 16)]
@@ -540,9 +553,10 @@ fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_li
   parts = parts.push(Crypto.sha256(rt_src).slice(0, 16))
   let rt_bs_dir = find_rt_bs_dir(root)
   if rt_bs_dir != "" {
+    let is_win_fp = (Env.get("USERPROFILE") ?? "") != ""
     let rt_entries = sort_strs(Fs.list_dir(rt_bs_dir) ?? [])
     for rf in rt_entries {
-      if rf.ends_with(".bs") {
+      if rt_bs_matches_os(rf, is_win_fp) {
         let rsrc = Fs.read_text(join_path(rt_bs_dir, rf)) ?? ""
         parts = parts.push("rtbs:{rf}:" + Crypto.sha256(rsrc).slice(0, 16))
       }
@@ -678,9 +692,10 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   let mut objs: List<str> = [rt_obj, pol_obj]
   let rt_bs_dir = find_rt_bs_dir(root)
   if rt_bs_dir != "" {
+    let is_win_rt = (Env.get("USERPROFILE") ?? "") != ""
     let rt_entries = sort_strs(Fs.list_dir(rt_bs_dir) ?? [])
     for rf in rt_entries {
-      if rf.ends_with(".bs") {
+      if rt_bs_matches_os(rf, is_win_rt) {
         let rf_src = Fs.read_text(join_path(rt_bs_dir, rf)) ?? ""
         if rf_src != "" {
           let rf_stem = rf.slice(0, rf.len() - 3)

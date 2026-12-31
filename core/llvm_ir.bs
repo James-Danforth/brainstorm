@@ -1966,6 +1966,11 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(p0.ctx with { reg_n: r1 }, "  %r{r1} = icmp eq ptr {tp.reg}, {p0.reg}")
         return ExprEmit { ctx: c, reg: "%r{r1}", ll: "i1", bsty: "bool" }
       }
+      if field == "addr" && te.bsty == "RawPtr" {
+        let r1 = c.reg_n + 1
+        c = push_line(c with { reg_n: r1 }, "  %r{r1} = ptrtoint ptr {tp.reg} to i64")
+        return ExprEmit { ctx: c, reg: "%r{r1}", ll: "i64", bsty: "int" }
+      }
       if field == "to_str" && te.bsty == "RawPtr" {
         let a0 = emit_expr(c, args[0])
         let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")

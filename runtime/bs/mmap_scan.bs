@@ -1,0 +1,95 @@
+boundary allow { Ffi }
+
+extern "C" fn memchr(s: RawPtr, c: i32, n: int) -> RawPtr
+extern "C" fn memcmp(a: RawPtr, b: RawPtr, n: int) -> i32
+
+export "C" fn bs_mmap_find_range(mm_ptr: RawPtr, sub_ptr: RawPtr, start_in: int, end_in: int) -> int {
+  if mm_ptr.is_null() {
+    return -1
+  }
+  let s = mm_ptr.offset(16).read_ptr()
+  let slen = mm_ptr.offset(24).read_i64()
+  if s.is_null() {
+    return -1
+  }
+  let sublen = if sub_ptr.is_null() { 0 } else { sub_ptr.offset(12).read_i32() }
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > slen { slen } else { end_in }
+  if sublen == 0 {
+    return if start <= end { start } else { -1 }
+  }
+  if start + sublen > end {
+    return -1
+  }
+  let sub = sub_ptr.offset(16)
+  let first = sub.read_u8()
+  let base = s.addr()
+  if sublen == 1 {
+    let hit = memchr(s.offset(start), first, end - start)
+    return if hit.is_null() { -1 } else { hit.addr() - base }
+  }
+  let last = sub.offset(sublen - 1).read_u8()
+  let mut cur = start
+  let limit = end - sublen + 1
+  while cur < limit {
+    let hit = memchr(s.offset(cur), first, limit - cur)
+    if hit.is_null() {
+      return -1
+    }
+    let hidx = hit.addr() - base
+    if hit.offset(sublen - 1).read_u8() == last {
+      if sublen == 2 || memcmp(hit.offset(1), sub.offset(1), sublen - 2) == 0 {
+        return hidx
+      }
+    }
+    cur = hidx + 1
+  }
+  -1
+}
+
+export "C" fn bs_mmap_find_byte(mm_ptr: RawPtr, byte_val: int, start_in: int, end_in: int) -> int {
+  if mm_ptr.is_null() {
+    return -1
+  }
+  let s = mm_ptr.offset(16).read_ptr()
+  let slen = mm_ptr.offset(24).read_i64()
+  if s.is_null() {
+    return -1
+  }
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > slen { slen } else { end_in }
+  if end <= start {
+    return -1
+  }
+  let hit = memchr(s.offset(start), byte_val & 255, end - start)
+  if hit.is_null() { -1 } else { hit.addr() - s.addr() }
+}
+
+export "C" fn bs_mmap_count_byte(mm_ptr: RawPtr, byte_val: int, start_in: int, end_in: int) -> int {
+  if mm_ptr.is_null() {
+    return 0
+  }
+  let s = mm_ptr.offset(16).read_ptr()
+  let slen = mm_ptr.offset(24).read_i64()
+  if s.is_null() {
+    return 0
+  }
+  let start = if start_in < 0 { 0 } else { start_in }
+  let end = if end_in > slen { slen } else { end_in }
+  if end <= start {
+    return 0
+  }
+  let target = byte_val & 255
+  let base = s.addr()
+  let mut cnt = 0
+  let mut cur = start
+  while cur < end {
+    let hit = memchr(s.offset(cur), target, end - cur)
+    if hit.is_null() {
+      break
+    }
+    cnt = cnt + 1
+    cur = hit.addr() - base + 1
+  }
+  cnt
+}
