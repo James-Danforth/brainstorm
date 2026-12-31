@@ -230,101 +230,30 @@ void* bs_alloc(uint32_t kind, uint32_t meta, int64_t payload_bytes) {
     return (void*)hdr;
 }
 
-void bs_inc_rc(void* ptr) {
-    if (!ptr) return;
+// Perceus ARC (bs_inc_rc, bs_dec_rc, bs_assign_dec, bs_is_unique, bs_record_reuse) is implemented in runtime/bs/arc.bs using LLVM atomicrmw
+extern void bs_inc_rc(void* ptr);
+extern void bs_dec_rc(void* ptr);
+
+int8_t bs_enum_pool_push(void* p) {
+    if (g_enum_pool_top < BS_ENUM_POOL_MAX) {
+        g_enum_pool[g_enum_pool_top++] = p;
+        return 1;
+    }
+    return 0;
+}
+
+void bs_mmap_unmap(void* ptr) {
     BsHeader* hdr = (BsHeader*)ptr;
-    if (hdr->rc > 0) {
+    int64_t* body = (int64_t*)(hdr + 1);
+    void* data = (void*)(uintptr_t)body[0];
 #ifdef _WIN32
-        InterlockedIncrement64(&hdr->rc);
+    if (data) UnmapViewOfFile(data);
+    if (body[2]) CloseHandle((HANDLE)(uintptr_t)body[2]);
+    if (body[3]) CloseHandle((HANDLE)(uintptr_t)body[3]);
 #else
-        __atomic_add_fetch(&hdr->rc, 1, __ATOMIC_RELAXED);
+    size_t sz = (size_t)body[1];
+    if (data && sz > 0) munmap(data, sz);
 #endif
-    }
-}
-
-void bs_dec_rc(void* ptr) {
-    if (!ptr) return;
-    BsHeader* hdr = (BsHeader*)ptr;
-    if (hdr->rc <= 0) return; // immortal or already zero
-#ifdef _WIN32
-    int64_t next_rc = InterlockedDecrement64(&hdr->rc);
-#else
-    int64_t next_rc = __atomic_sub_fetch(&hdr->rc, 1, __ATOMIC_ACQ_REL);
-#endif
-    if (next_rc == 0) {
-        if (hdr->kind == BS_KIND_ENUM2) {
-            if (g_enum_pool_top < BS_ENUM_POOL_MAX) {
-                g_enum_pool[g_enum_pool_top++] = hdr;
-                return;
-            }
-            free(hdr);
-            return;
-        } else if (hdr->kind == BS_KIND_MMAP) {
-            int64_t* body = (int64_t*)(hdr + 1);
-            void* data = (void*)(uintptr_t)body[0];
-#ifdef _WIN32
-            if (data) UnmapViewOfFile(data);
-            if (body[2]) CloseHandle((HANDLE)(uintptr_t)body[2]);
-            if (body[3]) CloseHandle((HANDLE)(uintptr_t)body[3]);
-#else
-            size_t sz = (size_t)body[1];
-            if (data && sz > 0) munmap(data, sz);
-#endif
-        } else if (hdr->kind == BS_KIND_MAP) {
-            // Open-addressing hash map: { len, cap, keys_ptr, vals_ptr, hashes_ptr, used }
-            int64_t* body = (int64_t*)(hdr + 1);
-            int64_t cap = body[1];
-            void** keys = (void**)(uintptr_t)body[2];
-            int64_t* vals = (int64_t*)(uintptr_t)body[3];
-            uint64_t* hashes = (uint64_t*)(uintptr_t)body[4];
-            if (keys) {
-                for (int64_t i = 0; i < cap; i++) {
-                    if (keys[i] != NULL && keys[i] != (void*)(uintptr_t)1) {
-                        bs_dec_rc(keys[i]);
-                    }
-                }
-                free(keys);
-            }
-            free(vals);
-            free(hashes);
-        } else if (hdr->kind == BS_KIND_LIST) {
-            int64_t* body = (int64_t*)(hdr + 1);
-            free((void*)(uintptr_t)body[1]);
-        } else if (hdr->kind == BS_KIND_BYTEBUF || hdr->kind == BS_KIND_STRBUF) {
-            int64_t* body = (int64_t*)(hdr + 1);
-            free((void*)(uintptr_t)body[0]);
-        } else if (hdr->kind == BS_KIND_INTMAP) {
-            int64_t* body = (int64_t*)(hdr + 1);
-            free((void*)(uintptr_t)body[2]);
-            free((void*)(uintptr_t)body[3]);
-            free((void*)(uintptr_t)body[4]);
-        }
-        free(hdr);
-    }
-}
-
-void bs_assign_dec(void* old_p, void* new_p) {
-    if (old_p && old_p != new_p) {
-        bs_dec_rc(old_p);
-    }
-}
-
-int64_t bs_is_unique(void* ptr) {
-    if (!ptr) return 0;
-    BsHeader* hdr = (BsHeader*)ptr;
-    return hdr->rc == 1 ? 1 : 0;
-}
-
-// Perceus in-place reuse for records: if rc==1 reuse directly, else allocate copy & dec_rc(old)
-void* bs_record_reuse(void* old_ptr, int64_t num_fields) {
-    if (old_ptr && ((BsHeader*)old_ptr)->rc == 1) {
-        return old_ptr;
-    }
-    void* fresh = bs_alloc(BS_KIND_RECORD, (uint32_t)num_fields, num_fields * 8);
-    if (old_ptr) {
-        memcpy((char*)fresh + sizeof(BsHeader), (char*)old_ptr + sizeof(BsHeader), (size_t)(num_fields * 8));
-    }
-    return fresh;
 }
 
 // ---- String Core (BsHeader + NUL-terminated UTF-8 bytes) ----
@@ -1752,34 +1681,7 @@ void* bs_par_run_workers(int64_t n_workers, void* ctx, int64_t (*fn)(int64_t, in
     return out;
 }
 
-// bs_simd_dot_i8 is implemented in runtime/bs/simd.bs
-
-double bs_simd_dot_f64(void* a_fb, void* b_fb, int64_t a_off, int64_t b_off, int64_t n) {
-    if (!a_fb || !b_fb || n <= 0 || a_off < 0 || b_off < 0) return 0.0;
-    int64_t la = (int64_t)((BsHeader*)a_fb)->meta;
-    int64_t lb = (int64_t)((BsHeader*)b_fb)->meta;
-    if (a_off > la || n > la - a_off || b_off > lb || n > lb - b_off) return 0.0;
-    const double* a = (const double*)((const char*)a_fb + sizeof(BsHeader)) + a_off;
-    const double* b = (const double*)((const char*)b_fb + sizeof(BsHeader)) + b_off;
-    double acc = 0.0;
-    for (int64_t i = 0; i < n; i++) acc += a[i] * b[i];
-    return acc;
-}
-
-double bs_simd_l2_f64(void* a_fb, void* b_fb, int64_t a_off, int64_t b_off, int64_t n) {
-    if (!a_fb || !b_fb || n <= 0 || a_off < 0 || b_off < 0) return 0.0;
-    int64_t la = (int64_t)((BsHeader*)a_fb)->meta;
-    int64_t lb = (int64_t)((BsHeader*)b_fb)->meta;
-    if (a_off > la || n > la - a_off || b_off > lb || n > lb - b_off) return 0.0;
-    const double* a = (const double*)((const char*)a_fb + sizeof(BsHeader)) + a_off;
-    const double* b = (const double*)((const char*)b_fb + sizeof(BsHeader)) + b_off;
-    double acc = 0.0;
-    for (int64_t i = 0; i < n; i++) {
-        double d = a[i] - b[i];
-        acc += d * d;
-    }
-    return acc;
-}
+// All SIMD kernels (bs_simd_dot_i64/i8/f64, bs_simd_sad_u8, bs_simd_add_i64, bs_simd_l2_f64) are implemented in runtime/bs/simd.bs
 
 // bs_crypto_hmac_sha256 and bs_crypto_kdf_sha256 are implemented in runtime/bs/crypto.bs
 

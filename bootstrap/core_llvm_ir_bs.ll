@@ -592,162 +592,171 @@ declare ptr @bs_fn_core_llvm_policy_bs_llvm_escape_bytes(ptr)
 @.str_396 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"read_ptr\00" }, align 8
 @.str_397 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"write_ptr\00" }, align 8
 @.str_398 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"  store ptr \00" }, align 8
-@.str_399 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c" = call ptr @bs_str_new(ptr \00" }, align 8
-@.str_400 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c" = add i64 \00" }, align 8
-@.str_401 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c" = load i8, ptr %r\00" }, align 8
-@.str_402 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_str_new(ptr %r\00" }, align 8
-@.str_403 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"to_hex\00" }, align 8
-@.str_404 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_bytes_to_hex(ptr \00" }, align 8
-@.str_405 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"byte_at\00" }, align 8
-@.str_406 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"trim\00" }, align 8
-@.str_407 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"to_upper\00" }, align 8
-@.str_408 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"to_lower\00" }, align 8
-@.str_409 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"lines\00" }, align 8
-@.str_410 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"bs_str_trim\00" }, align 8
-@.str_411 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_upper\00" }, align 8
-@.str_412 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_lower\00" }, align 8
-@.str_413 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_lines\00" }, align 8
-@.str_414 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"bs_str_to_int\00" }, align 8
-@.str_415 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"bs_map_keys\00" }, align 8
-@.str_416 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"contains\00" }, align 8
-@.str_417 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"starts_with\00" }, align 8
-@.str_418 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"ends_with\00" }, align 8
-@.str_419 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"bs_str_contains\00" }, align 8
-@.str_420 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c"bs_str_starts_with\00" }, align 8
-@.str_421 = private constant { i64, i32, i32, [17 x i8] } { i64 -1, i32 1, i32 16, [17 x i8] c"bs_str_ends_with\00" }, align 8
-@.str_422 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"bs_map_has\00" }, align 8
-@.str_423 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"split\00" }, align 8
-@.str_424 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"join\00" }, align 8
-@.str_425 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_split\00" }, align 8
-@.str_426 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_list_join\00" }, align 8
-@.str_427 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"bs_map_get\00" }, align 8
-@.str_428 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_list_push(ptr \00" }, align 8
-@.str_429 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c" = call ptr @bs_map_remove(ptr \00" }, align 8
-@.str_430 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"index_of_from\00" }, align 8
-@.str_431 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c" = call i64 @bs_str_index_of_from(ptr \00" }, align 8
-@.str_432 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"count_byte\00" }, align 8
-@.str_433 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c" = call i64 @bs_str_count_byte(ptr \00" }, align 8
-@.str_434 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"index_of\00" }, align 8
-@.str_435 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"last_index_of\00" }, align 8
-@.str_436 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"bs_str_index_of\00" }, align 8
-@.str_437 = private constant { i64, i32, i32, [21 x i8] } { i64 -1, i32 1, i32 20, [21 x i8] c"bs_str_last_index_of\00" }, align 8
-@.str_438 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c" = call ptr @bs_map_set(ptr \00" }, align 8
-@.str_439 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_str_slice(ptr \00" }, align 8
-@.str_440 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"filter\00" }, align 8
-@.str_441 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"replace\00" }, align 8
-@.str_442 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c" = call ptr @bs_str_replace(ptr \00" }, align 8
-@.str_443 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"todo\00" }, align 8
-@.str_444 = private constant { i64, i32, i32, [20 x i8] } { i64 -1, i32 1, i32 19, [20 x i8] c"not yet implemented\00" }, align 8
-@.str_445 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"  call void @bs_todo(ptr \00" }, align 8
-@.str_446 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"  call void @\00" }, align 8
-@.str_447 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"_\00" }, align 8
-@.str_448 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"m_arm_\00" }, align 8
-@.str_449 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"m_next_\00" }, align 8
-@.str_450 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"\22\00" }, align 8
-@.str_451 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c" = icmp eq i64 \00" }, align 8
-@.str_452 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"Ok\00" }, align 8
-@.str_453 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"Some\00" }, align 8
-@.str_454 = private constant { i64, i32, i32, [4 x i8] } { i64 -1, i32 1, i32 3, [4 x i8] c"Err\00" }, align 8
-@.str_455 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"false\00" }, align 8
-@.str_456 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"!\00" }, align 8
-@.str_457 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c" = xor i1 \00" }, align 8
-@.str_458 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c", true\00" }, align 8
-@.str_459 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c" = fneg double \00" }, align 8
-@.str_460 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c" = sub i64 0, \00" }, align 8
-@.str_461 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"&&\00" }, align 8
-@.str_462 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"||\00" }, align 8
-@.str_463 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sc_rhs_\00" }, align 8
-@.str_464 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sc_end_\00" }, align 8
-@.str_465 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"+\00" }, align 8
-@.str_466 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"==\00" }, align 8
-@.str_467 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"!=\00" }, align 8
-@.str_468 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"<=\00" }, align 8
-@.str_469 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c">=\00" }, align 8
-@.str_470 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fadd double\00" }, align 8
-@.str_471 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"-\00" }, align 8
-@.str_472 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fsub double\00" }, align 8
-@.str_473 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"*\00" }, align 8
-@.str_474 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fmul double\00" }, align 8
-@.str_475 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"/\00" }, align 8
-@.str_476 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fdiv double\00" }, align 8
-@.str_477 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp oeq double\00" }, align 8
-@.str_478 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp one double\00" }, align 8
-@.str_479 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp olt double\00" }, align 8
-@.str_480 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp ole double\00" }, align 8
-@.str_481 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp ogt double\00" }, align 8
-@.str_482 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp oge double\00" }, align 8
-@.str_483 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"add i64\00" }, align 8
-@.str_484 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sub i64\00" }, align 8
-@.str_485 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"mul i64\00" }, align 8
-@.str_486 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"sdiv i64\00" }, align 8
-@.str_487 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"%\00" }, align 8
-@.str_488 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"srem i64\00" }, align 8
-@.str_489 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"&\00" }, align 8
-@.str_490 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"and i64\00" }, align 8
-@.str_491 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"|\00" }, align 8
-@.str_492 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"or i64\00" }, align 8
-@.str_493 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"^\00" }, align 8
-@.str_494 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"xor i64\00" }, align 8
-@.str_495 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"<<\00" }, align 8
-@.str_496 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"shl i64\00" }, align 8
-@.str_497 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c">>\00" }, align 8
-@.str_498 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"ashr i64\00" }, align 8
-@.str_499 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"icmp eq \00" }, align 8
-@.str_500 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"icmp ne \00" }, align 8
-@.str_501 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp slt i64\00" }, align 8
-@.str_502 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sle i64\00" }, align 8
-@.str_503 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sgt i64\00" }, align 8
-@.str_504 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sge i64\00" }, align 8
-@.str_505 = private constant { i64, i32, i32, [4 x i8] } { i64 -1, i32 1, i32 3, [4 x i8] c" = \00" }, align 8
-@.str_506 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c" = call ptr @bs_list_alloc(i64 \00" }, align 8
-@.str_507 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c" = getelementptr inbounds i64, ptr \00" }, align 8
-@.str_508 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_alloc(i32 6, i32 \00" }, align 8
-@.str_509 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_record_reuse(ptr \00" }, align 8
-@.str_510 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"coal_fb_\00" }, align 8
-@.str_511 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"coal_ok_\00" }, align 8
-@.str_512 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"coal_end_\00" }, align 8
-@.str_513 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"try_err_\00" }, align 8
-@.str_514 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"try_ok_\00" }, align 8
-@.str_515 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"  ret \00" }, align 8
-@.str_516 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_t_\00" }, align 8
-@.str_517 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_e_\00" }, align 8
-@.str_518 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_x_\00" }, align 8
-@.str_519 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"m_end_\00" }, align 8
-@.str_520 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c" = call ptr @bs_intmap_set_mut(ptr %r\00" }, align 8
-@.str_521 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c" = call ptr @bs_map_set_mut(ptr %r\00" }, align 8
-@.str_522 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"void\00" }, align 8
-@.str_523 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"  ret void\00" }, align 8
-@.str_524 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_c_\00" }, align 8
-@.str_525 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_b_\00" }, align 8
-@.str_526 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_e_\00" }, align 8
-@.str_527 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"..\00" }, align 8
-@.str_528 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_c_\00" }, align 8
-@.str_529 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_b_\00" }, align 8
-@.str_530 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_s_\00" }, align 8
-@.str_531 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_e_\00" }, align 8
-@.str_532 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_c_\00" }, align 8
-@.str_533 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_b_\00" }, align 8
-@.str_534 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_s_\00" }, align 8
-@.str_535 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_e_\00" }, align 8
-@.str_536 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"None\00" }, align 8
-@.str_537 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"Option.None\00" }, align 8
-@.str_538 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"Option.Some\00" }, align 8
-@.str_539 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"Result.Err\00" }, align 8
-@.str_540 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"Result.Ok\00" }, align 8
-@.str_541 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"Option\00" }, align 8
-@.str_542 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"Result\00" }, align 8
-@.str_543 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"main\00" }, align 8
-@.str_544 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"bs_main\00" }, align 8
-@.str_545 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"bs_fn_\00" }, align 8
-@.str_546 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"1\00" }, align 8
-@.str_547 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"\0A\00" }, align 8
-@.str_548 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"declare \00" }, align 8
-@.str_549 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"%arg_\00" }, align 8
-@.str_550 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"internal \00" }, align 8
-@.str_551 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"define \00" }, align 8
-@.str_552 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c") {\0Aentry:\0A\00" }, align 8
-@.str_553 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"\0A}\00" }, align 8
-@.str_554 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"\0A\0A\00" }, align 8
+@.str_399 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"read_f64\00" }, align 8
+@.str_400 = private constant { i64, i32, i32, [21 x i8] } { i64 -1, i32 1, i32 20, [21 x i8] c" = load double, ptr \00" }, align 8
+@.str_401 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"write_f64\00" }, align 8
+@.str_402 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"atomic_add\00" }, align 8
+@.str_403 = private constant { i64, i32, i32, [22 x i8] } { i64 -1, i32 1, i32 21, [22 x i8] c" = atomicrmw add ptr \00" }, align 8
+@.str_404 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c" acq_rel\00" }, align 8
+@.str_405 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"atomic_sub\00" }, align 8
+@.str_406 = private constant { i64, i32, i32, [22 x i8] } { i64 -1, i32 1, i32 21, [22 x i8] c" = atomicrmw sub ptr \00" }, align 8
+@.str_407 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"eq\00" }, align 8
+@.str_408 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c" = call ptr @bs_str_new(ptr \00" }, align 8
+@.str_409 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c" = add i64 \00" }, align 8
+@.str_410 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c" = load i8, ptr %r\00" }, align 8
+@.str_411 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_str_new(ptr %r\00" }, align 8
+@.str_412 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"to_hex\00" }, align 8
+@.str_413 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_bytes_to_hex(ptr \00" }, align 8
+@.str_414 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"byte_at\00" }, align 8
+@.str_415 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"trim\00" }, align 8
+@.str_416 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"to_upper\00" }, align 8
+@.str_417 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"to_lower\00" }, align 8
+@.str_418 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"lines\00" }, align 8
+@.str_419 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"bs_str_trim\00" }, align 8
+@.str_420 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_upper\00" }, align 8
+@.str_421 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_lower\00" }, align 8
+@.str_422 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_lines\00" }, align 8
+@.str_423 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"bs_str_to_int\00" }, align 8
+@.str_424 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"bs_map_keys\00" }, align 8
+@.str_425 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"contains\00" }, align 8
+@.str_426 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"starts_with\00" }, align 8
+@.str_427 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"ends_with\00" }, align 8
+@.str_428 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"bs_str_contains\00" }, align 8
+@.str_429 = private constant { i64, i32, i32, [19 x i8] } { i64 -1, i32 1, i32 18, [19 x i8] c"bs_str_starts_with\00" }, align 8
+@.str_430 = private constant { i64, i32, i32, [17 x i8] } { i64 -1, i32 1, i32 16, [17 x i8] c"bs_str_ends_with\00" }, align 8
+@.str_431 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"bs_map_has\00" }, align 8
+@.str_432 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"split\00" }, align 8
+@.str_433 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"join\00" }, align 8
+@.str_434 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_str_split\00" }, align 8
+@.str_435 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"bs_list_join\00" }, align 8
+@.str_436 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"bs_map_get\00" }, align 8
+@.str_437 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_list_push(ptr \00" }, align 8
+@.str_438 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c" = call ptr @bs_map_remove(ptr \00" }, align 8
+@.str_439 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"index_of_from\00" }, align 8
+@.str_440 = private constant { i64, i32, i32, [39 x i8] } { i64 -1, i32 1, i32 38, [39 x i8] c" = call i64 @bs_str_index_of_from(ptr \00" }, align 8
+@.str_441 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"count_byte\00" }, align 8
+@.str_442 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c" = call i64 @bs_str_count_byte(ptr \00" }, align 8
+@.str_443 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"index_of\00" }, align 8
+@.str_444 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"last_index_of\00" }, align 8
+@.str_445 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"bs_str_index_of\00" }, align 8
+@.str_446 = private constant { i64, i32, i32, [21 x i8] } { i64 -1, i32 1, i32 20, [21 x i8] c"bs_str_last_index_of\00" }, align 8
+@.str_447 = private constant { i64, i32, i32, [29 x i8] } { i64 -1, i32 1, i32 28, [29 x i8] c" = call ptr @bs_map_set(ptr \00" }, align 8
+@.str_448 = private constant { i64, i32, i32, [31 x i8] } { i64 -1, i32 1, i32 30, [31 x i8] c" = call ptr @bs_str_slice(ptr \00" }, align 8
+@.str_449 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"filter\00" }, align 8
+@.str_450 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"replace\00" }, align 8
+@.str_451 = private constant { i64, i32, i32, [33 x i8] } { i64 -1, i32 1, i32 32, [33 x i8] c" = call ptr @bs_str_replace(ptr \00" }, align 8
+@.str_452 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"todo\00" }, align 8
+@.str_453 = private constant { i64, i32, i32, [20 x i8] } { i64 -1, i32 1, i32 19, [20 x i8] c"not yet implemented\00" }, align 8
+@.str_454 = private constant { i64, i32, i32, [26 x i8] } { i64 -1, i32 1, i32 25, [26 x i8] c"  call void @bs_todo(ptr \00" }, align 8
+@.str_455 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"  call void @\00" }, align 8
+@.str_456 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"_\00" }, align 8
+@.str_457 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"m_arm_\00" }, align 8
+@.str_458 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"m_next_\00" }, align 8
+@.str_459 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"\22\00" }, align 8
+@.str_460 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c" = icmp eq i64 \00" }, align 8
+@.str_461 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"Ok\00" }, align 8
+@.str_462 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"Some\00" }, align 8
+@.str_463 = private constant { i64, i32, i32, [4 x i8] } { i64 -1, i32 1, i32 3, [4 x i8] c"Err\00" }, align 8
+@.str_464 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"false\00" }, align 8
+@.str_465 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"!\00" }, align 8
+@.str_466 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c" = xor i1 \00" }, align 8
+@.str_467 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c", true\00" }, align 8
+@.str_468 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c" = fneg double \00" }, align 8
+@.str_469 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c" = sub i64 0, \00" }, align 8
+@.str_470 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"&&\00" }, align 8
+@.str_471 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"||\00" }, align 8
+@.str_472 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sc_rhs_\00" }, align 8
+@.str_473 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sc_end_\00" }, align 8
+@.str_474 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"+\00" }, align 8
+@.str_475 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"==\00" }, align 8
+@.str_476 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"!=\00" }, align 8
+@.str_477 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"<=\00" }, align 8
+@.str_478 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c">=\00" }, align 8
+@.str_479 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fadd double\00" }, align 8
+@.str_480 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"-\00" }, align 8
+@.str_481 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fsub double\00" }, align 8
+@.str_482 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"*\00" }, align 8
+@.str_483 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fmul double\00" }, align 8
+@.str_484 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"/\00" }, align 8
+@.str_485 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"fdiv double\00" }, align 8
+@.str_486 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp oeq double\00" }, align 8
+@.str_487 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp one double\00" }, align 8
+@.str_488 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp olt double\00" }, align 8
+@.str_489 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp ole double\00" }, align 8
+@.str_490 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp ogt double\00" }, align 8
+@.str_491 = private constant { i64, i32, i32, [16 x i8] } { i64 -1, i32 1, i32 15, [16 x i8] c"fcmp oge double\00" }, align 8
+@.str_492 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"add i64\00" }, align 8
+@.str_493 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"sub i64\00" }, align 8
+@.str_494 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"mul i64\00" }, align 8
+@.str_495 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"sdiv i64\00" }, align 8
+@.str_496 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"%\00" }, align 8
+@.str_497 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"srem i64\00" }, align 8
+@.str_498 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"&\00" }, align 8
+@.str_499 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"and i64\00" }, align 8
+@.str_500 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"|\00" }, align 8
+@.str_501 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"or i64\00" }, align 8
+@.str_502 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"^\00" }, align 8
+@.str_503 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"xor i64\00" }, align 8
+@.str_504 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"<<\00" }, align 8
+@.str_505 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"shl i64\00" }, align 8
+@.str_506 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c">>\00" }, align 8
+@.str_507 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"ashr i64\00" }, align 8
+@.str_508 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"icmp eq \00" }, align 8
+@.str_509 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"icmp ne \00" }, align 8
+@.str_510 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp slt i64\00" }, align 8
+@.str_511 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sle i64\00" }, align 8
+@.str_512 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sgt i64\00" }, align 8
+@.str_513 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"icmp sge i64\00" }, align 8
+@.str_514 = private constant { i64, i32, i32, [4 x i8] } { i64 -1, i32 1, i32 3, [4 x i8] c" = \00" }, align 8
+@.str_515 = private constant { i64, i32, i32, [32 x i8] } { i64 -1, i32 1, i32 31, [32 x i8] c" = call ptr @bs_list_alloc(i64 \00" }, align 8
+@.str_516 = private constant { i64, i32, i32, [36 x i8] } { i64 -1, i32 1, i32 35, [36 x i8] c" = getelementptr inbounds i64, ptr \00" }, align 8
+@.str_517 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_alloc(i32 6, i32 \00" }, align 8
+@.str_518 = private constant { i64, i32, i32, [34 x i8] } { i64 -1, i32 1, i32 33, [34 x i8] c" = call ptr @bs_record_reuse(ptr \00" }, align 8
+@.str_519 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"coal_fb_\00" }, align 8
+@.str_520 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"coal_ok_\00" }, align 8
+@.str_521 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"coal_end_\00" }, align 8
+@.str_522 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"try_err_\00" }, align 8
+@.str_523 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"try_ok_\00" }, align 8
+@.str_524 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"  ret \00" }, align 8
+@.str_525 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_t_\00" }, align 8
+@.str_526 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_e_\00" }, align 8
+@.str_527 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"if_x_\00" }, align 8
+@.str_528 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"m_end_\00" }, align 8
+@.str_529 = private constant { i64, i32, i32, [38 x i8] } { i64 -1, i32 1, i32 37, [38 x i8] c" = call ptr @bs_intmap_set_mut(ptr %r\00" }, align 8
+@.str_530 = private constant { i64, i32, i32, [35 x i8] } { i64 -1, i32 1, i32 34, [35 x i8] c" = call ptr @bs_map_set_mut(ptr %r\00" }, align 8
+@.str_531 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"void\00" }, align 8
+@.str_532 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"  ret void\00" }, align 8
+@.str_533 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_c_\00" }, align 8
+@.str_534 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_b_\00" }, align 8
+@.str_535 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"w_e_\00" }, align 8
+@.str_536 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"..\00" }, align 8
+@.str_537 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_c_\00" }, align 8
+@.str_538 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_b_\00" }, align 8
+@.str_539 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_s_\00" }, align 8
+@.str_540 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"fr_e_\00" }, align 8
+@.str_541 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_c_\00" }, align 8
+@.str_542 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_b_\00" }, align 8
+@.str_543 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_s_\00" }, align 8
+@.str_544 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"f_e_\00" }, align 8
+@.str_545 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"None\00" }, align 8
+@.str_546 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"Option.None\00" }, align 8
+@.str_547 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c"Option.Some\00" }, align 8
+@.str_548 = private constant { i64, i32, i32, [11 x i8] } { i64 -1, i32 1, i32 10, [11 x i8] c"Result.Err\00" }, align 8
+@.str_549 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"Result.Ok\00" }, align 8
+@.str_550 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"Option\00" }, align 8
+@.str_551 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"Result\00" }, align 8
+@.str_552 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"main\00" }, align 8
+@.str_553 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"bs_main\00" }, align 8
+@.str_554 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"bs_fn_\00" }, align 8
+@.str_555 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"1\00" }, align 8
+@.str_556 = private constant { i64, i32, i32, [2 x i8] } { i64 -1, i32 1, i32 1, [2 x i8] c"\0A\00" }, align 8
+@.str_557 = private constant { i64, i32, i32, [9 x i8] } { i64 -1, i32 1, i32 8, [9 x i8] c"declare \00" }, align 8
+@.str_558 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"%arg_\00" }, align 8
+@.str_559 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"internal \00" }, align 8
+@.str_560 = private constant { i64, i32, i32, [8 x i8] } { i64 -1, i32 1, i32 7, [8 x i8] c"define \00" }, align 8
+@.str_561 = private constant { i64, i32, i32, [12 x i8] } { i64 -1, i32 1, i32 11, [12 x i8] c") {\0Aentry:\0A\00" }, align 8
+@.str_562 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"\0A}\00" }, align 8
+@.str_563 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"\0A\0A\00" }, align 8
 
 define internal ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %arg_ctx, ptr %arg_line) {
 entry:
@@ -14102,171 +14111,193 @@ entry:
   %r5981 = alloca ptr
   %r6013 = alloca i1
   %r6023 = alloca i64
-  %r6032 = alloca ptr
-  %r6043 = alloca ptr
-  %r6050 = alloca i64
-  %r6093 = alloca i1
-  %r6103 = alloca i64
-  %r6112 = alloca ptr
-  %r6123 = alloca ptr
-  %r6130 = alloca i64
-  %r6137 = alloca i64
-  %r6144 = alloca i64
-  %r6151 = alloca i64
-  %r6223 = alloca i1
-  %r6233 = alloca i64
-  %r6242 = alloca ptr
-  %r6253 = alloca ptr
-  %r6264 = alloca ptr
-  %r6275 = alloca ptr
-  %r6282 = alloca i64
-  %r6289 = alloca i64
-  %r6296 = alloca i64
-  %r6370 = alloca i1
-  %r6380 = alloca i64
-  %r6385 = alloca i64
-  %r6390 = alloca i64
-  %r6395 = alloca i64
-  %r6400 = alloca i64
-  %r6405 = alloca i64
-  %r6482 = alloca i1
-  %r6492 = alloca i64
-  %r6497 = alloca i64
-  %r6532 = alloca i64
-  %r6541 = alloca ptr
-  %r6552 = alloca ptr
-  %r6559 = alloca i64
-  %r6566 = alloca i64
-  %r6573 = alloca i64
+  %r6028 = alloca i64
+  %r6059 = alloca i1
+  %r6069 = alloca i64
+  %r6078 = alloca ptr
+  %r6089 = alloca ptr
+  %r6121 = alloca i1
+  %r6131 = alloca i64
+  %r6140 = alloca ptr
+  %r6151 = alloca ptr
+  %r6158 = alloca i64
+  %r6201 = alloca i1
+  %r6211 = alloca i64
+  %r6220 = alloca ptr
+  %r6231 = alloca ptr
+  %r6238 = alloca i64
+  %r6281 = alloca i1
+  %r6291 = alloca i64
+  %r6300 = alloca ptr
+  %r6311 = alloca ptr
+  %r6318 = alloca i64
+  %r6360 = alloca i1
+  %r6370 = alloca i64
+  %r6379 = alloca ptr
+  %r6390 = alloca ptr
+  %r6397 = alloca i64
+  %r6440 = alloca i1
+  %r6450 = alloca i64
+  %r6459 = alloca ptr
+  %r6470 = alloca ptr
+  %r6477 = alloca i64
+  %r6484 = alloca i64
+  %r6491 = alloca i64
+  %r6498 = alloca i64
+  %r6570 = alloca i1
   %r6580 = alloca i64
-  %r6652 = alloca i1
-  %r6653 = alloca i1
-  %r6654 = alloca i1
-  %r6655 = alloca i1
-  %r6656 = alloca i1
-  %r6680 = alloca i64
-  %r6682 = alloca i64
-  %r6701 = alloca ptr
-  %r6703 = alloca i64
-  %r6716 = alloca ptr
-  %r6721 = alloca i64
-  %r6761 = alloca i1
-  %r6762 = alloca i1
-  %r6763 = alloca i1
-  %r6779 = alloca i64
-  %r6788 = alloca ptr
-  %r6799 = alloca ptr
-  %r6801 = alloca i64
-  %r6814 = alloca ptr
-  %r6821 = alloca i64
-  %r6828 = alloca i64
-  %r6887 = alloca i1
-  %r6888 = alloca i1
-  %r6900 = alloca i64
-  %r6909 = alloca ptr
-  %r6920 = alloca ptr
-  %r6922 = alloca i64
-  %r6932 = alloca ptr
-  %r6936 = alloca i64
-  %r6941 = alloca i64
-  %r6947 = alloca ptr
-  %r6959 = alloca ptr
-  %r6966 = alloca i64
-  %r7020 = alloca i64
-  %r7029 = alloca ptr
-  %r7038 = alloca i64
-  %r7055 = alloca ptr
-  %r7062 = alloca i64
-  %r7111 = alloca i64
-  %r7120 = alloca ptr
-  %r7131 = alloca ptr
-  %r7138 = alloca i64
-  %r7187 = alloca i64
-  %r7196 = alloca ptr
-  %r7207 = alloca ptr
-  %r7218 = alloca ptr
-  %r7229 = alloca ptr
-  %r7236 = alloca i64
-  %r7291 = alloca i64
-  %r7300 = alloca ptr
-  %r7311 = alloca ptr
-  %r7322 = alloca ptr
-  %r7333 = alloca ptr
-  %r7344 = alloca ptr
-  %r7355 = alloca ptr
-  %r7362 = alloca i64
-  %r7423 = alloca i1
-  %r7431 = alloca i64
-  %r7440 = alloca ptr
-  %r7451 = alloca ptr
-  %r7455 = alloca i64
-  %r7460 = alloca ptr
-  %r7467 = alloca i64
-  %r7518 = alloca i64
-  %r7527 = alloca ptr
-  %r7538 = alloca ptr
-  %r7549 = alloca ptr
-  %r7558 = alloca i64
-  %r7575 = alloca ptr
-  %r7582 = alloca i64
-  %r7640 = alloca i64
-  %r7649 = alloca ptr
-  %r7660 = alloca ptr
-  %r7671 = alloca ptr
-  %r7682 = alloca ptr
-  %r7689 = alloca i64
-  %r7741 = alloca i1
-  %r7742 = alloca i1
-  %r7756 = alloca i64
+  %r6589 = alloca ptr
+  %r6600 = alloca ptr
+  %r6611 = alloca ptr
+  %r6622 = alloca ptr
+  %r6629 = alloca i64
+  %r6636 = alloca i64
+  %r6643 = alloca i64
+  %r6717 = alloca i1
+  %r6727 = alloca i64
+  %r6732 = alloca i64
+  %r6737 = alloca i64
+  %r6742 = alloca i64
+  %r6747 = alloca i64
+  %r6752 = alloca i64
+  %r6829 = alloca i1
+  %r6839 = alloca i64
+  %r6844 = alloca i64
+  %r6879 = alloca i64
+  %r6888 = alloca ptr
+  %r6899 = alloca ptr
+  %r6906 = alloca i64
+  %r6913 = alloca i64
+  %r6920 = alloca i64
+  %r6927 = alloca i64
+  %r6999 = alloca i1
+  %r7000 = alloca i1
+  %r7001 = alloca i1
+  %r7002 = alloca i1
+  %r7003 = alloca i1
+  %r7027 = alloca i64
+  %r7029 = alloca i64
+  %r7048 = alloca ptr
+  %r7050 = alloca i64
+  %r7063 = alloca ptr
+  %r7068 = alloca i64
+  %r7108 = alloca i1
+  %r7109 = alloca i1
+  %r7110 = alloca i1
+  %r7126 = alloca i64
+  %r7135 = alloca ptr
+  %r7146 = alloca ptr
+  %r7148 = alloca i64
+  %r7161 = alloca ptr
+  %r7168 = alloca i64
+  %r7175 = alloca i64
+  %r7234 = alloca i1
+  %r7235 = alloca i1
+  %r7247 = alloca i64
+  %r7256 = alloca ptr
+  %r7267 = alloca ptr
+  %r7269 = alloca i64
+  %r7279 = alloca ptr
+  %r7283 = alloca i64
+  %r7288 = alloca i64
+  %r7294 = alloca ptr
+  %r7306 = alloca ptr
+  %r7313 = alloca i64
+  %r7367 = alloca i64
+  %r7376 = alloca ptr
+  %r7385 = alloca i64
+  %r7402 = alloca ptr
+  %r7409 = alloca i64
+  %r7458 = alloca i64
+  %r7467 = alloca ptr
+  %r7478 = alloca ptr
+  %r7485 = alloca i64
+  %r7534 = alloca i64
+  %r7543 = alloca ptr
+  %r7554 = alloca ptr
+  %r7565 = alloca ptr
+  %r7576 = alloca ptr
+  %r7583 = alloca i64
+  %r7638 = alloca i64
+  %r7647 = alloca ptr
+  %r7658 = alloca ptr
+  %r7669 = alloca ptr
+  %r7680 = alloca ptr
+  %r7691 = alloca ptr
+  %r7702 = alloca ptr
+  %r7709 = alloca i64
+  %r7770 = alloca i1
   %r7778 = alloca i64
   %r7787 = alloca ptr
   %r7798 = alloca ptr
-  %r7809 = alloca ptr
-  %r7820 = alloca ptr
-  %r7827 = alloca i64
-  %r7899 = alloca ptr
-  %r7901 = alloca i64
+  %r7802 = alloca i64
+  %r7807 = alloca ptr
+  %r7814 = alloca i64
+  %r7865 = alloca i64
+  %r7874 = alloca ptr
+  %r7885 = alloca ptr
+  %r7896 = alloca ptr
   %r7905 = alloca i64
-  %r7908 = alloca ptr
-  %r7936 = alloca i64
-  %r7945 = alloca i64
-  %r7949 = alloca i64
-  %r7958 = alloca ptr
-  %r7963 = alloca ptr
-  %r7981 = alloca i64
-  %r7990 = alloca ptr
-  %r7995 = alloca ptr
-  %r8004 = alloca ptr
-  %r8009 = alloca ptr
-  %r8012 = alloca ptr
-  %r8021 = alloca ptr
-  %r8027 = alloca ptr
+  %r7922 = alloca ptr
+  %r7929 = alloca i64
+  %r7987 = alloca i64
+  %r7996 = alloca ptr
+  %r8007 = alloca ptr
+  %r8018 = alloca ptr
+  %r8029 = alloca ptr
   %r8036 = alloca i64
-  %r8038 = alloca ptr
-  %r8039 = alloca i64
-  %r8055 = alloca ptr
-  %r8062 = alloca i64
-  %r8080 = alloca ptr
-  %r8092 = alloca ptr
-  %r8112 = alloca ptr
-  %r8119 = alloca i64
-  %r8154 = alloca i64
-  %r8201 = alloca ptr
-  %r8203 = alloca ptr
-  %r8204 = alloca i64
-  %r8220 = alloca ptr
-  %r8227 = alloca i64
-  %r8244 = alloca ptr
-  %r8253 = alloca ptr
-  %r8256 = alloca i64
-  %r8282 = alloca ptr
-  %r8305 = alloca i64
-  %r8308 = alloca ptr
-  %r8330 = alloca ptr
-  %r8333 = alloca ptr
-  %r8334 = alloca i1
-  %r8343 = alloca i64
-  %r8350 = alloca ptr
+  %r8088 = alloca i1
+  %r8089 = alloca i1
+  %r8103 = alloca i64
+  %r8125 = alloca i64
+  %r8134 = alloca ptr
+  %r8145 = alloca ptr
+  %r8156 = alloca ptr
+  %r8167 = alloca ptr
+  %r8174 = alloca i64
+  %r8246 = alloca ptr
+  %r8248 = alloca i64
+  %r8252 = alloca i64
+  %r8255 = alloca ptr
+  %r8283 = alloca i64
+  %r8292 = alloca i64
+  %r8296 = alloca i64
+  %r8305 = alloca ptr
+  %r8310 = alloca ptr
+  %r8328 = alloca i64
+  %r8337 = alloca ptr
+  %r8342 = alloca ptr
+  %r8351 = alloca ptr
+  %r8356 = alloca ptr
+  %r8359 = alloca ptr
+  %r8368 = alloca ptr
+  %r8374 = alloca ptr
+  %r8383 = alloca i64
+  %r8385 = alloca ptr
+  %r8386 = alloca i64
+  %r8402 = alloca ptr
+  %r8409 = alloca i64
+  %r8427 = alloca ptr
+  %r8439 = alloca ptr
+  %r8459 = alloca ptr
+  %r8466 = alloca i64
+  %r8501 = alloca i64
+  %r8548 = alloca ptr
+  %r8550 = alloca ptr
+  %r8551 = alloca i64
+  %r8567 = alloca ptr
+  %r8574 = alloca i64
+  %r8591 = alloca ptr
+  %r8600 = alloca ptr
+  %r8603 = alloca i64
+  %r8629 = alloca ptr
+  %r8652 = alloca i64
+  %r8655 = alloca ptr
+  %r8677 = alloca ptr
+  %r8680 = alloca ptr
+  %r8681 = alloca i1
+  %r8690 = alloca i64
+  %r8697 = alloca ptr
   store ptr %arg_ctx, ptr %r1
   store ptr %arg_callee, ptr %r2
   store ptr %arg_args, ptr %r3
@@ -23725,7 +23756,7 @@ if_x_1088:
   %r6011 = load i64, ptr %r5961
   %r6012 = inttoptr i64 %r6011 to ptr
   %r6014 = load ptr, ptr %r17
-  %r6015 = call i8 @bs_str_eq(ptr %r6014, ptr @.str_372)
+  %r6015 = call i8 @bs_str_eq(ptr %r6014, ptr @.str_399)
   %r6016 = icmp ne i8 %r6015, 0
   store i1 %r6016, ptr %r6013
   br i1 %r6016, label %sc_rhs_1099, label %sc_end_1100
@@ -23743,2739 +23774,2760 @@ sc_end_1100:
   br i1 %r6022, label %if_t_1101, label %if_e_1102
 if_t_1101:
   %r6024 = load ptr, ptr %r5
-  %r6025 = load ptr, ptr %r3
-  %r6026 = getelementptr inbounds i8, ptr %r6025, i64 24
-  %r6027 = load ptr, ptr %r6026
-  %r6028 = getelementptr inbounds i64, ptr %r6027, i64 0
-  %r6029 = load i64, ptr %r6028
-  %r6030 = inttoptr i64 %r6029 to ptr
-  %r6031 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6024, ptr %r6030)
-  store ptr %r6031, ptr %r6032
-  %r6033 = load ptr, ptr %r6032
-  %r6034 = getelementptr inbounds i8, ptr %r6033, i64 16
-  %r6035 = load ptr, ptr %r6034
-  %r6036 = load ptr, ptr %r6032
-  %r6037 = getelementptr inbounds i8, ptr %r6036, i64 24
-  %r6038 = load ptr, ptr %r6037
-  %r6039 = load ptr, ptr %r6032
-  %r6040 = getelementptr inbounds i8, ptr %r6039, i64 32
-  %r6041 = load ptr, ptr %r6040
-  %r6042 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6035, ptr %r6038, ptr %r6041, ptr @.str_37)
-  store ptr %r6042, ptr %r6043
-  %r6044 = load ptr, ptr %r6043
-  %r6045 = getelementptr inbounds i8, ptr %r6044, i64 16
-  %r6046 = load ptr, ptr %r6045
-  %r6047 = getelementptr inbounds i8, ptr %r6046, i64 16
-  %r6048 = load i64, ptr %r6047
-  %r6049 = add i64 %r6048, 1
-  store i64 %r6049, ptr %r6050
-  %r6051 = load ptr, ptr %r6043
-  %r6052 = getelementptr inbounds i8, ptr %r6051, i64 16
-  %r6053 = load ptr, ptr %r6052
-  %r6054 = call ptr @bs_record_reuse(ptr %r6053, i64 23)
-  %r6055 = load i64, ptr %r6050
-  %r6056 = getelementptr inbounds i8, ptr %r6054, i64 16
-  store i64 %r6055, ptr %r6056
-  %r6057 = load i64, ptr %r6050
-  %r6058 = call ptr @bs_int_to_str(i64 %r6057)
-  %r6059 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6058)
-  %r6060 = call ptr @bs_str_concat(ptr %r6059, ptr @.str_399)
-  %r6061 = load ptr, ptr %r2979
-  %r6062 = getelementptr inbounds i8, ptr %r6061, i64 24
-  %r6063 = load ptr, ptr %r6062
-  %r6064 = call ptr @bs_str_concat(ptr %r6060, ptr %r6063)
-  %r6065 = call ptr @bs_str_concat(ptr %r6064, ptr @.str_47)
-  %r6066 = load ptr, ptr %r6043
-  %r6067 = getelementptr inbounds i8, ptr %r6066, i64 24
-  %r6068 = load ptr, ptr %r6067
-  %r6069 = call ptr @bs_str_concat(ptr %r6065, ptr %r6068)
-  %r6070 = call ptr @bs_str_concat(ptr %r6069, ptr @.str_12)
-  %r6071 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6054, ptr %r6070)
-  store ptr %r6071, ptr %r5
-  %r6072 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6073 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6073)
-  %r6074 = getelementptr inbounds i8, ptr %r6072, i64 16
-  store ptr %r6073, ptr %r6074
-  %r6075 = load i64, ptr %r6050
-  %r6076 = call ptr @bs_int_to_str(i64 %r6075)
-  %r6077 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6076)
-  call void @bs_inc_rc(ptr %r6077)
-  %r6078 = getelementptr inbounds i8, ptr %r6072, i64 24
-  store ptr %r6077, ptr %r6078
-  call void @bs_inc_rc(ptr @.str_14)
-  %r6079 = getelementptr inbounds i8, ptr %r6072, i64 32
-  store ptr @.str_14, ptr %r6079
-  call void @bs_inc_rc(ptr @.str_60)
-  %r6080 = getelementptr inbounds i8, ptr %r6072, i64 40
-  store ptr @.str_60, ptr %r6080
-  %r6081 = load ptr, ptr %r6043
-  %r6082 = icmp ne ptr %r6081, %r6072
-  br i1 %r6082, label %arc_d_1104, label %arc_s_1105
+  %r6025 = getelementptr inbounds i8, ptr %r6024, i64 16
+  %r6026 = load i64, ptr %r6025
+  %r6027 = add i64 %r6026, 1
+  store i64 %r6027, ptr %r6028
+  %r6029 = load ptr, ptr %r5
+  %r6030 = call ptr @bs_record_reuse(ptr %r6029, i64 23)
+  %r6031 = load i64, ptr %r6028
+  %r6032 = getelementptr inbounds i8, ptr %r6030, i64 16
+  store i64 %r6031, ptr %r6032
+  %r6033 = load i64, ptr %r6028
+  %r6034 = call ptr @bs_int_to_str(i64 %r6033)
+  %r6035 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6034)
+  %r6036 = call ptr @bs_str_concat(ptr %r6035, ptr @.str_400)
+  %r6037 = load ptr, ptr %r2979
+  %r6038 = getelementptr inbounds i8, ptr %r6037, i64 24
+  %r6039 = load ptr, ptr %r6038
+  %r6040 = call ptr @bs_str_concat(ptr %r6036, ptr %r6039)
+  %r6041 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6030, ptr %r6040)
+  store ptr %r6041, ptr %r5
+  %r6042 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6043 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6043)
+  %r6044 = getelementptr inbounds i8, ptr %r6042, i64 16
+  store ptr %r6043, ptr %r6044
+  %r6045 = load i64, ptr %r6028
+  %r6046 = call ptr @bs_int_to_str(i64 %r6045)
+  %r6047 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6046)
+  call void @bs_inc_rc(ptr %r6047)
+  %r6048 = getelementptr inbounds i8, ptr %r6042, i64 24
+  store ptr %r6047, ptr %r6048
+  call void @bs_inc_rc(ptr @.str_64)
+  %r6049 = getelementptr inbounds i8, ptr %r6042, i64 32
+  store ptr @.str_64, ptr %r6049
+  call void @bs_inc_rc(ptr @.str_69)
+  %r6050 = getelementptr inbounds i8, ptr %r6042, i64 40
+  store ptr @.str_69, ptr %r6050
+  %r6051 = load ptr, ptr %r2979
+  %r6052 = icmp ne ptr %r6051, %r6042
+  br i1 %r6052, label %arc_d_1104, label %arc_s_1105
 arc_d_1104:
-  call void @bs_dec_rc(ptr %r6081)
+  call void @bs_dec_rc(ptr %r6051)
   br label %arc_s_1105
 arc_s_1105:
-  %r6083 = load ptr, ptr %r6032
-  %r6084 = icmp ne ptr %r6083, %r6072
-  br i1 %r6084, label %arc_d_1106, label %arc_s_1107
+  %r6053 = load ptr, ptr %r2877
+  %r6054 = icmp ne ptr %r6053, %r6042
+  br i1 %r6054, label %arc_d_1106, label %arc_s_1107
 arc_d_1106:
-  call void @bs_dec_rc(ptr %r6083)
+  call void @bs_dec_rc(ptr %r6053)
   br label %arc_s_1107
 arc_s_1107:
-  %r6085 = load ptr, ptr %r2979
-  %r6086 = icmp ne ptr %r6085, %r6072
-  br i1 %r6086, label %arc_d_1108, label %arc_s_1109
+  %r6055 = load ptr, ptr %r5
+  %r6056 = icmp ne ptr %r6055, %r6042
+  br i1 %r6056, label %arc_d_1108, label %arc_s_1109
 arc_d_1108:
-  call void @bs_dec_rc(ptr %r6085)
+  call void @bs_dec_rc(ptr %r6055)
   br label %arc_s_1109
 arc_s_1109:
-  %r6087 = load ptr, ptr %r2877
-  %r6088 = icmp ne ptr %r6087, %r6072
-  br i1 %r6088, label %arc_d_1110, label %arc_s_1111
-arc_d_1110:
-  call void @bs_dec_rc(ptr %r6087)
-  br label %arc_s_1111
-arc_s_1111:
-  %r6089 = load ptr, ptr %r5
-  %r6090 = icmp ne ptr %r6089, %r6072
-  br i1 %r6090, label %arc_d_1112, label %arc_s_1113
-arc_d_1112:
-  call void @bs_dec_rc(ptr %r6089)
-  br label %arc_s_1113
-arc_s_1113:
-  ret ptr %r6072
+  ret ptr %r6042
 if_e_1102:
   br label %if_x_1103
 if_x_1103:
-  %r6091 = load i64, ptr %r6023
-  %r6092 = inttoptr i64 %r6091 to ptr
-  %r6094 = load ptr, ptr %r17
-  %r6095 = call i8 @bs_str_eq(ptr %r6094, ptr @.str_233)
-  %r6096 = icmp ne i8 %r6095, 0
-  store i1 %r6096, ptr %r6093
-  br i1 %r6096, label %sc_rhs_1114, label %sc_end_1115
-sc_rhs_1114:
-  %r6097 = load ptr, ptr %r2877
-  %r6098 = getelementptr inbounds i8, ptr %r6097, i64 40
-  %r6099 = load ptr, ptr %r6098
-  %r6100 = call i8 @bs_str_eq(ptr %r6099, ptr @.str_144)
-  %r6101 = icmp ne i8 %r6100, 0
-  store i1 %r6101, ptr %r6093
-  br label %sc_end_1115
-sc_end_1115:
-  %r6102 = load i1, ptr %r6093
-  store i64 0, ptr %r6103
-  br i1 %r6102, label %if_t_1116, label %if_e_1117
-if_t_1116:
+  %r6057 = load i64, ptr %r6023
+  %r6058 = inttoptr i64 %r6057 to ptr
+  %r6060 = load ptr, ptr %r17
+  %r6061 = call i8 @bs_str_eq(ptr %r6060, ptr @.str_401)
+  %r6062 = icmp ne i8 %r6061, 0
+  store i1 %r6062, ptr %r6059
+  br i1 %r6062, label %sc_rhs_1110, label %sc_end_1111
+sc_rhs_1110:
+  %r6063 = load ptr, ptr %r2877
+  %r6064 = getelementptr inbounds i8, ptr %r6063, i64 40
+  %r6065 = load ptr, ptr %r6064
+  %r6066 = call i8 @bs_str_eq(ptr %r6065, ptr @.str_307)
+  %r6067 = icmp ne i8 %r6066, 0
+  store i1 %r6067, ptr %r6059
+  br label %sc_end_1111
+sc_end_1111:
+  %r6068 = load i1, ptr %r6059
+  store i64 0, ptr %r6069
+  br i1 %r6068, label %if_t_1112, label %if_e_1113
+if_t_1112:
+  %r6070 = load ptr, ptr %r5
+  %r6071 = load ptr, ptr %r3
+  %r6072 = getelementptr inbounds i8, ptr %r6071, i64 24
+  %r6073 = load ptr, ptr %r6072
+  %r6074 = getelementptr inbounds i64, ptr %r6073, i64 0
+  %r6075 = load i64, ptr %r6074
+  %r6076 = inttoptr i64 %r6075 to ptr
+  %r6077 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6070, ptr %r6076)
+  store ptr %r6077, ptr %r6078
+  %r6079 = load ptr, ptr %r6078
+  %r6080 = getelementptr inbounds i8, ptr %r6079, i64 16
+  %r6081 = load ptr, ptr %r6080
+  %r6082 = load ptr, ptr %r6078
+  %r6083 = getelementptr inbounds i8, ptr %r6082, i64 24
+  %r6084 = load ptr, ptr %r6083
+  %r6085 = load ptr, ptr %r6078
+  %r6086 = getelementptr inbounds i8, ptr %r6085, i64 32
+  %r6087 = load ptr, ptr %r6086
+  %r6088 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6081, ptr %r6084, ptr %r6087, ptr @.str_64)
+  store ptr %r6088, ptr %r6089
+  %r6090 = load ptr, ptr %r6089
+  %r6091 = getelementptr inbounds i8, ptr %r6090, i64 16
+  %r6092 = load ptr, ptr %r6091
+  %r6093 = load ptr, ptr %r6089
+  %r6094 = getelementptr inbounds i8, ptr %r6093, i64 24
+  %r6095 = load ptr, ptr %r6094
+  %r6096 = call ptr @bs_str_concat(ptr @.str_294, ptr %r6095)
+  %r6097 = call ptr @bs_str_concat(ptr %r6096, ptr @.str_71)
+  %r6098 = load ptr, ptr %r2979
+  %r6099 = getelementptr inbounds i8, ptr %r6098, i64 24
+  %r6100 = load ptr, ptr %r6099
+  %r6101 = call ptr @bs_str_concat(ptr %r6097, ptr %r6100)
+  %r6102 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6092, ptr %r6101)
+  store ptr %r6102, ptr %r5
+  %r6103 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
   %r6104 = load ptr, ptr %r5
-  %r6105 = load ptr, ptr %r3
-  %r6106 = getelementptr inbounds i8, ptr %r6105, i64 24
-  %r6107 = load ptr, ptr %r6106
-  %r6108 = getelementptr inbounds i64, ptr %r6107, i64 0
-  %r6109 = load i64, ptr %r6108
-  %r6110 = inttoptr i64 %r6109 to ptr
-  %r6111 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6104, ptr %r6110)
-  store ptr %r6111, ptr %r6112
-  %r6113 = load ptr, ptr %r6112
-  %r6114 = getelementptr inbounds i8, ptr %r6113, i64 16
-  %r6115 = load ptr, ptr %r6114
-  %r6116 = load ptr, ptr %r6112
-  %r6117 = getelementptr inbounds i8, ptr %r6116, i64 24
-  %r6118 = load ptr, ptr %r6117
-  %r6119 = load ptr, ptr %r6112
-  %r6120 = getelementptr inbounds i8, ptr %r6119, i64 32
-  %r6121 = load ptr, ptr %r6120
-  %r6122 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6115, ptr %r6118, ptr %r6121, ptr @.str_37)
-  store ptr %r6122, ptr %r6123
-  %r6124 = load ptr, ptr %r6123
-  %r6125 = getelementptr inbounds i8, ptr %r6124, i64 16
-  %r6126 = load ptr, ptr %r6125
-  %r6127 = getelementptr inbounds i8, ptr %r6126, i64 16
-  %r6128 = load i64, ptr %r6127
-  %r6129 = add i64 %r6128, 1
-  store i64 %r6129, ptr %r6130
-  %r6131 = load ptr, ptr %r6123
-  %r6132 = getelementptr inbounds i8, ptr %r6131, i64 16
-  %r6133 = load ptr, ptr %r6132
-  %r6134 = getelementptr inbounds i8, ptr %r6133, i64 16
-  %r6135 = load i64, ptr %r6134
-  %r6136 = add i64 %r6135, 2
-  store i64 %r6136, ptr %r6137
-  %r6138 = load ptr, ptr %r6123
-  %r6139 = getelementptr inbounds i8, ptr %r6138, i64 16
-  %r6140 = load ptr, ptr %r6139
-  %r6141 = getelementptr inbounds i8, ptr %r6140, i64 16
-  %r6142 = load i64, ptr %r6141
-  %r6143 = add i64 %r6142, 3
-  store i64 %r6143, ptr %r6144
-  %r6145 = load ptr, ptr %r6123
-  %r6146 = getelementptr inbounds i8, ptr %r6145, i64 16
-  %r6147 = load ptr, ptr %r6146
-  %r6148 = getelementptr inbounds i8, ptr %r6147, i64 16
-  %r6149 = load i64, ptr %r6148
-  %r6150 = add i64 %r6149, 4
-  store i64 %r6150, ptr %r6151
-  %r6152 = load ptr, ptr %r6123
+  call void @bs_inc_rc(ptr %r6104)
+  %r6105 = getelementptr inbounds i8, ptr %r6103, i64 16
+  store ptr %r6104, ptr %r6105
+  call void @bs_inc_rc(ptr @.str_157)
+  %r6106 = getelementptr inbounds i8, ptr %r6103, i64 24
+  store ptr @.str_157, ptr %r6106
+  call void @bs_inc_rc(ptr @.str_37)
+  %r6107 = getelementptr inbounds i8, ptr %r6103, i64 32
+  store ptr @.str_37, ptr %r6107
+  call void @bs_inc_rc(ptr @.str_158)
+  %r6108 = getelementptr inbounds i8, ptr %r6103, i64 40
+  store ptr @.str_158, ptr %r6108
+  %r6109 = load ptr, ptr %r6089
+  %r6110 = icmp ne ptr %r6109, %r6103
+  br i1 %r6110, label %arc_d_1115, label %arc_s_1116
+arc_d_1115:
+  call void @bs_dec_rc(ptr %r6109)
+  br label %arc_s_1116
+arc_s_1116:
+  %r6111 = load ptr, ptr %r6078
+  %r6112 = icmp ne ptr %r6111, %r6103
+  br i1 %r6112, label %arc_d_1117, label %arc_s_1118
+arc_d_1117:
+  call void @bs_dec_rc(ptr %r6111)
+  br label %arc_s_1118
+arc_s_1118:
+  %r6113 = load ptr, ptr %r2979
+  %r6114 = icmp ne ptr %r6113, %r6103
+  br i1 %r6114, label %arc_d_1119, label %arc_s_1120
+arc_d_1119:
+  call void @bs_dec_rc(ptr %r6113)
+  br label %arc_s_1120
+arc_s_1120:
+  %r6115 = load ptr, ptr %r2877
+  %r6116 = icmp ne ptr %r6115, %r6103
+  br i1 %r6116, label %arc_d_1121, label %arc_s_1122
+arc_d_1121:
+  call void @bs_dec_rc(ptr %r6115)
+  br label %arc_s_1122
+arc_s_1122:
+  %r6117 = load ptr, ptr %r5
+  %r6118 = icmp ne ptr %r6117, %r6103
+  br i1 %r6118, label %arc_d_1123, label %arc_s_1124
+arc_d_1123:
+  call void @bs_dec_rc(ptr %r6117)
+  br label %arc_s_1124
+arc_s_1124:
+  ret ptr %r6103
+if_e_1113:
+  br label %if_x_1114
+if_x_1114:
+  %r6119 = load i64, ptr %r6069
+  %r6120 = inttoptr i64 %r6119 to ptr
+  %r6122 = load ptr, ptr %r17
+  %r6123 = call i8 @bs_str_eq(ptr %r6122, ptr @.str_402)
+  %r6124 = icmp ne i8 %r6123, 0
+  store i1 %r6124, ptr %r6121
+  br i1 %r6124, label %sc_rhs_1125, label %sc_end_1126
+sc_rhs_1125:
+  %r6125 = load ptr, ptr %r2877
+  %r6126 = getelementptr inbounds i8, ptr %r6125, i64 40
+  %r6127 = load ptr, ptr %r6126
+  %r6128 = call i8 @bs_str_eq(ptr %r6127, ptr @.str_307)
+  %r6129 = icmp ne i8 %r6128, 0
+  store i1 %r6129, ptr %r6121
+  br label %sc_end_1126
+sc_end_1126:
+  %r6130 = load i1, ptr %r6121
+  store i64 0, ptr %r6131
+  br i1 %r6130, label %if_t_1127, label %if_e_1128
+if_t_1127:
+  %r6132 = load ptr, ptr %r5
+  %r6133 = load ptr, ptr %r3
+  %r6134 = getelementptr inbounds i8, ptr %r6133, i64 24
+  %r6135 = load ptr, ptr %r6134
+  %r6136 = getelementptr inbounds i64, ptr %r6135, i64 0
+  %r6137 = load i64, ptr %r6136
+  %r6138 = inttoptr i64 %r6137 to ptr
+  %r6139 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6132, ptr %r6138)
+  store ptr %r6139, ptr %r6140
+  %r6141 = load ptr, ptr %r6140
+  %r6142 = getelementptr inbounds i8, ptr %r6141, i64 16
+  %r6143 = load ptr, ptr %r6142
+  %r6144 = load ptr, ptr %r6140
+  %r6145 = getelementptr inbounds i8, ptr %r6144, i64 24
+  %r6146 = load ptr, ptr %r6145
+  %r6147 = load ptr, ptr %r6140
+  %r6148 = getelementptr inbounds i8, ptr %r6147, i64 32
+  %r6149 = load ptr, ptr %r6148
+  %r6150 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6143, ptr %r6146, ptr %r6149, ptr @.str_37)
+  store ptr %r6150, ptr %r6151
+  %r6152 = load ptr, ptr %r6151
   %r6153 = getelementptr inbounds i8, ptr %r6152, i64 16
   %r6154 = load ptr, ptr %r6153
-  %r6155 = call ptr @bs_record_reuse(ptr %r6154, i64 23)
-  %r6156 = load i64, ptr %r6151
-  %r6157 = getelementptr inbounds i8, ptr %r6155, i64 16
-  store i64 %r6156, ptr %r6157
-  call void @bs_inc_rc(ptr %r6155)
-  store ptr %r6155, ptr %r5
-  %r6158 = load ptr, ptr %r5
-  %r6159 = load i64, ptr %r6130
-  %r6160 = call ptr @bs_int_to_str(i64 %r6159)
-  %r6161 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6160)
-  %r6162 = call ptr @bs_str_concat(ptr %r6161, ptr @.str_400)
-  %r6163 = load ptr, ptr %r6123
-  %r6164 = getelementptr inbounds i8, ptr %r6163, i64 24
-  %r6165 = load ptr, ptr %r6164
-  %r6166 = call ptr @bs_str_concat(ptr %r6162, ptr %r6165)
-  %r6167 = call ptr @bs_str_concat(ptr %r6166, ptr @.str_347)
-  %r6168 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6158, ptr %r6167)
-  store ptr %r6168, ptr %r5
-  %r6169 = load ptr, ptr %r5
-  %r6170 = load i64, ptr %r6137
-  %r6171 = call ptr @bs_int_to_str(i64 %r6170)
-  %r6172 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6171)
-  %r6173 = call ptr @bs_str_concat(ptr %r6172, ptr @.str_18)
-  %r6174 = load ptr, ptr %r2979
+  %r6155 = getelementptr inbounds i8, ptr %r6154, i64 16
+  %r6156 = load i64, ptr %r6155
+  %r6157 = add i64 %r6156, 1
+  store i64 %r6157, ptr %r6158
+  %r6159 = load ptr, ptr %r6151
+  %r6160 = getelementptr inbounds i8, ptr %r6159, i64 16
+  %r6161 = load ptr, ptr %r6160
+  %r6162 = call ptr @bs_record_reuse(ptr %r6161, i64 23)
+  %r6163 = load i64, ptr %r6158
+  %r6164 = getelementptr inbounds i8, ptr %r6162, i64 16
+  store i64 %r6163, ptr %r6164
+  %r6165 = load i64, ptr %r6158
+  %r6166 = call ptr @bs_int_to_str(i64 %r6165)
+  %r6167 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6166)
+  %r6168 = call ptr @bs_str_concat(ptr %r6167, ptr @.str_403)
+  %r6169 = load ptr, ptr %r2979
+  %r6170 = getelementptr inbounds i8, ptr %r6169, i64 24
+  %r6171 = load ptr, ptr %r6170
+  %r6172 = call ptr @bs_str_concat(ptr %r6168, ptr %r6171)
+  %r6173 = call ptr @bs_str_concat(ptr %r6172, ptr @.str_47)
+  %r6174 = load ptr, ptr %r6151
   %r6175 = getelementptr inbounds i8, ptr %r6174, i64 24
   %r6176 = load ptr, ptr %r6175
   %r6177 = call ptr @bs_str_concat(ptr %r6173, ptr %r6176)
-  %r6178 = call ptr @bs_str_concat(ptr %r6177, ptr @.str_35)
-  %r6179 = load i64, ptr %r6130
-  %r6180 = call ptr @bs_int_to_str(i64 %r6179)
-  %r6181 = call ptr @bs_str_concat(ptr %r6178, ptr %r6180)
-  %r6182 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6169, ptr %r6181)
-  store ptr %r6182, ptr %r5
-  %r6183 = load ptr, ptr %r5
-  %r6184 = load i64, ptr %r6144
-  %r6185 = call ptr @bs_int_to_str(i64 %r6184)
-  %r6186 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6185)
-  %r6187 = call ptr @bs_str_concat(ptr %r6186, ptr @.str_401)
-  %r6188 = load i64, ptr %r6137
-  %r6189 = call ptr @bs_int_to_str(i64 %r6188)
-  %r6190 = call ptr @bs_str_concat(ptr %r6187, ptr %r6189)
-  %r6191 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6183, ptr %r6190)
-  store ptr %r6191, ptr %r5
-  %r6192 = load ptr, ptr %r5
-  %r6193 = load i64, ptr %r6151
-  %r6194 = call ptr @bs_int_to_str(i64 %r6193)
-  %r6195 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6194)
-  %r6196 = call ptr @bs_str_concat(ptr %r6195, ptr @.str_388)
-  %r6197 = load i64, ptr %r6144
-  %r6198 = call ptr @bs_int_to_str(i64 %r6197)
-  %r6199 = call ptr @bs_str_concat(ptr %r6196, ptr %r6198)
-  %r6200 = call ptr @bs_str_concat(ptr %r6199, ptr @.str_22)
-  %r6201 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6192, ptr %r6200)
-  store ptr %r6201, ptr %r5
-  %r6202 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6203 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6203)
-  %r6204 = getelementptr inbounds i8, ptr %r6202, i64 16
-  store ptr %r6203, ptr %r6204
-  %r6205 = load i64, ptr %r6151
-  %r6206 = call ptr @bs_int_to_str(i64 %r6205)
-  %r6207 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6206)
-  call void @bs_inc_rc(ptr %r6207)
-  %r6208 = getelementptr inbounds i8, ptr %r6202, i64 24
-  store ptr %r6207, ptr %r6208
+  %r6178 = call ptr @bs_str_concat(ptr %r6177, ptr @.str_404)
+  %r6179 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6162, ptr %r6178)
+  store ptr %r6179, ptr %r5
+  %r6180 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6181 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6181)
+  %r6182 = getelementptr inbounds i8, ptr %r6180, i64 16
+  store ptr %r6181, ptr %r6182
+  %r6183 = load i64, ptr %r6158
+  %r6184 = call ptr @bs_int_to_str(i64 %r6183)
+  %r6185 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6184)
+  call void @bs_inc_rc(ptr %r6185)
+  %r6186 = getelementptr inbounds i8, ptr %r6180, i64 24
+  store ptr %r6185, ptr %r6186
   call void @bs_inc_rc(ptr @.str_37)
-  %r6209 = getelementptr inbounds i8, ptr %r6202, i64 32
-  store ptr @.str_37, ptr %r6209
+  %r6187 = getelementptr inbounds i8, ptr %r6180, i64 32
+  store ptr @.str_37, ptr %r6187
   call void @bs_inc_rc(ptr @.str_57)
-  %r6210 = getelementptr inbounds i8, ptr %r6202, i64 40
-  store ptr @.str_57, ptr %r6210
-  %r6211 = load ptr, ptr %r6123
-  %r6212 = icmp ne ptr %r6211, %r6202
-  br i1 %r6212, label %arc_d_1119, label %arc_s_1120
-arc_d_1119:
-  call void @bs_dec_rc(ptr %r6211)
-  br label %arc_s_1120
-arc_s_1120:
-  %r6213 = load ptr, ptr %r6112
-  %r6214 = icmp ne ptr %r6213, %r6202
-  br i1 %r6214, label %arc_d_1121, label %arc_s_1122
-arc_d_1121:
-  call void @bs_dec_rc(ptr %r6213)
-  br label %arc_s_1122
-arc_s_1122:
-  %r6215 = load ptr, ptr %r2979
-  %r6216 = icmp ne ptr %r6215, %r6202
-  br i1 %r6216, label %arc_d_1123, label %arc_s_1124
-arc_d_1123:
-  call void @bs_dec_rc(ptr %r6215)
-  br label %arc_s_1124
-arc_s_1124:
-  %r6217 = load ptr, ptr %r2877
-  %r6218 = icmp ne ptr %r6217, %r6202
-  br i1 %r6218, label %arc_d_1125, label %arc_s_1126
-arc_d_1125:
-  call void @bs_dec_rc(ptr %r6217)
-  br label %arc_s_1126
-arc_s_1126:
-  %r6219 = load ptr, ptr %r5
-  %r6220 = icmp ne ptr %r6219, %r6202
-  br i1 %r6220, label %arc_d_1127, label %arc_s_1128
-arc_d_1127:
-  call void @bs_dec_rc(ptr %r6219)
-  br label %arc_s_1128
-arc_s_1128:
-  ret ptr %r6202
-if_e_1117:
-  br label %if_x_1118
-if_x_1118:
-  %r6221 = load i64, ptr %r6103
-  %r6222 = inttoptr i64 %r6221 to ptr
-  %r6224 = load ptr, ptr %r17
-  %r6225 = call i8 @bs_str_eq(ptr %r6224, ptr @.str_340)
-  %r6226 = icmp ne i8 %r6225, 0
-  store i1 %r6226, ptr %r6223
-  br i1 %r6226, label %sc_rhs_1129, label %sc_end_1130
-sc_rhs_1129:
-  %r6227 = load ptr, ptr %r2877
-  %r6228 = getelementptr inbounds i8, ptr %r6227, i64 40
-  %r6229 = load ptr, ptr %r6228
-  %r6230 = call i8 @bs_str_eq(ptr %r6229, ptr @.str_144)
-  %r6231 = icmp ne i8 %r6230, 0
-  store i1 %r6231, ptr %r6223
-  br label %sc_end_1130
-sc_end_1130:
-  %r6232 = load i1, ptr %r6223
-  store i64 0, ptr %r6233
-  br i1 %r6232, label %if_t_1131, label %if_e_1132
-if_t_1131:
-  %r6234 = load ptr, ptr %r5
-  %r6235 = load ptr, ptr %r3
-  %r6236 = getelementptr inbounds i8, ptr %r6235, i64 24
-  %r6237 = load ptr, ptr %r6236
-  %r6238 = getelementptr inbounds i64, ptr %r6237, i64 0
-  %r6239 = load i64, ptr %r6238
-  %r6240 = inttoptr i64 %r6239 to ptr
-  %r6241 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6234, ptr %r6240)
-  store ptr %r6241, ptr %r6242
-  %r6243 = load ptr, ptr %r6242
-  %r6244 = getelementptr inbounds i8, ptr %r6243, i64 16
-  %r6245 = load ptr, ptr %r6244
-  %r6246 = load ptr, ptr %r6242
-  %r6247 = getelementptr inbounds i8, ptr %r6246, i64 24
-  %r6248 = load ptr, ptr %r6247
-  %r6249 = load ptr, ptr %r6242
-  %r6250 = getelementptr inbounds i8, ptr %r6249, i64 32
-  %r6251 = load ptr, ptr %r6250
-  %r6252 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6245, ptr %r6248, ptr %r6251, ptr @.str_37)
-  store ptr %r6252, ptr %r6253
-  %r6254 = load ptr, ptr %r6253
-  %r6255 = getelementptr inbounds i8, ptr %r6254, i64 16
-  %r6256 = load ptr, ptr %r6255
-  %r6257 = load ptr, ptr %r3
-  %r6258 = getelementptr inbounds i8, ptr %r6257, i64 24
-  %r6259 = load ptr, ptr %r6258
-  %r6260 = getelementptr inbounds i64, ptr %r6259, i64 1
-  %r6261 = load i64, ptr %r6260
-  %r6262 = inttoptr i64 %r6261 to ptr
-  %r6263 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6256, ptr %r6262)
-  store ptr %r6263, ptr %r6264
-  %r6265 = load ptr, ptr %r6264
-  %r6266 = getelementptr inbounds i8, ptr %r6265, i64 16
-  %r6267 = load ptr, ptr %r6266
-  %r6268 = load ptr, ptr %r6264
-  %r6269 = getelementptr inbounds i8, ptr %r6268, i64 24
-  %r6270 = load ptr, ptr %r6269
-  %r6271 = load ptr, ptr %r6264
-  %r6272 = getelementptr inbounds i8, ptr %r6271, i64 32
-  %r6273 = load ptr, ptr %r6272
-  %r6274 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6267, ptr %r6270, ptr %r6273, ptr @.str_37)
-  store ptr %r6274, ptr %r6275
-  %r6276 = load ptr, ptr %r6275
-  %r6277 = getelementptr inbounds i8, ptr %r6276, i64 16
-  %r6278 = load ptr, ptr %r6277
-  %r6279 = getelementptr inbounds i8, ptr %r6278, i64 16
-  %r6280 = load i64, ptr %r6279
-  %r6281 = add i64 %r6280, 1
-  store i64 %r6281, ptr %r6282
-  %r6283 = load ptr, ptr %r6275
-  %r6284 = getelementptr inbounds i8, ptr %r6283, i64 16
-  %r6285 = load ptr, ptr %r6284
-  %r6286 = getelementptr inbounds i8, ptr %r6285, i64 16
-  %r6287 = load i64, ptr %r6286
-  %r6288 = add i64 %r6287, 2
-  store i64 %r6288, ptr %r6289
-  %r6290 = load ptr, ptr %r6275
-  %r6291 = getelementptr inbounds i8, ptr %r6290, i64 16
-  %r6292 = load ptr, ptr %r6291
-  %r6293 = getelementptr inbounds i8, ptr %r6292, i64 16
-  %r6294 = load i64, ptr %r6293
-  %r6295 = add i64 %r6294, 3
-  store i64 %r6295, ptr %r6296
-  %r6297 = load ptr, ptr %r6275
-  %r6298 = getelementptr inbounds i8, ptr %r6297, i64 16
-  %r6299 = load ptr, ptr %r6298
-  %r6300 = call ptr @bs_record_reuse(ptr %r6299, i64 23)
-  %r6301 = load i64, ptr %r6296
-  %r6302 = getelementptr inbounds i8, ptr %r6300, i64 16
-  store i64 %r6301, ptr %r6302
-  call void @bs_inc_rc(ptr %r6300)
-  store ptr %r6300, ptr %r5
-  %r6303 = load ptr, ptr %r5
-  %r6304 = load i64, ptr %r6282
-  %r6305 = call ptr @bs_int_to_str(i64 %r6304)
-  %r6306 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6305)
-  %r6307 = call ptr @bs_str_concat(ptr %r6306, ptr @.str_400)
-  %r6308 = load ptr, ptr %r6253
-  %r6309 = getelementptr inbounds i8, ptr %r6308, i64 24
-  %r6310 = load ptr, ptr %r6309
-  %r6311 = call ptr @bs_str_concat(ptr %r6307, ptr %r6310)
-  %r6312 = call ptr @bs_str_concat(ptr %r6311, ptr @.str_347)
-  %r6313 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6303, ptr %r6312)
-  store ptr %r6313, ptr %r5
-  %r6314 = load ptr, ptr %r5
-  %r6315 = load i64, ptr %r6289
-  %r6316 = call ptr @bs_int_to_str(i64 %r6315)
-  %r6317 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6316)
-  %r6318 = call ptr @bs_str_concat(ptr %r6317, ptr @.str_18)
-  %r6319 = load ptr, ptr %r2979
-  %r6320 = getelementptr inbounds i8, ptr %r6319, i64 24
-  %r6321 = load ptr, ptr %r6320
-  %r6322 = call ptr @bs_str_concat(ptr %r6318, ptr %r6321)
-  %r6323 = call ptr @bs_str_concat(ptr %r6322, ptr @.str_35)
-  %r6324 = load i64, ptr %r6282
-  %r6325 = call ptr @bs_int_to_str(i64 %r6324)
-  %r6326 = call ptr @bs_str_concat(ptr %r6323, ptr %r6325)
-  %r6327 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6314, ptr %r6326)
-  store ptr %r6327, ptr %r5
-  %r6328 = load ptr, ptr %r5
-  %r6329 = load i64, ptr %r6296
-  %r6330 = call ptr @bs_int_to_str(i64 %r6329)
-  %r6331 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6330)
-  %r6332 = call ptr @bs_str_concat(ptr %r6331, ptr @.str_125)
-  %r6333 = load ptr, ptr %r6275
-  %r6334 = getelementptr inbounds i8, ptr %r6333, i64 24
-  %r6335 = load ptr, ptr %r6334
-  %r6336 = call ptr @bs_str_concat(ptr %r6332, ptr %r6335)
-  %r6337 = call ptr @bs_str_concat(ptr %r6336, ptr @.str_126)
-  %r6338 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6328, ptr %r6337)
-  store ptr %r6338, ptr %r5
-  %r6339 = load ptr, ptr %r5
-  %r6340 = load i64, ptr %r6296
-  %r6341 = call ptr @bs_int_to_str(i64 %r6340)
-  %r6342 = call ptr @bs_str_concat(ptr @.str_390, ptr %r6341)
-  %r6343 = call ptr @bs_str_concat(ptr %r6342, ptr @.str_30)
-  %r6344 = load i64, ptr %r6289
-  %r6345 = call ptr @bs_int_to_str(i64 %r6344)
-  %r6346 = call ptr @bs_str_concat(ptr %r6343, ptr %r6345)
-  %r6347 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6339, ptr %r6346)
-  store ptr %r6347, ptr %r5
-  %r6348 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6349 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6349)
-  %r6350 = getelementptr inbounds i8, ptr %r6348, i64 16
-  store ptr %r6349, ptr %r6350
-  call void @bs_inc_rc(ptr @.str_157)
-  %r6351 = getelementptr inbounds i8, ptr %r6348, i64 24
-  store ptr @.str_157, ptr %r6351
-  call void @bs_inc_rc(ptr @.str_37)
-  %r6352 = getelementptr inbounds i8, ptr %r6348, i64 32
-  store ptr @.str_37, ptr %r6352
-  call void @bs_inc_rc(ptr @.str_158)
-  %r6353 = getelementptr inbounds i8, ptr %r6348, i64 40
-  store ptr @.str_158, ptr %r6353
-  %r6354 = load ptr, ptr %r6275
-  %r6355 = icmp ne ptr %r6354, %r6348
-  br i1 %r6355, label %arc_d_1134, label %arc_s_1135
+  %r6188 = getelementptr inbounds i8, ptr %r6180, i64 40
+  store ptr @.str_57, ptr %r6188
+  %r6189 = load ptr, ptr %r6151
+  %r6190 = icmp ne ptr %r6189, %r6180
+  br i1 %r6190, label %arc_d_1130, label %arc_s_1131
+arc_d_1130:
+  call void @bs_dec_rc(ptr %r6189)
+  br label %arc_s_1131
+arc_s_1131:
+  %r6191 = load ptr, ptr %r6140
+  %r6192 = icmp ne ptr %r6191, %r6180
+  br i1 %r6192, label %arc_d_1132, label %arc_s_1133
+arc_d_1132:
+  call void @bs_dec_rc(ptr %r6191)
+  br label %arc_s_1133
+arc_s_1133:
+  %r6193 = load ptr, ptr %r2979
+  %r6194 = icmp ne ptr %r6193, %r6180
+  br i1 %r6194, label %arc_d_1134, label %arc_s_1135
 arc_d_1134:
-  call void @bs_dec_rc(ptr %r6354)
+  call void @bs_dec_rc(ptr %r6193)
   br label %arc_s_1135
 arc_s_1135:
-  %r6356 = load ptr, ptr %r6264
-  %r6357 = icmp ne ptr %r6356, %r6348
-  br i1 %r6357, label %arc_d_1136, label %arc_s_1137
+  %r6195 = load ptr, ptr %r2877
+  %r6196 = icmp ne ptr %r6195, %r6180
+  br i1 %r6196, label %arc_d_1136, label %arc_s_1137
 arc_d_1136:
-  call void @bs_dec_rc(ptr %r6356)
+  call void @bs_dec_rc(ptr %r6195)
   br label %arc_s_1137
 arc_s_1137:
-  %r6358 = load ptr, ptr %r6253
-  %r6359 = icmp ne ptr %r6358, %r6348
-  br i1 %r6359, label %arc_d_1138, label %arc_s_1139
+  %r6197 = load ptr, ptr %r5
+  %r6198 = icmp ne ptr %r6197, %r6180
+  br i1 %r6198, label %arc_d_1138, label %arc_s_1139
 arc_d_1138:
-  call void @bs_dec_rc(ptr %r6358)
+  call void @bs_dec_rc(ptr %r6197)
   br label %arc_s_1139
 arc_s_1139:
-  %r6360 = load ptr, ptr %r6242
-  %r6361 = icmp ne ptr %r6360, %r6348
-  br i1 %r6361, label %arc_d_1140, label %arc_s_1141
-arc_d_1140:
-  call void @bs_dec_rc(ptr %r6360)
-  br label %arc_s_1141
-arc_s_1141:
-  %r6362 = load ptr, ptr %r2979
-  %r6363 = icmp ne ptr %r6362, %r6348
-  br i1 %r6363, label %arc_d_1142, label %arc_s_1143
-arc_d_1142:
-  call void @bs_dec_rc(ptr %r6362)
-  br label %arc_s_1143
-arc_s_1143:
-  %r6364 = load ptr, ptr %r2877
-  %r6365 = icmp ne ptr %r6364, %r6348
-  br i1 %r6365, label %arc_d_1144, label %arc_s_1145
-arc_d_1144:
-  call void @bs_dec_rc(ptr %r6364)
-  br label %arc_s_1145
-arc_s_1145:
-  %r6366 = load ptr, ptr %r5
-  %r6367 = icmp ne ptr %r6366, %r6348
-  br i1 %r6367, label %arc_d_1146, label %arc_s_1147
-arc_d_1146:
-  call void @bs_dec_rc(ptr %r6366)
-  br label %arc_s_1147
-arc_s_1147:
-  ret ptr %r6348
-if_e_1132:
-  br label %if_x_1133
-if_x_1133:
-  %r6368 = load i64, ptr %r6233
-  %r6369 = inttoptr i64 %r6368 to ptr
-  %r6371 = load ptr, ptr %r17
-  %r6372 = call i8 @bs_str_eq(ptr %r6371, ptr @.str_372)
-  %r6373 = icmp ne i8 %r6372, 0
-  store i1 %r6373, ptr %r6370
-  br i1 %r6373, label %sc_rhs_1148, label %sc_end_1149
-sc_rhs_1148:
-  %r6374 = load ptr, ptr %r2877
-  %r6375 = getelementptr inbounds i8, ptr %r6374, i64 40
-  %r6376 = load ptr, ptr %r6375
-  %r6377 = call i8 @bs_str_eq(ptr %r6376, ptr @.str_144)
-  %r6378 = icmp ne i8 %r6377, 0
-  store i1 %r6378, ptr %r6370
-  br label %sc_end_1149
-sc_end_1149:
-  %r6379 = load i1, ptr %r6370
-  store i64 0, ptr %r6380
-  br i1 %r6379, label %if_t_1150, label %if_e_1151
-if_t_1150:
-  %r6381 = load ptr, ptr %r5
-  %r6382 = getelementptr inbounds i8, ptr %r6381, i64 16
-  %r6383 = load i64, ptr %r6382
-  %r6384 = add i64 %r6383, 1
-  store i64 %r6384, ptr %r6385
-  %r6386 = load ptr, ptr %r5
-  %r6387 = getelementptr inbounds i8, ptr %r6386, i64 16
-  %r6388 = load i64, ptr %r6387
-  %r6389 = add i64 %r6388, 2
-  store i64 %r6389, ptr %r6390
-  %r6391 = load ptr, ptr %r5
-  %r6392 = getelementptr inbounds i8, ptr %r6391, i64 16
-  %r6393 = load i64, ptr %r6392
-  %r6394 = add i64 %r6393, 3
-  store i64 %r6394, ptr %r6395
-  %r6396 = load ptr, ptr %r5
-  %r6397 = getelementptr inbounds i8, ptr %r6396, i64 16
-  %r6398 = load i64, ptr %r6397
-  %r6399 = add i64 %r6398, 4
-  store i64 %r6399, ptr %r6400
-  %r6401 = load ptr, ptr %r5
-  %r6402 = getelementptr inbounds i8, ptr %r6401, i64 16
-  %r6403 = load i64, ptr %r6402
-  %r6404 = add i64 %r6403, 5
-  store i64 %r6404, ptr %r6405
-  %r6406 = load ptr, ptr %r5
-  %r6407 = call ptr @bs_record_reuse(ptr %r6406, i64 23)
-  %r6408 = load i64, ptr %r6405
-  %r6409 = getelementptr inbounds i8, ptr %r6407, i64 16
-  store i64 %r6408, ptr %r6409
-  call void @bs_inc_rc(ptr %r6407)
-  store ptr %r6407, ptr %r5
-  %r6410 = load ptr, ptr %r5
-  %r6411 = load i64, ptr %r6385
-  %r6412 = call ptr @bs_int_to_str(i64 %r6411)
-  %r6413 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6412)
-  %r6414 = call ptr @bs_str_concat(ptr %r6413, ptr @.str_18)
-  %r6415 = load ptr, ptr %r2979
-  %r6416 = getelementptr inbounds i8, ptr %r6415, i64 24
-  %r6417 = load ptr, ptr %r6416
-  %r6418 = call ptr @bs_str_concat(ptr %r6414, ptr %r6417)
-  %r6419 = call ptr @bs_str_concat(ptr %r6418, ptr @.str_19)
-  %r6420 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6410, ptr %r6419)
-  store ptr %r6420, ptr %r5
-  %r6421 = load ptr, ptr %r5
-  %r6422 = load i64, ptr %r6390
-  %r6423 = call ptr @bs_int_to_str(i64 %r6422)
-  %r6424 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6423)
-  %r6425 = call ptr @bs_str_concat(ptr %r6424, ptr @.str_20)
-  %r6426 = load i64, ptr %r6385
-  %r6427 = call ptr @bs_int_to_str(i64 %r6426)
-  %r6428 = call ptr @bs_str_concat(ptr %r6425, ptr %r6427)
-  %r6429 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6421, ptr %r6428)
-  store ptr %r6429, ptr %r5
-  %r6430 = load ptr, ptr %r5
-  %r6431 = load i64, ptr %r6395
-  %r6432 = call ptr @bs_int_to_str(i64 %r6431)
-  %r6433 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6432)
-  %r6434 = call ptr @bs_str_concat(ptr %r6433, ptr @.str_21)
-  %r6435 = load i64, ptr %r6390
-  %r6436 = call ptr @bs_int_to_str(i64 %r6435)
-  %r6437 = call ptr @bs_str_concat(ptr %r6434, ptr %r6436)
-  %r6438 = call ptr @bs_str_concat(ptr %r6437, ptr @.str_22)
-  %r6439 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6430, ptr %r6438)
-  store ptr %r6439, ptr %r5
-  %r6440 = load ptr, ptr %r5
-  %r6441 = load i64, ptr %r6400
-  %r6442 = call ptr @bs_int_to_str(i64 %r6441)
-  %r6443 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6442)
-  %r6444 = call ptr @bs_str_concat(ptr %r6443, ptr @.str_18)
-  %r6445 = load ptr, ptr %r2979
-  %r6446 = getelementptr inbounds i8, ptr %r6445, i64 24
-  %r6447 = load ptr, ptr %r6446
-  %r6448 = call ptr @bs_str_concat(ptr %r6444, ptr %r6447)
-  %r6449 = call ptr @bs_str_concat(ptr %r6448, ptr @.str_92)
-  %r6450 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6440, ptr %r6449)
-  store ptr %r6450, ptr %r5
-  %r6451 = load ptr, ptr %r5
-  %r6452 = load i64, ptr %r6405
-  %r6453 = call ptr @bs_int_to_str(i64 %r6452)
-  %r6454 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6453)
-  %r6455 = call ptr @bs_str_concat(ptr %r6454, ptr @.str_402)
-  %r6456 = load i64, ptr %r6400
-  %r6457 = call ptr @bs_int_to_str(i64 %r6456)
-  %r6458 = call ptr @bs_str_concat(ptr %r6455, ptr %r6457)
-  %r6459 = call ptr @bs_str_concat(ptr %r6458, ptr @.str_35)
-  %r6460 = load i64, ptr %r6395
-  %r6461 = call ptr @bs_int_to_str(i64 %r6460)
-  %r6462 = call ptr @bs_str_concat(ptr %r6459, ptr %r6461)
-  %r6463 = call ptr @bs_str_concat(ptr %r6462, ptr @.str_12)
-  %r6464 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6451, ptr %r6463)
-  store ptr %r6464, ptr %r5
-  %r6465 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6466 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6466)
-  %r6467 = getelementptr inbounds i8, ptr %r6465, i64 16
-  store ptr %r6466, ptr %r6467
-  %r6468 = load i64, ptr %r6405
-  %r6469 = call ptr @bs_int_to_str(i64 %r6468)
-  %r6470 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6469)
-  call void @bs_inc_rc(ptr %r6470)
-  %r6471 = getelementptr inbounds i8, ptr %r6465, i64 24
-  store ptr %r6470, ptr %r6471
-  call void @bs_inc_rc(ptr @.str_14)
-  %r6472 = getelementptr inbounds i8, ptr %r6465, i64 32
-  store ptr @.str_14, ptr %r6472
-  call void @bs_inc_rc(ptr @.str_60)
-  %r6473 = getelementptr inbounds i8, ptr %r6465, i64 40
-  store ptr @.str_60, ptr %r6473
-  %r6474 = load ptr, ptr %r2979
-  %r6475 = icmp ne ptr %r6474, %r6465
-  br i1 %r6475, label %arc_d_1153, label %arc_s_1154
+  ret ptr %r6180
+if_e_1128:
+  br label %if_x_1129
+if_x_1129:
+  %r6199 = load i64, ptr %r6131
+  %r6200 = inttoptr i64 %r6199 to ptr
+  %r6202 = load ptr, ptr %r17
+  %r6203 = call i8 @bs_str_eq(ptr %r6202, ptr @.str_405)
+  %r6204 = icmp ne i8 %r6203, 0
+  store i1 %r6204, ptr %r6201
+  br i1 %r6204, label %sc_rhs_1140, label %sc_end_1141
+sc_rhs_1140:
+  %r6205 = load ptr, ptr %r2877
+  %r6206 = getelementptr inbounds i8, ptr %r6205, i64 40
+  %r6207 = load ptr, ptr %r6206
+  %r6208 = call i8 @bs_str_eq(ptr %r6207, ptr @.str_307)
+  %r6209 = icmp ne i8 %r6208, 0
+  store i1 %r6209, ptr %r6201
+  br label %sc_end_1141
+sc_end_1141:
+  %r6210 = load i1, ptr %r6201
+  store i64 0, ptr %r6211
+  br i1 %r6210, label %if_t_1142, label %if_e_1143
+if_t_1142:
+  %r6212 = load ptr, ptr %r5
+  %r6213 = load ptr, ptr %r3
+  %r6214 = getelementptr inbounds i8, ptr %r6213, i64 24
+  %r6215 = load ptr, ptr %r6214
+  %r6216 = getelementptr inbounds i64, ptr %r6215, i64 0
+  %r6217 = load i64, ptr %r6216
+  %r6218 = inttoptr i64 %r6217 to ptr
+  %r6219 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6212, ptr %r6218)
+  store ptr %r6219, ptr %r6220
+  %r6221 = load ptr, ptr %r6220
+  %r6222 = getelementptr inbounds i8, ptr %r6221, i64 16
+  %r6223 = load ptr, ptr %r6222
+  %r6224 = load ptr, ptr %r6220
+  %r6225 = getelementptr inbounds i8, ptr %r6224, i64 24
+  %r6226 = load ptr, ptr %r6225
+  %r6227 = load ptr, ptr %r6220
+  %r6228 = getelementptr inbounds i8, ptr %r6227, i64 32
+  %r6229 = load ptr, ptr %r6228
+  %r6230 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6223, ptr %r6226, ptr %r6229, ptr @.str_37)
+  store ptr %r6230, ptr %r6231
+  %r6232 = load ptr, ptr %r6231
+  %r6233 = getelementptr inbounds i8, ptr %r6232, i64 16
+  %r6234 = load ptr, ptr %r6233
+  %r6235 = getelementptr inbounds i8, ptr %r6234, i64 16
+  %r6236 = load i64, ptr %r6235
+  %r6237 = add i64 %r6236, 1
+  store i64 %r6237, ptr %r6238
+  %r6239 = load ptr, ptr %r6231
+  %r6240 = getelementptr inbounds i8, ptr %r6239, i64 16
+  %r6241 = load ptr, ptr %r6240
+  %r6242 = call ptr @bs_record_reuse(ptr %r6241, i64 23)
+  %r6243 = load i64, ptr %r6238
+  %r6244 = getelementptr inbounds i8, ptr %r6242, i64 16
+  store i64 %r6243, ptr %r6244
+  %r6245 = load i64, ptr %r6238
+  %r6246 = call ptr @bs_int_to_str(i64 %r6245)
+  %r6247 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6246)
+  %r6248 = call ptr @bs_str_concat(ptr %r6247, ptr @.str_406)
+  %r6249 = load ptr, ptr %r2979
+  %r6250 = getelementptr inbounds i8, ptr %r6249, i64 24
+  %r6251 = load ptr, ptr %r6250
+  %r6252 = call ptr @bs_str_concat(ptr %r6248, ptr %r6251)
+  %r6253 = call ptr @bs_str_concat(ptr %r6252, ptr @.str_47)
+  %r6254 = load ptr, ptr %r6231
+  %r6255 = getelementptr inbounds i8, ptr %r6254, i64 24
+  %r6256 = load ptr, ptr %r6255
+  %r6257 = call ptr @bs_str_concat(ptr %r6253, ptr %r6256)
+  %r6258 = call ptr @bs_str_concat(ptr %r6257, ptr @.str_404)
+  %r6259 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6242, ptr %r6258)
+  store ptr %r6259, ptr %r5
+  %r6260 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6261 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6261)
+  %r6262 = getelementptr inbounds i8, ptr %r6260, i64 16
+  store ptr %r6261, ptr %r6262
+  %r6263 = load i64, ptr %r6238
+  %r6264 = call ptr @bs_int_to_str(i64 %r6263)
+  %r6265 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6264)
+  call void @bs_inc_rc(ptr %r6265)
+  %r6266 = getelementptr inbounds i8, ptr %r6260, i64 24
+  store ptr %r6265, ptr %r6266
+  call void @bs_inc_rc(ptr @.str_37)
+  %r6267 = getelementptr inbounds i8, ptr %r6260, i64 32
+  store ptr @.str_37, ptr %r6267
+  call void @bs_inc_rc(ptr @.str_57)
+  %r6268 = getelementptr inbounds i8, ptr %r6260, i64 40
+  store ptr @.str_57, ptr %r6268
+  %r6269 = load ptr, ptr %r6231
+  %r6270 = icmp ne ptr %r6269, %r6260
+  br i1 %r6270, label %arc_d_1145, label %arc_s_1146
+arc_d_1145:
+  call void @bs_dec_rc(ptr %r6269)
+  br label %arc_s_1146
+arc_s_1146:
+  %r6271 = load ptr, ptr %r6220
+  %r6272 = icmp ne ptr %r6271, %r6260
+  br i1 %r6272, label %arc_d_1147, label %arc_s_1148
+arc_d_1147:
+  call void @bs_dec_rc(ptr %r6271)
+  br label %arc_s_1148
+arc_s_1148:
+  %r6273 = load ptr, ptr %r2979
+  %r6274 = icmp ne ptr %r6273, %r6260
+  br i1 %r6274, label %arc_d_1149, label %arc_s_1150
+arc_d_1149:
+  call void @bs_dec_rc(ptr %r6273)
+  br label %arc_s_1150
+arc_s_1150:
+  %r6275 = load ptr, ptr %r2877
+  %r6276 = icmp ne ptr %r6275, %r6260
+  br i1 %r6276, label %arc_d_1151, label %arc_s_1152
+arc_d_1151:
+  call void @bs_dec_rc(ptr %r6275)
+  br label %arc_s_1152
+arc_s_1152:
+  %r6277 = load ptr, ptr %r5
+  %r6278 = icmp ne ptr %r6277, %r6260
+  br i1 %r6278, label %arc_d_1153, label %arc_s_1154
 arc_d_1153:
-  call void @bs_dec_rc(ptr %r6474)
+  call void @bs_dec_rc(ptr %r6277)
   br label %arc_s_1154
 arc_s_1154:
-  %r6476 = load ptr, ptr %r2877
-  %r6477 = icmp ne ptr %r6476, %r6465
-  br i1 %r6477, label %arc_d_1155, label %arc_s_1156
-arc_d_1155:
-  call void @bs_dec_rc(ptr %r6476)
-  br label %arc_s_1156
-arc_s_1156:
-  %r6478 = load ptr, ptr %r5
-  %r6479 = icmp ne ptr %r6478, %r6465
-  br i1 %r6479, label %arc_d_1157, label %arc_s_1158
-arc_d_1157:
-  call void @bs_dec_rc(ptr %r6478)
-  br label %arc_s_1158
-arc_s_1158:
-  ret ptr %r6465
-if_e_1151:
-  br label %if_x_1152
-if_x_1152:
-  %r6480 = load i64, ptr %r6380
-  %r6481 = inttoptr i64 %r6480 to ptr
-  %r6483 = load ptr, ptr %r17
-  %r6484 = call i8 @bs_str_eq(ptr %r6483, ptr @.str_403)
-  %r6485 = icmp ne i8 %r6484, 0
-  store i1 %r6485, ptr %r6482
-  br i1 %r6485, label %sc_rhs_1159, label %sc_end_1160
-sc_rhs_1159:
-  %r6486 = load ptr, ptr %r2877
-  %r6487 = getelementptr inbounds i8, ptr %r6486, i64 40
-  %r6488 = load ptr, ptr %r6487
-  %r6489 = call i8 @bs_str_eq(ptr %r6488, ptr @.str_144)
-  %r6490 = icmp ne i8 %r6489, 0
-  store i1 %r6490, ptr %r6482
-  br label %sc_end_1160
-sc_end_1160:
-  %r6491 = load i1, ptr %r6482
-  store i64 0, ptr %r6492
-  br i1 %r6491, label %if_t_1161, label %if_e_1162
-if_t_1161:
-  %r6493 = load ptr, ptr %r5
-  %r6494 = getelementptr inbounds i8, ptr %r6493, i64 16
-  %r6495 = load i64, ptr %r6494
-  %r6496 = add i64 %r6495, 1
-  store i64 %r6496, ptr %r6497
-  %r6498 = load ptr, ptr %r5
-  %r6499 = call ptr @bs_record_reuse(ptr %r6498, i64 23)
-  %r6500 = load i64, ptr %r6497
-  %r6501 = getelementptr inbounds i8, ptr %r6499, i64 16
-  store i64 %r6500, ptr %r6501
-  %r6502 = load i64, ptr %r6497
-  %r6503 = call ptr @bs_int_to_str(i64 %r6502)
-  %r6504 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6503)
-  %r6505 = call ptr @bs_str_concat(ptr %r6504, ptr @.str_404)
-  %r6506 = load ptr, ptr %r2979
-  %r6507 = getelementptr inbounds i8, ptr %r6506, i64 24
-  %r6508 = load ptr, ptr %r6507
-  %r6509 = call ptr @bs_str_concat(ptr %r6505, ptr %r6508)
-  %r6510 = call ptr @bs_str_concat(ptr %r6509, ptr @.str_12)
-  %r6511 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6499, ptr %r6510)
-  store ptr %r6511, ptr %r5
-  %r6512 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6513 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6513)
-  %r6514 = getelementptr inbounds i8, ptr %r6512, i64 16
-  store ptr %r6513, ptr %r6514
-  %r6515 = load i64, ptr %r6497
-  %r6516 = call ptr @bs_int_to_str(i64 %r6515)
-  %r6517 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6516)
-  call void @bs_inc_rc(ptr %r6517)
-  %r6518 = getelementptr inbounds i8, ptr %r6512, i64 24
-  store ptr %r6517, ptr %r6518
-  call void @bs_inc_rc(ptr @.str_14)
-  %r6519 = getelementptr inbounds i8, ptr %r6512, i64 32
-  store ptr @.str_14, ptr %r6519
-  call void @bs_inc_rc(ptr @.str_60)
-  %r6520 = getelementptr inbounds i8, ptr %r6512, i64 40
-  store ptr @.str_60, ptr %r6520
-  %r6521 = load ptr, ptr %r2979
-  %r6522 = icmp ne ptr %r6521, %r6512
-  br i1 %r6522, label %arc_d_1164, label %arc_s_1165
+  ret ptr %r6260
+if_e_1143:
+  br label %if_x_1144
+if_x_1144:
+  %r6279 = load i64, ptr %r6211
+  %r6280 = inttoptr i64 %r6279 to ptr
+  %r6282 = load ptr, ptr %r17
+  %r6283 = call i8 @bs_str_eq(ptr %r6282, ptr @.str_407)
+  %r6284 = icmp ne i8 %r6283, 0
+  store i1 %r6284, ptr %r6281
+  br i1 %r6284, label %sc_rhs_1155, label %sc_end_1156
+sc_rhs_1155:
+  %r6285 = load ptr, ptr %r2877
+  %r6286 = getelementptr inbounds i8, ptr %r6285, i64 40
+  %r6287 = load ptr, ptr %r6286
+  %r6288 = call i8 @bs_str_eq(ptr %r6287, ptr @.str_307)
+  %r6289 = icmp ne i8 %r6288, 0
+  store i1 %r6289, ptr %r6281
+  br label %sc_end_1156
+sc_end_1156:
+  %r6290 = load i1, ptr %r6281
+  store i64 0, ptr %r6291
+  br i1 %r6290, label %if_t_1157, label %if_e_1158
+if_t_1157:
+  %r6292 = load ptr, ptr %r5
+  %r6293 = load ptr, ptr %r3
+  %r6294 = getelementptr inbounds i8, ptr %r6293, i64 24
+  %r6295 = load ptr, ptr %r6294
+  %r6296 = getelementptr inbounds i64, ptr %r6295, i64 0
+  %r6297 = load i64, ptr %r6296
+  %r6298 = inttoptr i64 %r6297 to ptr
+  %r6299 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6292, ptr %r6298)
+  store ptr %r6299, ptr %r6300
+  %r6301 = load ptr, ptr %r6300
+  %r6302 = getelementptr inbounds i8, ptr %r6301, i64 16
+  %r6303 = load ptr, ptr %r6302
+  %r6304 = load ptr, ptr %r6300
+  %r6305 = getelementptr inbounds i8, ptr %r6304, i64 24
+  %r6306 = load ptr, ptr %r6305
+  %r6307 = load ptr, ptr %r6300
+  %r6308 = getelementptr inbounds i8, ptr %r6307, i64 32
+  %r6309 = load ptr, ptr %r6308
+  %r6310 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6303, ptr %r6306, ptr %r6309, ptr @.str_14)
+  store ptr %r6310, ptr %r6311
+  %r6312 = load ptr, ptr %r6311
+  %r6313 = getelementptr inbounds i8, ptr %r6312, i64 16
+  %r6314 = load ptr, ptr %r6313
+  %r6315 = getelementptr inbounds i8, ptr %r6314, i64 16
+  %r6316 = load i64, ptr %r6315
+  %r6317 = add i64 %r6316, 1
+  store i64 %r6317, ptr %r6318
+  %r6319 = load ptr, ptr %r6311
+  %r6320 = getelementptr inbounds i8, ptr %r6319, i64 16
+  %r6321 = load ptr, ptr %r6320
+  %r6322 = call ptr @bs_record_reuse(ptr %r6321, i64 23)
+  %r6323 = load i64, ptr %r6318
+  %r6324 = getelementptr inbounds i8, ptr %r6322, i64 16
+  store i64 %r6323, ptr %r6324
+  %r6325 = load i64, ptr %r6318
+  %r6326 = call ptr @bs_int_to_str(i64 %r6325)
+  %r6327 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6326)
+  %r6328 = call ptr @bs_str_concat(ptr %r6327, ptr @.str_77)
+  %r6329 = load ptr, ptr %r2979
+  %r6330 = getelementptr inbounds i8, ptr %r6329, i64 24
+  %r6331 = load ptr, ptr %r6330
+  %r6332 = call ptr @bs_str_concat(ptr %r6328, ptr %r6331)
+  %r6333 = call ptr @bs_str_concat(ptr %r6332, ptr @.str_7)
+  %r6334 = load ptr, ptr %r6311
+  %r6335 = getelementptr inbounds i8, ptr %r6334, i64 24
+  %r6336 = load ptr, ptr %r6335
+  %r6337 = call ptr @bs_str_concat(ptr %r6333, ptr %r6336)
+  %r6338 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6322, ptr %r6337)
+  store ptr %r6338, ptr %r5
+  %r6339 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6340 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6340)
+  %r6341 = getelementptr inbounds i8, ptr %r6339, i64 16
+  store ptr %r6340, ptr %r6341
+  %r6342 = load i64, ptr %r6318
+  %r6343 = call ptr @bs_int_to_str(i64 %r6342)
+  %r6344 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6343)
+  call void @bs_inc_rc(ptr %r6344)
+  %r6345 = getelementptr inbounds i8, ptr %r6339, i64 24
+  store ptr %r6344, ptr %r6345
+  call void @bs_inc_rc(ptr @.str_48)
+  %r6346 = getelementptr inbounds i8, ptr %r6339, i64 32
+  store ptr @.str_48, ptr %r6346
+  call void @bs_inc_rc(ptr @.str_74)
+  %r6347 = getelementptr inbounds i8, ptr %r6339, i64 40
+  store ptr @.str_74, ptr %r6347
+  %r6348 = load ptr, ptr %r6311
+  %r6349 = icmp ne ptr %r6348, %r6339
+  br i1 %r6349, label %arc_d_1160, label %arc_s_1161
+arc_d_1160:
+  call void @bs_dec_rc(ptr %r6348)
+  br label %arc_s_1161
+arc_s_1161:
+  %r6350 = load ptr, ptr %r6300
+  %r6351 = icmp ne ptr %r6350, %r6339
+  br i1 %r6351, label %arc_d_1162, label %arc_s_1163
+arc_d_1162:
+  call void @bs_dec_rc(ptr %r6350)
+  br label %arc_s_1163
+arc_s_1163:
+  %r6352 = load ptr, ptr %r2979
+  %r6353 = icmp ne ptr %r6352, %r6339
+  br i1 %r6353, label %arc_d_1164, label %arc_s_1165
 arc_d_1164:
-  call void @bs_dec_rc(ptr %r6521)
+  call void @bs_dec_rc(ptr %r6352)
   br label %arc_s_1165
 arc_s_1165:
-  %r6523 = load ptr, ptr %r2877
-  %r6524 = icmp ne ptr %r6523, %r6512
-  br i1 %r6524, label %arc_d_1166, label %arc_s_1167
+  %r6354 = load ptr, ptr %r2877
+  %r6355 = icmp ne ptr %r6354, %r6339
+  br i1 %r6355, label %arc_d_1166, label %arc_s_1167
 arc_d_1166:
-  call void @bs_dec_rc(ptr %r6523)
+  call void @bs_dec_rc(ptr %r6354)
   br label %arc_s_1167
 arc_s_1167:
-  %r6525 = load ptr, ptr %r5
-  %r6526 = icmp ne ptr %r6525, %r6512
-  br i1 %r6526, label %arc_d_1168, label %arc_s_1169
+  %r6356 = load ptr, ptr %r5
+  %r6357 = icmp ne ptr %r6356, %r6339
+  br i1 %r6357, label %arc_d_1168, label %arc_s_1169
 arc_d_1168:
-  call void @bs_dec_rc(ptr %r6525)
+  call void @bs_dec_rc(ptr %r6356)
   br label %arc_s_1169
 arc_s_1169:
-  ret ptr %r6512
-if_e_1162:
-  br label %if_x_1163
-if_x_1163:
-  %r6527 = load i64, ptr %r6492
-  %r6528 = inttoptr i64 %r6527 to ptr
-  %r6529 = load ptr, ptr %r17
-  %r6530 = call i8 @bs_str_eq(ptr %r6529, ptr @.str_405)
-  %r6531 = icmp ne i8 %r6530, 0
-  store i64 0, ptr %r6532
-  br i1 %r6531, label %if_t_1170, label %if_e_1171
-if_t_1170:
-  %r6533 = load ptr, ptr %r5
-  %r6534 = load ptr, ptr %r3
-  %r6535 = getelementptr inbounds i8, ptr %r6534, i64 24
-  %r6536 = load ptr, ptr %r6535
-  %r6537 = getelementptr inbounds i64, ptr %r6536, i64 0
-  %r6538 = load i64, ptr %r6537
-  %r6539 = inttoptr i64 %r6538 to ptr
-  %r6540 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6533, ptr %r6539)
-  store ptr %r6540, ptr %r6541
-  %r6542 = load ptr, ptr %r6541
-  %r6543 = getelementptr inbounds i8, ptr %r6542, i64 16
-  %r6544 = load ptr, ptr %r6543
-  %r6545 = load ptr, ptr %r6541
-  %r6546 = getelementptr inbounds i8, ptr %r6545, i64 24
-  %r6547 = load ptr, ptr %r6546
-  %r6548 = load ptr, ptr %r6541
-  %r6549 = getelementptr inbounds i8, ptr %r6548, i64 32
-  %r6550 = load ptr, ptr %r6549
-  %r6551 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6544, ptr %r6547, ptr %r6550, ptr @.str_37)
-  store ptr %r6551, ptr %r6552
-  %r6553 = load ptr, ptr %r6552
-  %r6554 = getelementptr inbounds i8, ptr %r6553, i64 16
-  %r6555 = load ptr, ptr %r6554
-  %r6556 = getelementptr inbounds i8, ptr %r6555, i64 16
-  %r6557 = load i64, ptr %r6556
-  %r6558 = add i64 %r6557, 1
-  store i64 %r6558, ptr %r6559
-  %r6560 = load ptr, ptr %r6552
-  %r6561 = getelementptr inbounds i8, ptr %r6560, i64 16
-  %r6562 = load ptr, ptr %r6561
-  %r6563 = getelementptr inbounds i8, ptr %r6562, i64 16
-  %r6564 = load i64, ptr %r6563
-  %r6565 = add i64 %r6564, 2
-  store i64 %r6565, ptr %r6566
-  %r6567 = load ptr, ptr %r6552
-  %r6568 = getelementptr inbounds i8, ptr %r6567, i64 16
-  %r6569 = load ptr, ptr %r6568
-  %r6570 = getelementptr inbounds i8, ptr %r6569, i64 16
-  %r6571 = load i64, ptr %r6570
-  %r6572 = add i64 %r6571, 3
-  store i64 %r6572, ptr %r6573
-  %r6574 = load ptr, ptr %r6552
-  %r6575 = getelementptr inbounds i8, ptr %r6574, i64 16
-  %r6576 = load ptr, ptr %r6575
-  %r6577 = getelementptr inbounds i8, ptr %r6576, i64 16
-  %r6578 = load i64, ptr %r6577
-  %r6579 = add i64 %r6578, 4
-  store i64 %r6579, ptr %r6580
-  %r6581 = load ptr, ptr %r6552
-  %r6582 = getelementptr inbounds i8, ptr %r6581, i64 16
-  %r6583 = load ptr, ptr %r6582
-  %r6584 = call ptr @bs_record_reuse(ptr %r6583, i64 23)
-  %r6585 = load i64, ptr %r6580
-  %r6586 = getelementptr inbounds i8, ptr %r6584, i64 16
-  store i64 %r6585, ptr %r6586
-  call void @bs_inc_rc(ptr %r6584)
-  store ptr %r6584, ptr %r5
-  %r6587 = load ptr, ptr %r5
-  %r6588 = load i64, ptr %r6559
-  %r6589 = call ptr @bs_int_to_str(i64 %r6588)
-  %r6590 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6589)
-  %r6591 = call ptr @bs_str_concat(ptr %r6590, ptr @.str_400)
-  %r6592 = load ptr, ptr %r6552
-  %r6593 = getelementptr inbounds i8, ptr %r6592, i64 24
-  %r6594 = load ptr, ptr %r6593
-  %r6595 = call ptr @bs_str_concat(ptr %r6591, ptr %r6594)
-  %r6596 = call ptr @bs_str_concat(ptr %r6595, ptr @.str_347)
-  %r6597 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6587, ptr %r6596)
-  store ptr %r6597, ptr %r5
-  %r6598 = load ptr, ptr %r5
-  %r6599 = load i64, ptr %r6566
-  %r6600 = call ptr @bs_int_to_str(i64 %r6599)
-  %r6601 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6600)
-  %r6602 = call ptr @bs_str_concat(ptr %r6601, ptr @.str_18)
-  %r6603 = load ptr, ptr %r2979
-  %r6604 = getelementptr inbounds i8, ptr %r6603, i64 24
-  %r6605 = load ptr, ptr %r6604
-  %r6606 = call ptr @bs_str_concat(ptr %r6602, ptr %r6605)
-  %r6607 = call ptr @bs_str_concat(ptr %r6606, ptr @.str_35)
-  %r6608 = load i64, ptr %r6559
-  %r6609 = call ptr @bs_int_to_str(i64 %r6608)
-  %r6610 = call ptr @bs_str_concat(ptr %r6607, ptr %r6609)
-  %r6611 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6598, ptr %r6610)
-  store ptr %r6611, ptr %r5
-  %r6612 = load ptr, ptr %r5
-  %r6613 = load i64, ptr %r6573
-  %r6614 = call ptr @bs_int_to_str(i64 %r6613)
-  %r6615 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6614)
-  %r6616 = call ptr @bs_str_concat(ptr %r6615, ptr @.str_401)
-  %r6617 = load i64, ptr %r6566
-  %r6618 = call ptr @bs_int_to_str(i64 %r6617)
-  %r6619 = call ptr @bs_str_concat(ptr %r6616, ptr %r6618)
-  %r6620 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6612, ptr %r6619)
-  store ptr %r6620, ptr %r5
-  %r6621 = load ptr, ptr %r5
-  %r6622 = load i64, ptr %r6580
-  %r6623 = call ptr @bs_int_to_str(i64 %r6622)
-  %r6624 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6623)
-  %r6625 = call ptr @bs_str_concat(ptr %r6624, ptr @.str_388)
-  %r6626 = load i64, ptr %r6573
-  %r6627 = call ptr @bs_int_to_str(i64 %r6626)
-  %r6628 = call ptr @bs_str_concat(ptr %r6625, ptr %r6627)
-  %r6629 = call ptr @bs_str_concat(ptr %r6628, ptr @.str_22)
-  %r6630 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6621, ptr %r6629)
-  store ptr %r6630, ptr %r5
-  %r6631 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6632 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6632)
-  %r6633 = getelementptr inbounds i8, ptr %r6631, i64 16
-  store ptr %r6632, ptr %r6633
-  %r6634 = load i64, ptr %r6580
-  %r6635 = call ptr @bs_int_to_str(i64 %r6634)
-  %r6636 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6635)
-  call void @bs_inc_rc(ptr %r6636)
-  %r6637 = getelementptr inbounds i8, ptr %r6631, i64 24
-  store ptr %r6636, ptr %r6637
-  call void @bs_inc_rc(ptr @.str_37)
-  %r6638 = getelementptr inbounds i8, ptr %r6631, i64 32
-  store ptr @.str_37, ptr %r6638
-  call void @bs_inc_rc(ptr @.str_57)
-  %r6639 = getelementptr inbounds i8, ptr %r6631, i64 40
-  store ptr @.str_57, ptr %r6639
-  %r6640 = load ptr, ptr %r6552
-  %r6641 = icmp ne ptr %r6640, %r6631
-  br i1 %r6641, label %arc_d_1173, label %arc_s_1174
-arc_d_1173:
-  call void @bs_dec_rc(ptr %r6640)
-  br label %arc_s_1174
-arc_s_1174:
-  %r6642 = load ptr, ptr %r6541
-  %r6643 = icmp ne ptr %r6642, %r6631
-  br i1 %r6643, label %arc_d_1175, label %arc_s_1176
+  ret ptr %r6339
+if_e_1158:
+  br label %if_x_1159
+if_x_1159:
+  %r6358 = load i64, ptr %r6291
+  %r6359 = inttoptr i64 %r6358 to ptr
+  %r6361 = load ptr, ptr %r17
+  %r6362 = call i8 @bs_str_eq(ptr %r6361, ptr @.str_372)
+  %r6363 = icmp ne i8 %r6362, 0
+  store i1 %r6363, ptr %r6360
+  br i1 %r6363, label %sc_rhs_1170, label %sc_end_1171
+sc_rhs_1170:
+  %r6364 = load ptr, ptr %r2877
+  %r6365 = getelementptr inbounds i8, ptr %r6364, i64 40
+  %r6366 = load ptr, ptr %r6365
+  %r6367 = call i8 @bs_str_eq(ptr %r6366, ptr @.str_307)
+  %r6368 = icmp ne i8 %r6367, 0
+  store i1 %r6368, ptr %r6360
+  br label %sc_end_1171
+sc_end_1171:
+  %r6369 = load i1, ptr %r6360
+  store i64 0, ptr %r6370
+  br i1 %r6369, label %if_t_1172, label %if_e_1173
+if_t_1172:
+  %r6371 = load ptr, ptr %r5
+  %r6372 = load ptr, ptr %r3
+  %r6373 = getelementptr inbounds i8, ptr %r6372, i64 24
+  %r6374 = load ptr, ptr %r6373
+  %r6375 = getelementptr inbounds i64, ptr %r6374, i64 0
+  %r6376 = load i64, ptr %r6375
+  %r6377 = inttoptr i64 %r6376 to ptr
+  %r6378 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6371, ptr %r6377)
+  store ptr %r6378, ptr %r6379
+  %r6380 = load ptr, ptr %r6379
+  %r6381 = getelementptr inbounds i8, ptr %r6380, i64 16
+  %r6382 = load ptr, ptr %r6381
+  %r6383 = load ptr, ptr %r6379
+  %r6384 = getelementptr inbounds i8, ptr %r6383, i64 24
+  %r6385 = load ptr, ptr %r6384
+  %r6386 = load ptr, ptr %r6379
+  %r6387 = getelementptr inbounds i8, ptr %r6386, i64 32
+  %r6388 = load ptr, ptr %r6387
+  %r6389 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6382, ptr %r6385, ptr %r6388, ptr @.str_37)
+  store ptr %r6389, ptr %r6390
+  %r6391 = load ptr, ptr %r6390
+  %r6392 = getelementptr inbounds i8, ptr %r6391, i64 16
+  %r6393 = load ptr, ptr %r6392
+  %r6394 = getelementptr inbounds i8, ptr %r6393, i64 16
+  %r6395 = load i64, ptr %r6394
+  %r6396 = add i64 %r6395, 1
+  store i64 %r6396, ptr %r6397
+  %r6398 = load ptr, ptr %r6390
+  %r6399 = getelementptr inbounds i8, ptr %r6398, i64 16
+  %r6400 = load ptr, ptr %r6399
+  %r6401 = call ptr @bs_record_reuse(ptr %r6400, i64 23)
+  %r6402 = load i64, ptr %r6397
+  %r6403 = getelementptr inbounds i8, ptr %r6401, i64 16
+  store i64 %r6402, ptr %r6403
+  %r6404 = load i64, ptr %r6397
+  %r6405 = call ptr @bs_int_to_str(i64 %r6404)
+  %r6406 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6405)
+  %r6407 = call ptr @bs_str_concat(ptr %r6406, ptr @.str_408)
+  %r6408 = load ptr, ptr %r2979
+  %r6409 = getelementptr inbounds i8, ptr %r6408, i64 24
+  %r6410 = load ptr, ptr %r6409
+  %r6411 = call ptr @bs_str_concat(ptr %r6407, ptr %r6410)
+  %r6412 = call ptr @bs_str_concat(ptr %r6411, ptr @.str_47)
+  %r6413 = load ptr, ptr %r6390
+  %r6414 = getelementptr inbounds i8, ptr %r6413, i64 24
+  %r6415 = load ptr, ptr %r6414
+  %r6416 = call ptr @bs_str_concat(ptr %r6412, ptr %r6415)
+  %r6417 = call ptr @bs_str_concat(ptr %r6416, ptr @.str_12)
+  %r6418 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6401, ptr %r6417)
+  store ptr %r6418, ptr %r5
+  %r6419 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6420 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6420)
+  %r6421 = getelementptr inbounds i8, ptr %r6419, i64 16
+  store ptr %r6420, ptr %r6421
+  %r6422 = load i64, ptr %r6397
+  %r6423 = call ptr @bs_int_to_str(i64 %r6422)
+  %r6424 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6423)
+  call void @bs_inc_rc(ptr %r6424)
+  %r6425 = getelementptr inbounds i8, ptr %r6419, i64 24
+  store ptr %r6424, ptr %r6425
+  call void @bs_inc_rc(ptr @.str_14)
+  %r6426 = getelementptr inbounds i8, ptr %r6419, i64 32
+  store ptr @.str_14, ptr %r6426
+  call void @bs_inc_rc(ptr @.str_60)
+  %r6427 = getelementptr inbounds i8, ptr %r6419, i64 40
+  store ptr @.str_60, ptr %r6427
+  %r6428 = load ptr, ptr %r6390
+  %r6429 = icmp ne ptr %r6428, %r6419
+  br i1 %r6429, label %arc_d_1175, label %arc_s_1176
 arc_d_1175:
-  call void @bs_dec_rc(ptr %r6642)
+  call void @bs_dec_rc(ptr %r6428)
   br label %arc_s_1176
 arc_s_1176:
-  %r6644 = load ptr, ptr %r2979
-  %r6645 = icmp ne ptr %r6644, %r6631
-  br i1 %r6645, label %arc_d_1177, label %arc_s_1178
+  %r6430 = load ptr, ptr %r6379
+  %r6431 = icmp ne ptr %r6430, %r6419
+  br i1 %r6431, label %arc_d_1177, label %arc_s_1178
 arc_d_1177:
-  call void @bs_dec_rc(ptr %r6644)
+  call void @bs_dec_rc(ptr %r6430)
   br label %arc_s_1178
 arc_s_1178:
-  %r6646 = load ptr, ptr %r2877
-  %r6647 = icmp ne ptr %r6646, %r6631
-  br i1 %r6647, label %arc_d_1179, label %arc_s_1180
+  %r6432 = load ptr, ptr %r2979
+  %r6433 = icmp ne ptr %r6432, %r6419
+  br i1 %r6433, label %arc_d_1179, label %arc_s_1180
 arc_d_1179:
-  call void @bs_dec_rc(ptr %r6646)
+  call void @bs_dec_rc(ptr %r6432)
   br label %arc_s_1180
 arc_s_1180:
-  %r6648 = load ptr, ptr %r5
-  %r6649 = icmp ne ptr %r6648, %r6631
-  br i1 %r6649, label %arc_d_1181, label %arc_s_1182
+  %r6434 = load ptr, ptr %r2877
+  %r6435 = icmp ne ptr %r6434, %r6419
+  br i1 %r6435, label %arc_d_1181, label %arc_s_1182
 arc_d_1181:
-  call void @bs_dec_rc(ptr %r6648)
+  call void @bs_dec_rc(ptr %r6434)
   br label %arc_s_1182
 arc_s_1182:
-  ret ptr %r6631
-if_e_1171:
-  br label %if_x_1172
-if_x_1172:
-  %r6650 = load i64, ptr %r6532
-  %r6651 = inttoptr i64 %r6650 to ptr
-  %r6657 = load ptr, ptr %r17
-  %r6658 = call i8 @bs_str_eq(ptr %r6657, ptr @.str_406)
-  %r6659 = icmp ne i8 %r6658, 0
-  store i1 %r6659, ptr %r6656
-  br i1 %r6659, label %sc_end_1184, label %sc_rhs_1183
-sc_rhs_1183:
-  %r6660 = load ptr, ptr %r17
-  %r6661 = call i8 @bs_str_eq(ptr %r6660, ptr @.str_407)
-  %r6662 = icmp ne i8 %r6661, 0
-  store i1 %r6662, ptr %r6656
-  br label %sc_end_1184
-sc_end_1184:
-  %r6663 = load i1, ptr %r6656
-  store i1 %r6663, ptr %r6655
-  br i1 %r6663, label %sc_end_1186, label %sc_rhs_1185
+  %r6436 = load ptr, ptr %r5
+  %r6437 = icmp ne ptr %r6436, %r6419
+  br i1 %r6437, label %arc_d_1183, label %arc_s_1184
+arc_d_1183:
+  call void @bs_dec_rc(ptr %r6436)
+  br label %arc_s_1184
+arc_s_1184:
+  ret ptr %r6419
+if_e_1173:
+  br label %if_x_1174
+if_x_1174:
+  %r6438 = load i64, ptr %r6370
+  %r6439 = inttoptr i64 %r6438 to ptr
+  %r6441 = load ptr, ptr %r17
+  %r6442 = call i8 @bs_str_eq(ptr %r6441, ptr @.str_233)
+  %r6443 = icmp ne i8 %r6442, 0
+  store i1 %r6443, ptr %r6440
+  br i1 %r6443, label %sc_rhs_1185, label %sc_end_1186
 sc_rhs_1185:
-  %r6664 = load ptr, ptr %r17
-  %r6665 = call i8 @bs_str_eq(ptr %r6664, ptr @.str_408)
-  %r6666 = icmp ne i8 %r6665, 0
-  store i1 %r6666, ptr %r6655
+  %r6444 = load ptr, ptr %r2877
+  %r6445 = getelementptr inbounds i8, ptr %r6444, i64 40
+  %r6446 = load ptr, ptr %r6445
+  %r6447 = call i8 @bs_str_eq(ptr %r6446, ptr @.str_144)
+  %r6448 = icmp ne i8 %r6447, 0
+  store i1 %r6448, ptr %r6440
   br label %sc_end_1186
 sc_end_1186:
-  %r6667 = load i1, ptr %r6655
-  store i1 %r6667, ptr %r6654
-  br i1 %r6667, label %sc_end_1188, label %sc_rhs_1187
-sc_rhs_1187:
-  %r6668 = load ptr, ptr %r17
-  %r6669 = call i8 @bs_str_eq(ptr %r6668, ptr @.str_409)
-  %r6670 = icmp ne i8 %r6669, 0
-  store i1 %r6670, ptr %r6654
-  br label %sc_end_1188
-sc_end_1188:
-  %r6671 = load i1, ptr %r6654
-  store i1 %r6671, ptr %r6653
-  br i1 %r6671, label %sc_end_1190, label %sc_rhs_1189
-sc_rhs_1189:
-  %r6672 = load ptr, ptr %r17
-  %r6673 = call i8 @bs_str_eq(ptr %r6672, ptr @.str_333)
-  %r6674 = icmp ne i8 %r6673, 0
-  store i1 %r6674, ptr %r6653
-  br label %sc_end_1190
-sc_end_1190:
-  %r6675 = load i1, ptr %r6653
-  store i1 %r6675, ptr %r6652
-  br i1 %r6675, label %sc_end_1192, label %sc_rhs_1191
-sc_rhs_1191:
-  %r6676 = load ptr, ptr %r17
-  %r6677 = call i8 @bs_str_eq(ptr %r6676, ptr @.str_345)
-  %r6678 = icmp ne i8 %r6677, 0
-  store i1 %r6678, ptr %r6652
-  br label %sc_end_1192
-sc_end_1192:
-  %r6679 = load i1, ptr %r6652
-  store i64 0, ptr %r6680
-  br i1 %r6679, label %if_t_1193, label %if_e_1194
-if_t_1193:
-  %r6681 = load ptr, ptr %r17
-  store i64 0, ptr %r6682
-  %r6683 = call i8 @bs_str_eq(ptr %r6681, ptr @.str_406)
-  %r6684 = icmp ne i8 %r6683, 0
-  br i1 %r6684, label %m_arm_1197, label %m_next_1198
-m_arm_1197:
-  %r6685 = ptrtoint ptr @.str_410 to i64
-  store i64 %r6685, ptr %r6682
-  br label %m_end_1196
-m_next_1198:
-  %r6686 = call i8 @bs_str_eq(ptr %r6681, ptr @.str_407)
-  %r6687 = icmp ne i8 %r6686, 0
-  br i1 %r6687, label %m_arm_1199, label %m_next_1200
-m_arm_1199:
-  %r6688 = ptrtoint ptr @.str_411 to i64
-  store i64 %r6688, ptr %r6682
-  br label %m_end_1196
-m_next_1200:
-  %r6689 = call i8 @bs_str_eq(ptr %r6681, ptr @.str_408)
-  %r6690 = icmp ne i8 %r6689, 0
-  br i1 %r6690, label %m_arm_1201, label %m_next_1202
-m_arm_1201:
-  %r6691 = ptrtoint ptr @.str_412 to i64
-  store i64 %r6691, ptr %r6682
-  br label %m_end_1196
-m_next_1202:
-  %r6692 = call i8 @bs_str_eq(ptr %r6681, ptr @.str_409)
-  %r6693 = icmp ne i8 %r6692, 0
-  br i1 %r6693, label %m_arm_1203, label %m_next_1204
-m_arm_1203:
-  %r6694 = ptrtoint ptr @.str_413 to i64
-  store i64 %r6694, ptr %r6682
-  br label %m_end_1196
-m_next_1204:
-  %r6695 = call i8 @bs_str_eq(ptr %r6681, ptr @.str_333)
-  %r6696 = icmp ne i8 %r6695, 0
-  br i1 %r6696, label %m_arm_1205, label %m_next_1206
-m_arm_1205:
-  %r6697 = ptrtoint ptr @.str_414 to i64
-  store i64 %r6697, ptr %r6682
-  br label %m_end_1196
-m_next_1206:
-  %r6698 = ptrtoint ptr @.str_415 to i64
-  store i64 %r6698, ptr %r6682
-  br label %m_end_1196
-m_end_1196:
-  %r6699 = load i64, ptr %r6682
-  %r6700 = inttoptr i64 %r6699 to ptr
-  store ptr %r6700, ptr %r6701
-  call void @bs_inc_rc(ptr %r6700)
-  %r6702 = load ptr, ptr %r17
-  store i64 0, ptr %r6703
-  %r6704 = call i8 @bs_str_eq(ptr %r6702, ptr @.str_409)
-  %r6705 = icmp ne i8 %r6704, 0
-  br i1 %r6705, label %m_arm_1208, label %m_next_1209
-m_arm_1208:
-  %r6706 = ptrtoint ptr @.str_164 to i64
-  store i64 %r6706, ptr %r6703
-  br label %m_end_1207
-m_next_1209:
-  %r6707 = call i8 @bs_str_eq(ptr %r6702, ptr @.str_345)
-  %r6708 = icmp ne i8 %r6707, 0
-  br i1 %r6708, label %m_arm_1210, label %m_next_1211
-m_arm_1210:
-  %r6709 = ptrtoint ptr @.str_164 to i64
-  store i64 %r6709, ptr %r6703
-  br label %m_end_1207
-m_next_1211:
-  %r6710 = call i8 @bs_str_eq(ptr %r6702, ptr @.str_333)
-  %r6711 = icmp ne i8 %r6710, 0
-  br i1 %r6711, label %m_arm_1212, label %m_next_1213
-m_arm_1212:
-  %r6712 = ptrtoint ptr @.str_258 to i64
-  store i64 %r6712, ptr %r6703
-  br label %m_end_1207
-m_next_1213:
-  %r6713 = ptrtoint ptr @.str_60 to i64
-  store i64 %r6713, ptr %r6703
-  br label %m_end_1207
-m_end_1207:
-  %r6714 = load i64, ptr %r6703
-  %r6715 = inttoptr i64 %r6714 to ptr
-  store ptr %r6715, ptr %r6716
-  call void @bs_inc_rc(ptr %r6715)
-  %r6717 = load ptr, ptr %r5
-  %r6718 = getelementptr inbounds i8, ptr %r6717, i64 16
-  %r6719 = load i64, ptr %r6718
-  %r6720 = add i64 %r6719, 1
-  store i64 %r6720, ptr %r6721
-  %r6722 = load ptr, ptr %r5
-  %r6723 = call ptr @bs_record_reuse(ptr %r6722, i64 23)
-  %r6724 = load i64, ptr %r6721
-  %r6725 = getelementptr inbounds i8, ptr %r6723, i64 16
-  store i64 %r6724, ptr %r6725
-  %r6726 = load i64, ptr %r6721
-  %r6727 = call ptr @bs_int_to_str(i64 %r6726)
-  %r6728 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6727)
-  %r6729 = call ptr @bs_str_concat(ptr %r6728, ptr @.str_193)
-  %r6730 = load ptr, ptr %r6701
-  %r6731 = call ptr @bs_str_concat(ptr %r6729, ptr %r6730)
-  %r6732 = call ptr @bs_str_concat(ptr %r6731, ptr @.str_175)
-  %r6733 = load ptr, ptr %r2979
-  %r6734 = getelementptr inbounds i8, ptr %r6733, i64 24
-  %r6735 = load ptr, ptr %r6734
-  %r6736 = call ptr @bs_str_concat(ptr %r6732, ptr %r6735)
-  %r6737 = call ptr @bs_str_concat(ptr %r6736, ptr @.str_12)
-  %r6738 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6723, ptr %r6737)
-  store ptr %r6738, ptr %r5
-  %r6739 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6740 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6740)
-  %r6741 = getelementptr inbounds i8, ptr %r6739, i64 16
-  store ptr %r6740, ptr %r6741
-  %r6742 = load i64, ptr %r6721
-  %r6743 = call ptr @bs_int_to_str(i64 %r6742)
-  %r6744 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6743)
-  call void @bs_inc_rc(ptr %r6744)
-  %r6745 = getelementptr inbounds i8, ptr %r6739, i64 24
-  store ptr %r6744, ptr %r6745
-  call void @bs_inc_rc(ptr @.str_14)
-  %r6746 = getelementptr inbounds i8, ptr %r6739, i64 32
-  store ptr @.str_14, ptr %r6746
-  %r6747 = load ptr, ptr %r6716
-  call void @bs_inc_rc(ptr %r6747)
-  %r6748 = getelementptr inbounds i8, ptr %r6739, i64 40
-  store ptr %r6747, ptr %r6748
-  %r6749 = load ptr, ptr %r6716
-  %r6750 = icmp ne ptr %r6749, %r6739
-  br i1 %r6750, label %arc_d_1214, label %arc_s_1215
-arc_d_1214:
-  call void @bs_dec_rc(ptr %r6749)
-  br label %arc_s_1215
-arc_s_1215:
-  %r6751 = load ptr, ptr %r6701
-  %r6752 = icmp ne ptr %r6751, %r6739
-  br i1 %r6752, label %arc_d_1216, label %arc_s_1217
-arc_d_1216:
-  call void @bs_dec_rc(ptr %r6751)
-  br label %arc_s_1217
-arc_s_1217:
-  %r6753 = load ptr, ptr %r2979
-  %r6754 = icmp ne ptr %r6753, %r6739
-  br i1 %r6754, label %arc_d_1218, label %arc_s_1219
-arc_d_1218:
-  call void @bs_dec_rc(ptr %r6753)
-  br label %arc_s_1219
-arc_s_1219:
-  %r6755 = load ptr, ptr %r2877
-  %r6756 = icmp ne ptr %r6755, %r6739
-  br i1 %r6756, label %arc_d_1220, label %arc_s_1221
-arc_d_1220:
-  call void @bs_dec_rc(ptr %r6755)
-  br label %arc_s_1221
-arc_s_1221:
+  %r6449 = load i1, ptr %r6440
+  store i64 0, ptr %r6450
+  br i1 %r6449, label %if_t_1187, label %if_e_1188
+if_t_1187:
+  %r6451 = load ptr, ptr %r5
+  %r6452 = load ptr, ptr %r3
+  %r6453 = getelementptr inbounds i8, ptr %r6452, i64 24
+  %r6454 = load ptr, ptr %r6453
+  %r6455 = getelementptr inbounds i64, ptr %r6454, i64 0
+  %r6456 = load i64, ptr %r6455
+  %r6457 = inttoptr i64 %r6456 to ptr
+  %r6458 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6451, ptr %r6457)
+  store ptr %r6458, ptr %r6459
+  %r6460 = load ptr, ptr %r6459
+  %r6461 = getelementptr inbounds i8, ptr %r6460, i64 16
+  %r6462 = load ptr, ptr %r6461
+  %r6463 = load ptr, ptr %r6459
+  %r6464 = getelementptr inbounds i8, ptr %r6463, i64 24
+  %r6465 = load ptr, ptr %r6464
+  %r6466 = load ptr, ptr %r6459
+  %r6467 = getelementptr inbounds i8, ptr %r6466, i64 32
+  %r6468 = load ptr, ptr %r6467
+  %r6469 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6462, ptr %r6465, ptr %r6468, ptr @.str_37)
+  store ptr %r6469, ptr %r6470
+  %r6471 = load ptr, ptr %r6470
+  %r6472 = getelementptr inbounds i8, ptr %r6471, i64 16
+  %r6473 = load ptr, ptr %r6472
+  %r6474 = getelementptr inbounds i8, ptr %r6473, i64 16
+  %r6475 = load i64, ptr %r6474
+  %r6476 = add i64 %r6475, 1
+  store i64 %r6476, ptr %r6477
+  %r6478 = load ptr, ptr %r6470
+  %r6479 = getelementptr inbounds i8, ptr %r6478, i64 16
+  %r6480 = load ptr, ptr %r6479
+  %r6481 = getelementptr inbounds i8, ptr %r6480, i64 16
+  %r6482 = load i64, ptr %r6481
+  %r6483 = add i64 %r6482, 2
+  store i64 %r6483, ptr %r6484
+  %r6485 = load ptr, ptr %r6470
+  %r6486 = getelementptr inbounds i8, ptr %r6485, i64 16
+  %r6487 = load ptr, ptr %r6486
+  %r6488 = getelementptr inbounds i8, ptr %r6487, i64 16
+  %r6489 = load i64, ptr %r6488
+  %r6490 = add i64 %r6489, 3
+  store i64 %r6490, ptr %r6491
+  %r6492 = load ptr, ptr %r6470
+  %r6493 = getelementptr inbounds i8, ptr %r6492, i64 16
+  %r6494 = load ptr, ptr %r6493
+  %r6495 = getelementptr inbounds i8, ptr %r6494, i64 16
+  %r6496 = load i64, ptr %r6495
+  %r6497 = add i64 %r6496, 4
+  store i64 %r6497, ptr %r6498
+  %r6499 = load ptr, ptr %r6470
+  %r6500 = getelementptr inbounds i8, ptr %r6499, i64 16
+  %r6501 = load ptr, ptr %r6500
+  %r6502 = call ptr @bs_record_reuse(ptr %r6501, i64 23)
+  %r6503 = load i64, ptr %r6498
+  %r6504 = getelementptr inbounds i8, ptr %r6502, i64 16
+  store i64 %r6503, ptr %r6504
+  call void @bs_inc_rc(ptr %r6502)
+  store ptr %r6502, ptr %r5
+  %r6505 = load ptr, ptr %r5
+  %r6506 = load i64, ptr %r6477
+  %r6507 = call ptr @bs_int_to_str(i64 %r6506)
+  %r6508 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6507)
+  %r6509 = call ptr @bs_str_concat(ptr %r6508, ptr @.str_409)
+  %r6510 = load ptr, ptr %r6470
+  %r6511 = getelementptr inbounds i8, ptr %r6510, i64 24
+  %r6512 = load ptr, ptr %r6511
+  %r6513 = call ptr @bs_str_concat(ptr %r6509, ptr %r6512)
+  %r6514 = call ptr @bs_str_concat(ptr %r6513, ptr @.str_347)
+  %r6515 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6505, ptr %r6514)
+  store ptr %r6515, ptr %r5
+  %r6516 = load ptr, ptr %r5
+  %r6517 = load i64, ptr %r6484
+  %r6518 = call ptr @bs_int_to_str(i64 %r6517)
+  %r6519 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6518)
+  %r6520 = call ptr @bs_str_concat(ptr %r6519, ptr @.str_18)
+  %r6521 = load ptr, ptr %r2979
+  %r6522 = getelementptr inbounds i8, ptr %r6521, i64 24
+  %r6523 = load ptr, ptr %r6522
+  %r6524 = call ptr @bs_str_concat(ptr %r6520, ptr %r6523)
+  %r6525 = call ptr @bs_str_concat(ptr %r6524, ptr @.str_35)
+  %r6526 = load i64, ptr %r6477
+  %r6527 = call ptr @bs_int_to_str(i64 %r6526)
+  %r6528 = call ptr @bs_str_concat(ptr %r6525, ptr %r6527)
+  %r6529 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6516, ptr %r6528)
+  store ptr %r6529, ptr %r5
+  %r6530 = load ptr, ptr %r5
+  %r6531 = load i64, ptr %r6491
+  %r6532 = call ptr @bs_int_to_str(i64 %r6531)
+  %r6533 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6532)
+  %r6534 = call ptr @bs_str_concat(ptr %r6533, ptr @.str_410)
+  %r6535 = load i64, ptr %r6484
+  %r6536 = call ptr @bs_int_to_str(i64 %r6535)
+  %r6537 = call ptr @bs_str_concat(ptr %r6534, ptr %r6536)
+  %r6538 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6530, ptr %r6537)
+  store ptr %r6538, ptr %r5
+  %r6539 = load ptr, ptr %r5
+  %r6540 = load i64, ptr %r6498
+  %r6541 = call ptr @bs_int_to_str(i64 %r6540)
+  %r6542 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6541)
+  %r6543 = call ptr @bs_str_concat(ptr %r6542, ptr @.str_388)
+  %r6544 = load i64, ptr %r6491
+  %r6545 = call ptr @bs_int_to_str(i64 %r6544)
+  %r6546 = call ptr @bs_str_concat(ptr %r6543, ptr %r6545)
+  %r6547 = call ptr @bs_str_concat(ptr %r6546, ptr @.str_22)
+  %r6548 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6539, ptr %r6547)
+  store ptr %r6548, ptr %r5
+  %r6549 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6550 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6550)
+  %r6551 = getelementptr inbounds i8, ptr %r6549, i64 16
+  store ptr %r6550, ptr %r6551
+  %r6552 = load i64, ptr %r6498
+  %r6553 = call ptr @bs_int_to_str(i64 %r6552)
+  %r6554 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6553)
+  call void @bs_inc_rc(ptr %r6554)
+  %r6555 = getelementptr inbounds i8, ptr %r6549, i64 24
+  store ptr %r6554, ptr %r6555
+  call void @bs_inc_rc(ptr @.str_37)
+  %r6556 = getelementptr inbounds i8, ptr %r6549, i64 32
+  store ptr @.str_37, ptr %r6556
+  call void @bs_inc_rc(ptr @.str_57)
+  %r6557 = getelementptr inbounds i8, ptr %r6549, i64 40
+  store ptr @.str_57, ptr %r6557
+  %r6558 = load ptr, ptr %r6470
+  %r6559 = icmp ne ptr %r6558, %r6549
+  br i1 %r6559, label %arc_d_1190, label %arc_s_1191
+arc_d_1190:
+  call void @bs_dec_rc(ptr %r6558)
+  br label %arc_s_1191
+arc_s_1191:
+  %r6560 = load ptr, ptr %r6459
+  %r6561 = icmp ne ptr %r6560, %r6549
+  br i1 %r6561, label %arc_d_1192, label %arc_s_1193
+arc_d_1192:
+  call void @bs_dec_rc(ptr %r6560)
+  br label %arc_s_1193
+arc_s_1193:
+  %r6562 = load ptr, ptr %r2979
+  %r6563 = icmp ne ptr %r6562, %r6549
+  br i1 %r6563, label %arc_d_1194, label %arc_s_1195
+arc_d_1194:
+  call void @bs_dec_rc(ptr %r6562)
+  br label %arc_s_1195
+arc_s_1195:
+  %r6564 = load ptr, ptr %r2877
+  %r6565 = icmp ne ptr %r6564, %r6549
+  br i1 %r6565, label %arc_d_1196, label %arc_s_1197
+arc_d_1196:
+  call void @bs_dec_rc(ptr %r6564)
+  br label %arc_s_1197
+arc_s_1197:
+  %r6566 = load ptr, ptr %r5
+  %r6567 = icmp ne ptr %r6566, %r6549
+  br i1 %r6567, label %arc_d_1198, label %arc_s_1199
+arc_d_1198:
+  call void @bs_dec_rc(ptr %r6566)
+  br label %arc_s_1199
+arc_s_1199:
+  ret ptr %r6549
+if_e_1188:
+  br label %if_x_1189
+if_x_1189:
+  %r6568 = load i64, ptr %r6450
+  %r6569 = inttoptr i64 %r6568 to ptr
+  %r6571 = load ptr, ptr %r17
+  %r6572 = call i8 @bs_str_eq(ptr %r6571, ptr @.str_340)
+  %r6573 = icmp ne i8 %r6572, 0
+  store i1 %r6573, ptr %r6570
+  br i1 %r6573, label %sc_rhs_1200, label %sc_end_1201
+sc_rhs_1200:
+  %r6574 = load ptr, ptr %r2877
+  %r6575 = getelementptr inbounds i8, ptr %r6574, i64 40
+  %r6576 = load ptr, ptr %r6575
+  %r6577 = call i8 @bs_str_eq(ptr %r6576, ptr @.str_144)
+  %r6578 = icmp ne i8 %r6577, 0
+  store i1 %r6578, ptr %r6570
+  br label %sc_end_1201
+sc_end_1201:
+  %r6579 = load i1, ptr %r6570
+  store i64 0, ptr %r6580
+  br i1 %r6579, label %if_t_1202, label %if_e_1203
+if_t_1202:
+  %r6581 = load ptr, ptr %r5
+  %r6582 = load ptr, ptr %r3
+  %r6583 = getelementptr inbounds i8, ptr %r6582, i64 24
+  %r6584 = load ptr, ptr %r6583
+  %r6585 = getelementptr inbounds i64, ptr %r6584, i64 0
+  %r6586 = load i64, ptr %r6585
+  %r6587 = inttoptr i64 %r6586 to ptr
+  %r6588 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6581, ptr %r6587)
+  store ptr %r6588, ptr %r6589
+  %r6590 = load ptr, ptr %r6589
+  %r6591 = getelementptr inbounds i8, ptr %r6590, i64 16
+  %r6592 = load ptr, ptr %r6591
+  %r6593 = load ptr, ptr %r6589
+  %r6594 = getelementptr inbounds i8, ptr %r6593, i64 24
+  %r6595 = load ptr, ptr %r6594
+  %r6596 = load ptr, ptr %r6589
+  %r6597 = getelementptr inbounds i8, ptr %r6596, i64 32
+  %r6598 = load ptr, ptr %r6597
+  %r6599 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6592, ptr %r6595, ptr %r6598, ptr @.str_37)
+  store ptr %r6599, ptr %r6600
+  %r6601 = load ptr, ptr %r6600
+  %r6602 = getelementptr inbounds i8, ptr %r6601, i64 16
+  %r6603 = load ptr, ptr %r6602
+  %r6604 = load ptr, ptr %r3
+  %r6605 = getelementptr inbounds i8, ptr %r6604, i64 24
+  %r6606 = load ptr, ptr %r6605
+  %r6607 = getelementptr inbounds i64, ptr %r6606, i64 1
+  %r6608 = load i64, ptr %r6607
+  %r6609 = inttoptr i64 %r6608 to ptr
+  %r6610 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6603, ptr %r6609)
+  store ptr %r6610, ptr %r6611
+  %r6612 = load ptr, ptr %r6611
+  %r6613 = getelementptr inbounds i8, ptr %r6612, i64 16
+  %r6614 = load ptr, ptr %r6613
+  %r6615 = load ptr, ptr %r6611
+  %r6616 = getelementptr inbounds i8, ptr %r6615, i64 24
+  %r6617 = load ptr, ptr %r6616
+  %r6618 = load ptr, ptr %r6611
+  %r6619 = getelementptr inbounds i8, ptr %r6618, i64 32
+  %r6620 = load ptr, ptr %r6619
+  %r6621 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6614, ptr %r6617, ptr %r6620, ptr @.str_37)
+  store ptr %r6621, ptr %r6622
+  %r6623 = load ptr, ptr %r6622
+  %r6624 = getelementptr inbounds i8, ptr %r6623, i64 16
+  %r6625 = load ptr, ptr %r6624
+  %r6626 = getelementptr inbounds i8, ptr %r6625, i64 16
+  %r6627 = load i64, ptr %r6626
+  %r6628 = add i64 %r6627, 1
+  store i64 %r6628, ptr %r6629
+  %r6630 = load ptr, ptr %r6622
+  %r6631 = getelementptr inbounds i8, ptr %r6630, i64 16
+  %r6632 = load ptr, ptr %r6631
+  %r6633 = getelementptr inbounds i8, ptr %r6632, i64 16
+  %r6634 = load i64, ptr %r6633
+  %r6635 = add i64 %r6634, 2
+  store i64 %r6635, ptr %r6636
+  %r6637 = load ptr, ptr %r6622
+  %r6638 = getelementptr inbounds i8, ptr %r6637, i64 16
+  %r6639 = load ptr, ptr %r6638
+  %r6640 = getelementptr inbounds i8, ptr %r6639, i64 16
+  %r6641 = load i64, ptr %r6640
+  %r6642 = add i64 %r6641, 3
+  store i64 %r6642, ptr %r6643
+  %r6644 = load ptr, ptr %r6622
+  %r6645 = getelementptr inbounds i8, ptr %r6644, i64 16
+  %r6646 = load ptr, ptr %r6645
+  %r6647 = call ptr @bs_record_reuse(ptr %r6646, i64 23)
+  %r6648 = load i64, ptr %r6643
+  %r6649 = getelementptr inbounds i8, ptr %r6647, i64 16
+  store i64 %r6648, ptr %r6649
+  call void @bs_inc_rc(ptr %r6647)
+  store ptr %r6647, ptr %r5
+  %r6650 = load ptr, ptr %r5
+  %r6651 = load i64, ptr %r6629
+  %r6652 = call ptr @bs_int_to_str(i64 %r6651)
+  %r6653 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6652)
+  %r6654 = call ptr @bs_str_concat(ptr %r6653, ptr @.str_409)
+  %r6655 = load ptr, ptr %r6600
+  %r6656 = getelementptr inbounds i8, ptr %r6655, i64 24
+  %r6657 = load ptr, ptr %r6656
+  %r6658 = call ptr @bs_str_concat(ptr %r6654, ptr %r6657)
+  %r6659 = call ptr @bs_str_concat(ptr %r6658, ptr @.str_347)
+  %r6660 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6650, ptr %r6659)
+  store ptr %r6660, ptr %r5
+  %r6661 = load ptr, ptr %r5
+  %r6662 = load i64, ptr %r6636
+  %r6663 = call ptr @bs_int_to_str(i64 %r6662)
+  %r6664 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6663)
+  %r6665 = call ptr @bs_str_concat(ptr %r6664, ptr @.str_18)
+  %r6666 = load ptr, ptr %r2979
+  %r6667 = getelementptr inbounds i8, ptr %r6666, i64 24
+  %r6668 = load ptr, ptr %r6667
+  %r6669 = call ptr @bs_str_concat(ptr %r6665, ptr %r6668)
+  %r6670 = call ptr @bs_str_concat(ptr %r6669, ptr @.str_35)
+  %r6671 = load i64, ptr %r6629
+  %r6672 = call ptr @bs_int_to_str(i64 %r6671)
+  %r6673 = call ptr @bs_str_concat(ptr %r6670, ptr %r6672)
+  %r6674 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6661, ptr %r6673)
+  store ptr %r6674, ptr %r5
+  %r6675 = load ptr, ptr %r5
+  %r6676 = load i64, ptr %r6643
+  %r6677 = call ptr @bs_int_to_str(i64 %r6676)
+  %r6678 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6677)
+  %r6679 = call ptr @bs_str_concat(ptr %r6678, ptr @.str_125)
+  %r6680 = load ptr, ptr %r6622
+  %r6681 = getelementptr inbounds i8, ptr %r6680, i64 24
+  %r6682 = load ptr, ptr %r6681
+  %r6683 = call ptr @bs_str_concat(ptr %r6679, ptr %r6682)
+  %r6684 = call ptr @bs_str_concat(ptr %r6683, ptr @.str_126)
+  %r6685 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6675, ptr %r6684)
+  store ptr %r6685, ptr %r5
+  %r6686 = load ptr, ptr %r5
+  %r6687 = load i64, ptr %r6643
+  %r6688 = call ptr @bs_int_to_str(i64 %r6687)
+  %r6689 = call ptr @bs_str_concat(ptr @.str_390, ptr %r6688)
+  %r6690 = call ptr @bs_str_concat(ptr %r6689, ptr @.str_30)
+  %r6691 = load i64, ptr %r6636
+  %r6692 = call ptr @bs_int_to_str(i64 %r6691)
+  %r6693 = call ptr @bs_str_concat(ptr %r6690, ptr %r6692)
+  %r6694 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6686, ptr %r6693)
+  store ptr %r6694, ptr %r5
+  %r6695 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6696 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6696)
+  %r6697 = getelementptr inbounds i8, ptr %r6695, i64 16
+  store ptr %r6696, ptr %r6697
+  call void @bs_inc_rc(ptr @.str_157)
+  %r6698 = getelementptr inbounds i8, ptr %r6695, i64 24
+  store ptr @.str_157, ptr %r6698
+  call void @bs_inc_rc(ptr @.str_37)
+  %r6699 = getelementptr inbounds i8, ptr %r6695, i64 32
+  store ptr @.str_37, ptr %r6699
+  call void @bs_inc_rc(ptr @.str_158)
+  %r6700 = getelementptr inbounds i8, ptr %r6695, i64 40
+  store ptr @.str_158, ptr %r6700
+  %r6701 = load ptr, ptr %r6622
+  %r6702 = icmp ne ptr %r6701, %r6695
+  br i1 %r6702, label %arc_d_1205, label %arc_s_1206
+arc_d_1205:
+  call void @bs_dec_rc(ptr %r6701)
+  br label %arc_s_1206
+arc_s_1206:
+  %r6703 = load ptr, ptr %r6611
+  %r6704 = icmp ne ptr %r6703, %r6695
+  br i1 %r6704, label %arc_d_1207, label %arc_s_1208
+arc_d_1207:
+  call void @bs_dec_rc(ptr %r6703)
+  br label %arc_s_1208
+arc_s_1208:
+  %r6705 = load ptr, ptr %r6600
+  %r6706 = icmp ne ptr %r6705, %r6695
+  br i1 %r6706, label %arc_d_1209, label %arc_s_1210
+arc_d_1209:
+  call void @bs_dec_rc(ptr %r6705)
+  br label %arc_s_1210
+arc_s_1210:
+  %r6707 = load ptr, ptr %r6589
+  %r6708 = icmp ne ptr %r6707, %r6695
+  br i1 %r6708, label %arc_d_1211, label %arc_s_1212
+arc_d_1211:
+  call void @bs_dec_rc(ptr %r6707)
+  br label %arc_s_1212
+arc_s_1212:
+  %r6709 = load ptr, ptr %r2979
+  %r6710 = icmp ne ptr %r6709, %r6695
+  br i1 %r6710, label %arc_d_1213, label %arc_s_1214
+arc_d_1213:
+  call void @bs_dec_rc(ptr %r6709)
+  br label %arc_s_1214
+arc_s_1214:
+  %r6711 = load ptr, ptr %r2877
+  %r6712 = icmp ne ptr %r6711, %r6695
+  br i1 %r6712, label %arc_d_1215, label %arc_s_1216
+arc_d_1215:
+  call void @bs_dec_rc(ptr %r6711)
+  br label %arc_s_1216
+arc_s_1216:
+  %r6713 = load ptr, ptr %r5
+  %r6714 = icmp ne ptr %r6713, %r6695
+  br i1 %r6714, label %arc_d_1217, label %arc_s_1218
+arc_d_1217:
+  call void @bs_dec_rc(ptr %r6713)
+  br label %arc_s_1218
+arc_s_1218:
+  ret ptr %r6695
+if_e_1203:
+  br label %if_x_1204
+if_x_1204:
+  %r6715 = load i64, ptr %r6580
+  %r6716 = inttoptr i64 %r6715 to ptr
+  %r6718 = load ptr, ptr %r17
+  %r6719 = call i8 @bs_str_eq(ptr %r6718, ptr @.str_372)
+  %r6720 = icmp ne i8 %r6719, 0
+  store i1 %r6720, ptr %r6717
+  br i1 %r6720, label %sc_rhs_1219, label %sc_end_1220
+sc_rhs_1219:
+  %r6721 = load ptr, ptr %r2877
+  %r6722 = getelementptr inbounds i8, ptr %r6721, i64 40
+  %r6723 = load ptr, ptr %r6722
+  %r6724 = call i8 @bs_str_eq(ptr %r6723, ptr @.str_144)
+  %r6725 = icmp ne i8 %r6724, 0
+  store i1 %r6725, ptr %r6717
+  br label %sc_end_1220
+sc_end_1220:
+  %r6726 = load i1, ptr %r6717
+  store i64 0, ptr %r6727
+  br i1 %r6726, label %if_t_1221, label %if_e_1222
+if_t_1221:
+  %r6728 = load ptr, ptr %r5
+  %r6729 = getelementptr inbounds i8, ptr %r6728, i64 16
+  %r6730 = load i64, ptr %r6729
+  %r6731 = add i64 %r6730, 1
+  store i64 %r6731, ptr %r6732
+  %r6733 = load ptr, ptr %r5
+  %r6734 = getelementptr inbounds i8, ptr %r6733, i64 16
+  %r6735 = load i64, ptr %r6734
+  %r6736 = add i64 %r6735, 2
+  store i64 %r6736, ptr %r6737
+  %r6738 = load ptr, ptr %r5
+  %r6739 = getelementptr inbounds i8, ptr %r6738, i64 16
+  %r6740 = load i64, ptr %r6739
+  %r6741 = add i64 %r6740, 3
+  store i64 %r6741, ptr %r6742
+  %r6743 = load ptr, ptr %r5
+  %r6744 = getelementptr inbounds i8, ptr %r6743, i64 16
+  %r6745 = load i64, ptr %r6744
+  %r6746 = add i64 %r6745, 4
+  store i64 %r6746, ptr %r6747
+  %r6748 = load ptr, ptr %r5
+  %r6749 = getelementptr inbounds i8, ptr %r6748, i64 16
+  %r6750 = load i64, ptr %r6749
+  %r6751 = add i64 %r6750, 5
+  store i64 %r6751, ptr %r6752
+  %r6753 = load ptr, ptr %r5
+  %r6754 = call ptr @bs_record_reuse(ptr %r6753, i64 23)
+  %r6755 = load i64, ptr %r6752
+  %r6756 = getelementptr inbounds i8, ptr %r6754, i64 16
+  store i64 %r6755, ptr %r6756
+  call void @bs_inc_rc(ptr %r6754)
+  store ptr %r6754, ptr %r5
   %r6757 = load ptr, ptr %r5
-  %r6758 = icmp ne ptr %r6757, %r6739
-  br i1 %r6758, label %arc_d_1222, label %arc_s_1223
-arc_d_1222:
-  call void @bs_dec_rc(ptr %r6757)
-  br label %arc_s_1223
-arc_s_1223:
-  ret ptr %r6739
-if_e_1194:
-  br label %if_x_1195
-if_x_1195:
-  %r6759 = load i64, ptr %r6680
-  %r6760 = inttoptr i64 %r6759 to ptr
-  %r6764 = load ptr, ptr %r17
-  %r6765 = call i8 @bs_str_eq(ptr %r6764, ptr @.str_416)
-  %r6766 = icmp ne i8 %r6765, 0
-  store i1 %r6766, ptr %r6763
-  br i1 %r6766, label %sc_end_1225, label %sc_rhs_1224
-sc_rhs_1224:
-  %r6767 = load ptr, ptr %r17
-  %r6768 = call i8 @bs_str_eq(ptr %r6767, ptr @.str_417)
-  %r6769 = icmp ne i8 %r6768, 0
-  store i1 %r6769, ptr %r6763
-  br label %sc_end_1225
-sc_end_1225:
-  %r6770 = load i1, ptr %r6763
-  store i1 %r6770, ptr %r6762
-  br i1 %r6770, label %sc_end_1227, label %sc_rhs_1226
-sc_rhs_1226:
-  %r6771 = load ptr, ptr %r17
-  %r6772 = call i8 @bs_str_eq(ptr %r6771, ptr @.str_418)
-  %r6773 = icmp ne i8 %r6772, 0
-  store i1 %r6773, ptr %r6762
-  br label %sc_end_1227
-sc_end_1227:
-  %r6774 = load i1, ptr %r6762
-  store i1 %r6774, ptr %r6761
-  br i1 %r6774, label %sc_end_1229, label %sc_rhs_1228
-sc_rhs_1228:
-  %r6775 = load ptr, ptr %r17
-  %r6776 = call i8 @bs_str_eq(ptr %r6775, ptr @.str_342)
-  %r6777 = icmp ne i8 %r6776, 0
-  store i1 %r6777, ptr %r6761
-  br label %sc_end_1229
-sc_end_1229:
-  %r6778 = load i1, ptr %r6761
-  store i64 0, ptr %r6779
-  br i1 %r6778, label %if_t_1230, label %if_e_1231
-if_t_1230:
-  %r6780 = load ptr, ptr %r5
-  %r6781 = load ptr, ptr %r3
-  %r6782 = getelementptr inbounds i8, ptr %r6781, i64 24
-  %r6783 = load ptr, ptr %r6782
-  %r6784 = getelementptr inbounds i64, ptr %r6783, i64 0
-  %r6785 = load i64, ptr %r6784
-  %r6786 = inttoptr i64 %r6785 to ptr
-  %r6787 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6780, ptr %r6786)
-  store ptr %r6787, ptr %r6788
-  %r6789 = load ptr, ptr %r6788
-  %r6790 = getelementptr inbounds i8, ptr %r6789, i64 16
-  %r6791 = load ptr, ptr %r6790
-  %r6792 = load ptr, ptr %r6788
+  %r6758 = load i64, ptr %r6732
+  %r6759 = call ptr @bs_int_to_str(i64 %r6758)
+  %r6760 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6759)
+  %r6761 = call ptr @bs_str_concat(ptr %r6760, ptr @.str_18)
+  %r6762 = load ptr, ptr %r2979
+  %r6763 = getelementptr inbounds i8, ptr %r6762, i64 24
+  %r6764 = load ptr, ptr %r6763
+  %r6765 = call ptr @bs_str_concat(ptr %r6761, ptr %r6764)
+  %r6766 = call ptr @bs_str_concat(ptr %r6765, ptr @.str_19)
+  %r6767 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6757, ptr %r6766)
+  store ptr %r6767, ptr %r5
+  %r6768 = load ptr, ptr %r5
+  %r6769 = load i64, ptr %r6737
+  %r6770 = call ptr @bs_int_to_str(i64 %r6769)
+  %r6771 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6770)
+  %r6772 = call ptr @bs_str_concat(ptr %r6771, ptr @.str_20)
+  %r6773 = load i64, ptr %r6732
+  %r6774 = call ptr @bs_int_to_str(i64 %r6773)
+  %r6775 = call ptr @bs_str_concat(ptr %r6772, ptr %r6774)
+  %r6776 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6768, ptr %r6775)
+  store ptr %r6776, ptr %r5
+  %r6777 = load ptr, ptr %r5
+  %r6778 = load i64, ptr %r6742
+  %r6779 = call ptr @bs_int_to_str(i64 %r6778)
+  %r6780 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6779)
+  %r6781 = call ptr @bs_str_concat(ptr %r6780, ptr @.str_21)
+  %r6782 = load i64, ptr %r6737
+  %r6783 = call ptr @bs_int_to_str(i64 %r6782)
+  %r6784 = call ptr @bs_str_concat(ptr %r6781, ptr %r6783)
+  %r6785 = call ptr @bs_str_concat(ptr %r6784, ptr @.str_22)
+  %r6786 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6777, ptr %r6785)
+  store ptr %r6786, ptr %r5
+  %r6787 = load ptr, ptr %r5
+  %r6788 = load i64, ptr %r6747
+  %r6789 = call ptr @bs_int_to_str(i64 %r6788)
+  %r6790 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6789)
+  %r6791 = call ptr @bs_str_concat(ptr %r6790, ptr @.str_18)
+  %r6792 = load ptr, ptr %r2979
   %r6793 = getelementptr inbounds i8, ptr %r6792, i64 24
   %r6794 = load ptr, ptr %r6793
-  %r6795 = load ptr, ptr %r6788
-  %r6796 = getelementptr inbounds i8, ptr %r6795, i64 32
-  %r6797 = load ptr, ptr %r6796
-  %r6798 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6791, ptr %r6794, ptr %r6797, ptr @.str_14)
-  store ptr %r6798, ptr %r6799
-  %r6800 = load ptr, ptr %r17
-  store i64 0, ptr %r6801
-  %r6802 = call i8 @bs_str_eq(ptr %r6800, ptr @.str_416)
-  %r6803 = icmp ne i8 %r6802, 0
-  br i1 %r6803, label %m_arm_1234, label %m_next_1235
-m_arm_1234:
-  %r6804 = ptrtoint ptr @.str_419 to i64
-  store i64 %r6804, ptr %r6801
-  br label %m_end_1233
-m_next_1235:
-  %r6805 = call i8 @bs_str_eq(ptr %r6800, ptr @.str_417)
-  %r6806 = icmp ne i8 %r6805, 0
-  br i1 %r6806, label %m_arm_1236, label %m_next_1237
-m_arm_1236:
-  %r6807 = ptrtoint ptr @.str_420 to i64
-  store i64 %r6807, ptr %r6801
-  br label %m_end_1233
-m_next_1237:
-  %r6808 = call i8 @bs_str_eq(ptr %r6800, ptr @.str_418)
-  %r6809 = icmp ne i8 %r6808, 0
-  br i1 %r6809, label %m_arm_1238, label %m_next_1239
-m_arm_1238:
-  %r6810 = ptrtoint ptr @.str_421 to i64
-  store i64 %r6810, ptr %r6801
-  br label %m_end_1233
-m_next_1239:
-  %r6811 = ptrtoint ptr @.str_422 to i64
-  store i64 %r6811, ptr %r6801
-  br label %m_end_1233
-m_end_1233:
-  %r6812 = load i64, ptr %r6801
-  %r6813 = inttoptr i64 %r6812 to ptr
-  store ptr %r6813, ptr %r6814
+  %r6795 = call ptr @bs_str_concat(ptr %r6791, ptr %r6794)
+  %r6796 = call ptr @bs_str_concat(ptr %r6795, ptr @.str_92)
+  %r6797 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6787, ptr %r6796)
+  store ptr %r6797, ptr %r5
+  %r6798 = load ptr, ptr %r5
+  %r6799 = load i64, ptr %r6752
+  %r6800 = call ptr @bs_int_to_str(i64 %r6799)
+  %r6801 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6800)
+  %r6802 = call ptr @bs_str_concat(ptr %r6801, ptr @.str_411)
+  %r6803 = load i64, ptr %r6747
+  %r6804 = call ptr @bs_int_to_str(i64 %r6803)
+  %r6805 = call ptr @bs_str_concat(ptr %r6802, ptr %r6804)
+  %r6806 = call ptr @bs_str_concat(ptr %r6805, ptr @.str_35)
+  %r6807 = load i64, ptr %r6742
+  %r6808 = call ptr @bs_int_to_str(i64 %r6807)
+  %r6809 = call ptr @bs_str_concat(ptr %r6806, ptr %r6808)
+  %r6810 = call ptr @bs_str_concat(ptr %r6809, ptr @.str_12)
+  %r6811 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6798, ptr %r6810)
+  store ptr %r6811, ptr %r5
+  %r6812 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6813 = load ptr, ptr %r5
   call void @bs_inc_rc(ptr %r6813)
-  %r6815 = load ptr, ptr %r6799
-  %r6816 = getelementptr inbounds i8, ptr %r6815, i64 16
-  %r6817 = load ptr, ptr %r6816
-  %r6818 = getelementptr inbounds i8, ptr %r6817, i64 16
-  %r6819 = load i64, ptr %r6818
-  %r6820 = add i64 %r6819, 1
-  store i64 %r6820, ptr %r6821
-  %r6822 = load ptr, ptr %r6799
-  %r6823 = getelementptr inbounds i8, ptr %r6822, i64 16
-  %r6824 = load ptr, ptr %r6823
-  %r6825 = getelementptr inbounds i8, ptr %r6824, i64 16
-  %r6826 = load i64, ptr %r6825
-  %r6827 = add i64 %r6826, 2
-  store i64 %r6827, ptr %r6828
-  %r6829 = load ptr, ptr %r6799
-  %r6830 = getelementptr inbounds i8, ptr %r6829, i64 16
-  %r6831 = load ptr, ptr %r6830
-  %r6832 = call ptr @bs_record_reuse(ptr %r6831, i64 23)
-  %r6833 = load i64, ptr %r6828
-  %r6834 = getelementptr inbounds i8, ptr %r6832, i64 16
-  store i64 %r6833, ptr %r6834
-  call void @bs_inc_rc(ptr %r6832)
-  store ptr %r6832, ptr %r5
-  %r6835 = load ptr, ptr %r5
-  %r6836 = load i64, ptr %r6821
-  %r6837 = call ptr @bs_int_to_str(i64 %r6836)
-  %r6838 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6837)
-  %r6839 = call ptr @bs_str_concat(ptr %r6838, ptr @.str_174)
-  %r6840 = load ptr, ptr %r6814
-  %r6841 = call ptr @bs_str_concat(ptr %r6839, ptr %r6840)
-  %r6842 = call ptr @bs_str_concat(ptr %r6841, ptr @.str_175)
-  %r6843 = load ptr, ptr %r2979
-  %r6844 = getelementptr inbounds i8, ptr %r6843, i64 24
-  %r6845 = load ptr, ptr %r6844
-  %r6846 = call ptr @bs_str_concat(ptr %r6842, ptr %r6845)
-  %r6847 = call ptr @bs_str_concat(ptr %r6846, ptr @.str_71)
-  %r6848 = load ptr, ptr %r6799
-  %r6849 = getelementptr inbounds i8, ptr %r6848, i64 24
-  %r6850 = load ptr, ptr %r6849
-  %r6851 = call ptr @bs_str_concat(ptr %r6847, ptr %r6850)
-  %r6852 = call ptr @bs_str_concat(ptr %r6851, ptr @.str_12)
-  %r6853 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6835, ptr %r6852)
-  store ptr %r6853, ptr %r5
-  %r6854 = load ptr, ptr %r5
-  %r6855 = load i64, ptr %r6828
-  %r6856 = call ptr @bs_int_to_str(i64 %r6855)
-  %r6857 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6856)
-  %r6858 = call ptr @bs_str_concat(ptr %r6857, ptr @.str_72)
-  %r6859 = load i64, ptr %r6821
-  %r6860 = call ptr @bs_int_to_str(i64 %r6859)
-  %r6861 = call ptr @bs_str_concat(ptr %r6858, ptr %r6860)
-  %r6862 = call ptr @bs_str_concat(ptr %r6861, ptr @.str_73)
-  %r6863 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6854, ptr %r6862)
-  store ptr %r6863, ptr %r5
-  %r6864 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6865 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6865)
-  %r6866 = getelementptr inbounds i8, ptr %r6864, i64 16
-  store ptr %r6865, ptr %r6866
-  %r6867 = load i64, ptr %r6828
-  %r6868 = call ptr @bs_int_to_str(i64 %r6867)
-  %r6869 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6868)
-  call void @bs_inc_rc(ptr %r6869)
-  %r6870 = getelementptr inbounds i8, ptr %r6864, i64 24
-  store ptr %r6869, ptr %r6870
-  call void @bs_inc_rc(ptr @.str_48)
-  %r6871 = getelementptr inbounds i8, ptr %r6864, i64 32
-  store ptr @.str_48, ptr %r6871
-  call void @bs_inc_rc(ptr @.str_74)
-  %r6872 = getelementptr inbounds i8, ptr %r6864, i64 40
-  store ptr @.str_74, ptr %r6872
-  %r6873 = load ptr, ptr %r6814
-  %r6874 = icmp ne ptr %r6873, %r6864
-  br i1 %r6874, label %arc_d_1240, label %arc_s_1241
-arc_d_1240:
-  call void @bs_dec_rc(ptr %r6873)
-  br label %arc_s_1241
-arc_s_1241:
-  %r6875 = load ptr, ptr %r6799
-  %r6876 = icmp ne ptr %r6875, %r6864
-  br i1 %r6876, label %arc_d_1242, label %arc_s_1243
-arc_d_1242:
-  call void @bs_dec_rc(ptr %r6875)
-  br label %arc_s_1243
-arc_s_1243:
-  %r6877 = load ptr, ptr %r6788
-  %r6878 = icmp ne ptr %r6877, %r6864
-  br i1 %r6878, label %arc_d_1244, label %arc_s_1245
+  %r6814 = getelementptr inbounds i8, ptr %r6812, i64 16
+  store ptr %r6813, ptr %r6814
+  %r6815 = load i64, ptr %r6752
+  %r6816 = call ptr @bs_int_to_str(i64 %r6815)
+  %r6817 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6816)
+  call void @bs_inc_rc(ptr %r6817)
+  %r6818 = getelementptr inbounds i8, ptr %r6812, i64 24
+  store ptr %r6817, ptr %r6818
+  call void @bs_inc_rc(ptr @.str_14)
+  %r6819 = getelementptr inbounds i8, ptr %r6812, i64 32
+  store ptr @.str_14, ptr %r6819
+  call void @bs_inc_rc(ptr @.str_60)
+  %r6820 = getelementptr inbounds i8, ptr %r6812, i64 40
+  store ptr @.str_60, ptr %r6820
+  %r6821 = load ptr, ptr %r2979
+  %r6822 = icmp ne ptr %r6821, %r6812
+  br i1 %r6822, label %arc_d_1224, label %arc_s_1225
+arc_d_1224:
+  call void @bs_dec_rc(ptr %r6821)
+  br label %arc_s_1225
+arc_s_1225:
+  %r6823 = load ptr, ptr %r2877
+  %r6824 = icmp ne ptr %r6823, %r6812
+  br i1 %r6824, label %arc_d_1226, label %arc_s_1227
+arc_d_1226:
+  call void @bs_dec_rc(ptr %r6823)
+  br label %arc_s_1227
+arc_s_1227:
+  %r6825 = load ptr, ptr %r5
+  %r6826 = icmp ne ptr %r6825, %r6812
+  br i1 %r6826, label %arc_d_1228, label %arc_s_1229
+arc_d_1228:
+  call void @bs_dec_rc(ptr %r6825)
+  br label %arc_s_1229
+arc_s_1229:
+  ret ptr %r6812
+if_e_1222:
+  br label %if_x_1223
+if_x_1223:
+  %r6827 = load i64, ptr %r6727
+  %r6828 = inttoptr i64 %r6827 to ptr
+  %r6830 = load ptr, ptr %r17
+  %r6831 = call i8 @bs_str_eq(ptr %r6830, ptr @.str_412)
+  %r6832 = icmp ne i8 %r6831, 0
+  store i1 %r6832, ptr %r6829
+  br i1 %r6832, label %sc_rhs_1230, label %sc_end_1231
+sc_rhs_1230:
+  %r6833 = load ptr, ptr %r2877
+  %r6834 = getelementptr inbounds i8, ptr %r6833, i64 40
+  %r6835 = load ptr, ptr %r6834
+  %r6836 = call i8 @bs_str_eq(ptr %r6835, ptr @.str_144)
+  %r6837 = icmp ne i8 %r6836, 0
+  store i1 %r6837, ptr %r6829
+  br label %sc_end_1231
+sc_end_1231:
+  %r6838 = load i1, ptr %r6829
+  store i64 0, ptr %r6839
+  br i1 %r6838, label %if_t_1232, label %if_e_1233
+if_t_1232:
+  %r6840 = load ptr, ptr %r5
+  %r6841 = getelementptr inbounds i8, ptr %r6840, i64 16
+  %r6842 = load i64, ptr %r6841
+  %r6843 = add i64 %r6842, 1
+  store i64 %r6843, ptr %r6844
+  %r6845 = load ptr, ptr %r5
+  %r6846 = call ptr @bs_record_reuse(ptr %r6845, i64 23)
+  %r6847 = load i64, ptr %r6844
+  %r6848 = getelementptr inbounds i8, ptr %r6846, i64 16
+  store i64 %r6847, ptr %r6848
+  %r6849 = load i64, ptr %r6844
+  %r6850 = call ptr @bs_int_to_str(i64 %r6849)
+  %r6851 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6850)
+  %r6852 = call ptr @bs_str_concat(ptr %r6851, ptr @.str_413)
+  %r6853 = load ptr, ptr %r2979
+  %r6854 = getelementptr inbounds i8, ptr %r6853, i64 24
+  %r6855 = load ptr, ptr %r6854
+  %r6856 = call ptr @bs_str_concat(ptr %r6852, ptr %r6855)
+  %r6857 = call ptr @bs_str_concat(ptr %r6856, ptr @.str_12)
+  %r6858 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6846, ptr %r6857)
+  store ptr %r6858, ptr %r5
+  %r6859 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6860 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6860)
+  %r6861 = getelementptr inbounds i8, ptr %r6859, i64 16
+  store ptr %r6860, ptr %r6861
+  %r6862 = load i64, ptr %r6844
+  %r6863 = call ptr @bs_int_to_str(i64 %r6862)
+  %r6864 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6863)
+  call void @bs_inc_rc(ptr %r6864)
+  %r6865 = getelementptr inbounds i8, ptr %r6859, i64 24
+  store ptr %r6864, ptr %r6865
+  call void @bs_inc_rc(ptr @.str_14)
+  %r6866 = getelementptr inbounds i8, ptr %r6859, i64 32
+  store ptr @.str_14, ptr %r6866
+  call void @bs_inc_rc(ptr @.str_60)
+  %r6867 = getelementptr inbounds i8, ptr %r6859, i64 40
+  store ptr @.str_60, ptr %r6867
+  %r6868 = load ptr, ptr %r2979
+  %r6869 = icmp ne ptr %r6868, %r6859
+  br i1 %r6869, label %arc_d_1235, label %arc_s_1236
+arc_d_1235:
+  call void @bs_dec_rc(ptr %r6868)
+  br label %arc_s_1236
+arc_s_1236:
+  %r6870 = load ptr, ptr %r2877
+  %r6871 = icmp ne ptr %r6870, %r6859
+  br i1 %r6871, label %arc_d_1237, label %arc_s_1238
+arc_d_1237:
+  call void @bs_dec_rc(ptr %r6870)
+  br label %arc_s_1238
+arc_s_1238:
+  %r6872 = load ptr, ptr %r5
+  %r6873 = icmp ne ptr %r6872, %r6859
+  br i1 %r6873, label %arc_d_1239, label %arc_s_1240
+arc_d_1239:
+  call void @bs_dec_rc(ptr %r6872)
+  br label %arc_s_1240
+arc_s_1240:
+  ret ptr %r6859
+if_e_1233:
+  br label %if_x_1234
+if_x_1234:
+  %r6874 = load i64, ptr %r6839
+  %r6875 = inttoptr i64 %r6874 to ptr
+  %r6876 = load ptr, ptr %r17
+  %r6877 = call i8 @bs_str_eq(ptr %r6876, ptr @.str_414)
+  %r6878 = icmp ne i8 %r6877, 0
+  store i64 0, ptr %r6879
+  br i1 %r6878, label %if_t_1241, label %if_e_1242
+if_t_1241:
+  %r6880 = load ptr, ptr %r5
+  %r6881 = load ptr, ptr %r3
+  %r6882 = getelementptr inbounds i8, ptr %r6881, i64 24
+  %r6883 = load ptr, ptr %r6882
+  %r6884 = getelementptr inbounds i64, ptr %r6883, i64 0
+  %r6885 = load i64, ptr %r6884
+  %r6886 = inttoptr i64 %r6885 to ptr
+  %r6887 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6880, ptr %r6886)
+  store ptr %r6887, ptr %r6888
+  %r6889 = load ptr, ptr %r6888
+  %r6890 = getelementptr inbounds i8, ptr %r6889, i64 16
+  %r6891 = load ptr, ptr %r6890
+  %r6892 = load ptr, ptr %r6888
+  %r6893 = getelementptr inbounds i8, ptr %r6892, i64 24
+  %r6894 = load ptr, ptr %r6893
+  %r6895 = load ptr, ptr %r6888
+  %r6896 = getelementptr inbounds i8, ptr %r6895, i64 32
+  %r6897 = load ptr, ptr %r6896
+  %r6898 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6891, ptr %r6894, ptr %r6897, ptr @.str_37)
+  store ptr %r6898, ptr %r6899
+  %r6900 = load ptr, ptr %r6899
+  %r6901 = getelementptr inbounds i8, ptr %r6900, i64 16
+  %r6902 = load ptr, ptr %r6901
+  %r6903 = getelementptr inbounds i8, ptr %r6902, i64 16
+  %r6904 = load i64, ptr %r6903
+  %r6905 = add i64 %r6904, 1
+  store i64 %r6905, ptr %r6906
+  %r6907 = load ptr, ptr %r6899
+  %r6908 = getelementptr inbounds i8, ptr %r6907, i64 16
+  %r6909 = load ptr, ptr %r6908
+  %r6910 = getelementptr inbounds i8, ptr %r6909, i64 16
+  %r6911 = load i64, ptr %r6910
+  %r6912 = add i64 %r6911, 2
+  store i64 %r6912, ptr %r6913
+  %r6914 = load ptr, ptr %r6899
+  %r6915 = getelementptr inbounds i8, ptr %r6914, i64 16
+  %r6916 = load ptr, ptr %r6915
+  %r6917 = getelementptr inbounds i8, ptr %r6916, i64 16
+  %r6918 = load i64, ptr %r6917
+  %r6919 = add i64 %r6918, 3
+  store i64 %r6919, ptr %r6920
+  %r6921 = load ptr, ptr %r6899
+  %r6922 = getelementptr inbounds i8, ptr %r6921, i64 16
+  %r6923 = load ptr, ptr %r6922
+  %r6924 = getelementptr inbounds i8, ptr %r6923, i64 16
+  %r6925 = load i64, ptr %r6924
+  %r6926 = add i64 %r6925, 4
+  store i64 %r6926, ptr %r6927
+  %r6928 = load ptr, ptr %r6899
+  %r6929 = getelementptr inbounds i8, ptr %r6928, i64 16
+  %r6930 = load ptr, ptr %r6929
+  %r6931 = call ptr @bs_record_reuse(ptr %r6930, i64 23)
+  %r6932 = load i64, ptr %r6927
+  %r6933 = getelementptr inbounds i8, ptr %r6931, i64 16
+  store i64 %r6932, ptr %r6933
+  call void @bs_inc_rc(ptr %r6931)
+  store ptr %r6931, ptr %r5
+  %r6934 = load ptr, ptr %r5
+  %r6935 = load i64, ptr %r6906
+  %r6936 = call ptr @bs_int_to_str(i64 %r6935)
+  %r6937 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6936)
+  %r6938 = call ptr @bs_str_concat(ptr %r6937, ptr @.str_409)
+  %r6939 = load ptr, ptr %r6899
+  %r6940 = getelementptr inbounds i8, ptr %r6939, i64 24
+  %r6941 = load ptr, ptr %r6940
+  %r6942 = call ptr @bs_str_concat(ptr %r6938, ptr %r6941)
+  %r6943 = call ptr @bs_str_concat(ptr %r6942, ptr @.str_347)
+  %r6944 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6934, ptr %r6943)
+  store ptr %r6944, ptr %r5
+  %r6945 = load ptr, ptr %r5
+  %r6946 = load i64, ptr %r6913
+  %r6947 = call ptr @bs_int_to_str(i64 %r6946)
+  %r6948 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6947)
+  %r6949 = call ptr @bs_str_concat(ptr %r6948, ptr @.str_18)
+  %r6950 = load ptr, ptr %r2979
+  %r6951 = getelementptr inbounds i8, ptr %r6950, i64 24
+  %r6952 = load ptr, ptr %r6951
+  %r6953 = call ptr @bs_str_concat(ptr %r6949, ptr %r6952)
+  %r6954 = call ptr @bs_str_concat(ptr %r6953, ptr @.str_35)
+  %r6955 = load i64, ptr %r6906
+  %r6956 = call ptr @bs_int_to_str(i64 %r6955)
+  %r6957 = call ptr @bs_str_concat(ptr %r6954, ptr %r6956)
+  %r6958 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6945, ptr %r6957)
+  store ptr %r6958, ptr %r5
+  %r6959 = load ptr, ptr %r5
+  %r6960 = load i64, ptr %r6920
+  %r6961 = call ptr @bs_int_to_str(i64 %r6960)
+  %r6962 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6961)
+  %r6963 = call ptr @bs_str_concat(ptr %r6962, ptr @.str_410)
+  %r6964 = load i64, ptr %r6913
+  %r6965 = call ptr @bs_int_to_str(i64 %r6964)
+  %r6966 = call ptr @bs_str_concat(ptr %r6963, ptr %r6965)
+  %r6967 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6959, ptr %r6966)
+  store ptr %r6967, ptr %r5
+  %r6968 = load ptr, ptr %r5
+  %r6969 = load i64, ptr %r6927
+  %r6970 = call ptr @bs_int_to_str(i64 %r6969)
+  %r6971 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6970)
+  %r6972 = call ptr @bs_str_concat(ptr %r6971, ptr @.str_388)
+  %r6973 = load i64, ptr %r6920
+  %r6974 = call ptr @bs_int_to_str(i64 %r6973)
+  %r6975 = call ptr @bs_str_concat(ptr %r6972, ptr %r6974)
+  %r6976 = call ptr @bs_str_concat(ptr %r6975, ptr @.str_22)
+  %r6977 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6968, ptr %r6976)
+  store ptr %r6977, ptr %r5
+  %r6978 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r6979 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r6979)
+  %r6980 = getelementptr inbounds i8, ptr %r6978, i64 16
+  store ptr %r6979, ptr %r6980
+  %r6981 = load i64, ptr %r6927
+  %r6982 = call ptr @bs_int_to_str(i64 %r6981)
+  %r6983 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6982)
+  call void @bs_inc_rc(ptr %r6983)
+  %r6984 = getelementptr inbounds i8, ptr %r6978, i64 24
+  store ptr %r6983, ptr %r6984
+  call void @bs_inc_rc(ptr @.str_37)
+  %r6985 = getelementptr inbounds i8, ptr %r6978, i64 32
+  store ptr @.str_37, ptr %r6985
+  call void @bs_inc_rc(ptr @.str_57)
+  %r6986 = getelementptr inbounds i8, ptr %r6978, i64 40
+  store ptr @.str_57, ptr %r6986
+  %r6987 = load ptr, ptr %r6899
+  %r6988 = icmp ne ptr %r6987, %r6978
+  br i1 %r6988, label %arc_d_1244, label %arc_s_1245
 arc_d_1244:
-  call void @bs_dec_rc(ptr %r6877)
+  call void @bs_dec_rc(ptr %r6987)
   br label %arc_s_1245
 arc_s_1245:
-  %r6879 = load ptr, ptr %r2979
-  %r6880 = icmp ne ptr %r6879, %r6864
-  br i1 %r6880, label %arc_d_1246, label %arc_s_1247
+  %r6989 = load ptr, ptr %r6888
+  %r6990 = icmp ne ptr %r6989, %r6978
+  br i1 %r6990, label %arc_d_1246, label %arc_s_1247
 arc_d_1246:
-  call void @bs_dec_rc(ptr %r6879)
+  call void @bs_dec_rc(ptr %r6989)
   br label %arc_s_1247
 arc_s_1247:
-  %r6881 = load ptr, ptr %r2877
-  %r6882 = icmp ne ptr %r6881, %r6864
-  br i1 %r6882, label %arc_d_1248, label %arc_s_1249
+  %r6991 = load ptr, ptr %r2979
+  %r6992 = icmp ne ptr %r6991, %r6978
+  br i1 %r6992, label %arc_d_1248, label %arc_s_1249
 arc_d_1248:
-  call void @bs_dec_rc(ptr %r6881)
+  call void @bs_dec_rc(ptr %r6991)
   br label %arc_s_1249
 arc_s_1249:
-  %r6883 = load ptr, ptr %r5
-  %r6884 = icmp ne ptr %r6883, %r6864
-  br i1 %r6884, label %arc_d_1250, label %arc_s_1251
+  %r6993 = load ptr, ptr %r2877
+  %r6994 = icmp ne ptr %r6993, %r6978
+  br i1 %r6994, label %arc_d_1250, label %arc_s_1251
 arc_d_1250:
-  call void @bs_dec_rc(ptr %r6883)
+  call void @bs_dec_rc(ptr %r6993)
   br label %arc_s_1251
 arc_s_1251:
-  ret ptr %r6864
-if_e_1231:
-  br label %if_x_1232
-if_x_1232:
-  %r6885 = load i64, ptr %r6779
-  %r6886 = inttoptr i64 %r6885 to ptr
-  %r6889 = load ptr, ptr %r17
-  %r6890 = call i8 @bs_str_eq(ptr %r6889, ptr @.str_423)
-  %r6891 = icmp ne i8 %r6890, 0
-  store i1 %r6891, ptr %r6888
-  br i1 %r6891, label %sc_end_1253, label %sc_rhs_1252
-sc_rhs_1252:
-  %r6892 = load ptr, ptr %r17
-  %r6893 = call i8 @bs_str_eq(ptr %r6892, ptr @.str_424)
-  %r6894 = icmp ne i8 %r6893, 0
-  store i1 %r6894, ptr %r6888
-  br label %sc_end_1253
-sc_end_1253:
-  %r6895 = load i1, ptr %r6888
-  store i1 %r6895, ptr %r6887
-  br i1 %r6895, label %sc_end_1255, label %sc_rhs_1254
+  %r6995 = load ptr, ptr %r5
+  %r6996 = icmp ne ptr %r6995, %r6978
+  br i1 %r6996, label %arc_d_1252, label %arc_s_1253
+arc_d_1252:
+  call void @bs_dec_rc(ptr %r6995)
+  br label %arc_s_1253
+arc_s_1253:
+  ret ptr %r6978
+if_e_1242:
+  br label %if_x_1243
+if_x_1243:
+  %r6997 = load i64, ptr %r6879
+  %r6998 = inttoptr i64 %r6997 to ptr
+  %r7004 = load ptr, ptr %r17
+  %r7005 = call i8 @bs_str_eq(ptr %r7004, ptr @.str_415)
+  %r7006 = icmp ne i8 %r7005, 0
+  store i1 %r7006, ptr %r7003
+  br i1 %r7006, label %sc_end_1255, label %sc_rhs_1254
 sc_rhs_1254:
-  %r6896 = load ptr, ptr %r17
-  %r6897 = call i8 @bs_str_eq(ptr %r6896, ptr @.str_233)
-  %r6898 = icmp ne i8 %r6897, 0
-  store i1 %r6898, ptr %r6887
+  %r7007 = load ptr, ptr %r17
+  %r7008 = call i8 @bs_str_eq(ptr %r7007, ptr @.str_416)
+  %r7009 = icmp ne i8 %r7008, 0
+  store i1 %r7009, ptr %r7003
   br label %sc_end_1255
 sc_end_1255:
-  %r6899 = load i1, ptr %r6887
-  store i64 0, ptr %r6900
-  br i1 %r6899, label %if_t_1256, label %if_e_1257
-if_t_1256:
-  %r6901 = load ptr, ptr %r5
-  %r6902 = load ptr, ptr %r3
-  %r6903 = getelementptr inbounds i8, ptr %r6902, i64 24
-  %r6904 = load ptr, ptr %r6903
-  %r6905 = getelementptr inbounds i64, ptr %r6904, i64 0
-  %r6906 = load i64, ptr %r6905
-  %r6907 = inttoptr i64 %r6906 to ptr
-  %r6908 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r6901, ptr %r6907)
-  store ptr %r6908, ptr %r6909
-  %r6910 = load ptr, ptr %r6909
-  %r6911 = getelementptr inbounds i8, ptr %r6910, i64 16
-  %r6912 = load ptr, ptr %r6911
-  %r6913 = load ptr, ptr %r6909
-  %r6914 = getelementptr inbounds i8, ptr %r6913, i64 24
-  %r6915 = load ptr, ptr %r6914
-  %r6916 = load ptr, ptr %r6909
-  %r6917 = getelementptr inbounds i8, ptr %r6916, i64 32
-  %r6918 = load ptr, ptr %r6917
-  %r6919 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r6912, ptr %r6915, ptr %r6918, ptr @.str_14)
-  store ptr %r6919, ptr %r6920
-  %r6921 = load ptr, ptr %r17
-  store i64 0, ptr %r6922
-  %r6923 = call i8 @bs_str_eq(ptr %r6921, ptr @.str_423)
-  %r6924 = icmp ne i8 %r6923, 0
-  br i1 %r6924, label %m_arm_1260, label %m_next_1261
-m_arm_1260:
-  %r6925 = ptrtoint ptr @.str_425 to i64
-  store i64 %r6925, ptr %r6922
-  br label %m_end_1259
-m_next_1261:
-  %r6926 = call i8 @bs_str_eq(ptr %r6921, ptr @.str_424)
-  %r6927 = icmp ne i8 %r6926, 0
-  br i1 %r6927, label %m_arm_1262, label %m_next_1263
-m_arm_1262:
-  %r6928 = ptrtoint ptr @.str_426 to i64
-  store i64 %r6928, ptr %r6922
-  br label %m_end_1259
-m_next_1263:
-  %r6929 = ptrtoint ptr @.str_427 to i64
-  store i64 %r6929, ptr %r6922
-  br label %m_end_1259
-m_end_1259:
-  %r6930 = load i64, ptr %r6922
-  %r6931 = inttoptr i64 %r6930 to ptr
-  store ptr %r6931, ptr %r6932
-  call void @bs_inc_rc(ptr %r6931)
-  %r6933 = load ptr, ptr %r17
-  %r6934 = call i8 @bs_str_eq(ptr %r6933, ptr @.str_423)
-  %r6935 = icmp ne i8 %r6934, 0
-  store i64 0, ptr %r6936
-  br i1 %r6935, label %if_t_1264, label %if_e_1265
+  %r7010 = load i1, ptr %r7003
+  store i1 %r7010, ptr %r7002
+  br i1 %r7010, label %sc_end_1257, label %sc_rhs_1256
+sc_rhs_1256:
+  %r7011 = load ptr, ptr %r17
+  %r7012 = call i8 @bs_str_eq(ptr %r7011, ptr @.str_417)
+  %r7013 = icmp ne i8 %r7012, 0
+  store i1 %r7013, ptr %r7002
+  br label %sc_end_1257
+sc_end_1257:
+  %r7014 = load i1, ptr %r7002
+  store i1 %r7014, ptr %r7001
+  br i1 %r7014, label %sc_end_1259, label %sc_rhs_1258
+sc_rhs_1258:
+  %r7015 = load ptr, ptr %r17
+  %r7016 = call i8 @bs_str_eq(ptr %r7015, ptr @.str_418)
+  %r7017 = icmp ne i8 %r7016, 0
+  store i1 %r7017, ptr %r7001
+  br label %sc_end_1259
+sc_end_1259:
+  %r7018 = load i1, ptr %r7001
+  store i1 %r7018, ptr %r7000
+  br i1 %r7018, label %sc_end_1261, label %sc_rhs_1260
+sc_rhs_1260:
+  %r7019 = load ptr, ptr %r17
+  %r7020 = call i8 @bs_str_eq(ptr %r7019, ptr @.str_333)
+  %r7021 = icmp ne i8 %r7020, 0
+  store i1 %r7021, ptr %r7000
+  br label %sc_end_1261
+sc_end_1261:
+  %r7022 = load i1, ptr %r7000
+  store i1 %r7022, ptr %r6999
+  br i1 %r7022, label %sc_end_1263, label %sc_rhs_1262
+sc_rhs_1262:
+  %r7023 = load ptr, ptr %r17
+  %r7024 = call i8 @bs_str_eq(ptr %r7023, ptr @.str_345)
+  %r7025 = icmp ne i8 %r7024, 0
+  store i1 %r7025, ptr %r6999
+  br label %sc_end_1263
+sc_end_1263:
+  %r7026 = load i1, ptr %r6999
+  store i64 0, ptr %r7027
+  br i1 %r7026, label %if_t_1264, label %if_e_1265
 if_t_1264:
-  %r6937 = ptrtoint ptr @.str_164 to i64
-  store i64 %r6937, ptr %r6936
-  br label %if_x_1266
+  %r7028 = load ptr, ptr %r17
+  store i64 0, ptr %r7029
+  %r7030 = call i8 @bs_str_eq(ptr %r7028, ptr @.str_415)
+  %r7031 = icmp ne i8 %r7030, 0
+  br i1 %r7031, label %m_arm_1268, label %m_next_1269
+m_arm_1268:
+  %r7032 = ptrtoint ptr @.str_419 to i64
+  store i64 %r7032, ptr %r7029
+  br label %m_end_1267
+m_next_1269:
+  %r7033 = call i8 @bs_str_eq(ptr %r7028, ptr @.str_416)
+  %r7034 = icmp ne i8 %r7033, 0
+  br i1 %r7034, label %m_arm_1270, label %m_next_1271
+m_arm_1270:
+  %r7035 = ptrtoint ptr @.str_420 to i64
+  store i64 %r7035, ptr %r7029
+  br label %m_end_1267
+m_next_1271:
+  %r7036 = call i8 @bs_str_eq(ptr %r7028, ptr @.str_417)
+  %r7037 = icmp ne i8 %r7036, 0
+  br i1 %r7037, label %m_arm_1272, label %m_next_1273
+m_arm_1272:
+  %r7038 = ptrtoint ptr @.str_421 to i64
+  store i64 %r7038, ptr %r7029
+  br label %m_end_1267
+m_next_1273:
+  %r7039 = call i8 @bs_str_eq(ptr %r7028, ptr @.str_418)
+  %r7040 = icmp ne i8 %r7039, 0
+  br i1 %r7040, label %m_arm_1274, label %m_next_1275
+m_arm_1274:
+  %r7041 = ptrtoint ptr @.str_422 to i64
+  store i64 %r7041, ptr %r7029
+  br label %m_end_1267
+m_next_1275:
+  %r7042 = call i8 @bs_str_eq(ptr %r7028, ptr @.str_333)
+  %r7043 = icmp ne i8 %r7042, 0
+  br i1 %r7043, label %m_arm_1276, label %m_next_1277
+m_arm_1276:
+  %r7044 = ptrtoint ptr @.str_423 to i64
+  store i64 %r7044, ptr %r7029
+  br label %m_end_1267
+m_next_1277:
+  %r7045 = ptrtoint ptr @.str_424 to i64
+  store i64 %r7045, ptr %r7029
+  br label %m_end_1267
+m_end_1267:
+  %r7046 = load i64, ptr %r7029
+  %r7047 = inttoptr i64 %r7046 to ptr
+  store ptr %r7047, ptr %r7048
+  call void @bs_inc_rc(ptr %r7047)
+  %r7049 = load ptr, ptr %r17
+  store i64 0, ptr %r7050
+  %r7051 = call i8 @bs_str_eq(ptr %r7049, ptr @.str_418)
+  %r7052 = icmp ne i8 %r7051, 0
+  br i1 %r7052, label %m_arm_1279, label %m_next_1280
+m_arm_1279:
+  %r7053 = ptrtoint ptr @.str_164 to i64
+  store i64 %r7053, ptr %r7050
+  br label %m_end_1278
+m_next_1280:
+  %r7054 = call i8 @bs_str_eq(ptr %r7049, ptr @.str_345)
+  %r7055 = icmp ne i8 %r7054, 0
+  br i1 %r7055, label %m_arm_1281, label %m_next_1282
+m_arm_1281:
+  %r7056 = ptrtoint ptr @.str_164 to i64
+  store i64 %r7056, ptr %r7050
+  br label %m_end_1278
+m_next_1282:
+  %r7057 = call i8 @bs_str_eq(ptr %r7049, ptr @.str_333)
+  %r7058 = icmp ne i8 %r7057, 0
+  br i1 %r7058, label %m_arm_1283, label %m_next_1284
+m_arm_1283:
+  %r7059 = ptrtoint ptr @.str_258 to i64
+  store i64 %r7059, ptr %r7050
+  br label %m_end_1278
+m_next_1284:
+  %r7060 = ptrtoint ptr @.str_60 to i64
+  store i64 %r7060, ptr %r7050
+  br label %m_end_1278
+m_end_1278:
+  %r7061 = load i64, ptr %r7050
+  %r7062 = inttoptr i64 %r7061 to ptr
+  store ptr %r7062, ptr %r7063
+  call void @bs_inc_rc(ptr %r7062)
+  %r7064 = load ptr, ptr %r5
+  %r7065 = getelementptr inbounds i8, ptr %r7064, i64 16
+  %r7066 = load i64, ptr %r7065
+  %r7067 = add i64 %r7066, 1
+  store i64 %r7067, ptr %r7068
+  %r7069 = load ptr, ptr %r5
+  %r7070 = call ptr @bs_record_reuse(ptr %r7069, i64 23)
+  %r7071 = load i64, ptr %r7068
+  %r7072 = getelementptr inbounds i8, ptr %r7070, i64 16
+  store i64 %r7071, ptr %r7072
+  %r7073 = load i64, ptr %r7068
+  %r7074 = call ptr @bs_int_to_str(i64 %r7073)
+  %r7075 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7074)
+  %r7076 = call ptr @bs_str_concat(ptr %r7075, ptr @.str_193)
+  %r7077 = load ptr, ptr %r7048
+  %r7078 = call ptr @bs_str_concat(ptr %r7076, ptr %r7077)
+  %r7079 = call ptr @bs_str_concat(ptr %r7078, ptr @.str_175)
+  %r7080 = load ptr, ptr %r2979
+  %r7081 = getelementptr inbounds i8, ptr %r7080, i64 24
+  %r7082 = load ptr, ptr %r7081
+  %r7083 = call ptr @bs_str_concat(ptr %r7079, ptr %r7082)
+  %r7084 = call ptr @bs_str_concat(ptr %r7083, ptr @.str_12)
+  %r7085 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7070, ptr %r7084)
+  store ptr %r7085, ptr %r5
+  %r7086 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7087 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7087)
+  %r7088 = getelementptr inbounds i8, ptr %r7086, i64 16
+  store ptr %r7087, ptr %r7088
+  %r7089 = load i64, ptr %r7068
+  %r7090 = call ptr @bs_int_to_str(i64 %r7089)
+  %r7091 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7090)
+  call void @bs_inc_rc(ptr %r7091)
+  %r7092 = getelementptr inbounds i8, ptr %r7086, i64 24
+  store ptr %r7091, ptr %r7092
+  call void @bs_inc_rc(ptr @.str_14)
+  %r7093 = getelementptr inbounds i8, ptr %r7086, i64 32
+  store ptr @.str_14, ptr %r7093
+  %r7094 = load ptr, ptr %r7063
+  call void @bs_inc_rc(ptr %r7094)
+  %r7095 = getelementptr inbounds i8, ptr %r7086, i64 40
+  store ptr %r7094, ptr %r7095
+  %r7096 = load ptr, ptr %r7063
+  %r7097 = icmp ne ptr %r7096, %r7086
+  br i1 %r7097, label %arc_d_1285, label %arc_s_1286
+arc_d_1285:
+  call void @bs_dec_rc(ptr %r7096)
+  br label %arc_s_1286
+arc_s_1286:
+  %r7098 = load ptr, ptr %r7048
+  %r7099 = icmp ne ptr %r7098, %r7086
+  br i1 %r7099, label %arc_d_1287, label %arc_s_1288
+arc_d_1287:
+  call void @bs_dec_rc(ptr %r7098)
+  br label %arc_s_1288
+arc_s_1288:
+  %r7100 = load ptr, ptr %r2979
+  %r7101 = icmp ne ptr %r7100, %r7086
+  br i1 %r7101, label %arc_d_1289, label %arc_s_1290
+arc_d_1289:
+  call void @bs_dec_rc(ptr %r7100)
+  br label %arc_s_1290
+arc_s_1290:
+  %r7102 = load ptr, ptr %r2877
+  %r7103 = icmp ne ptr %r7102, %r7086
+  br i1 %r7103, label %arc_d_1291, label %arc_s_1292
+arc_d_1291:
+  call void @bs_dec_rc(ptr %r7102)
+  br label %arc_s_1292
+arc_s_1292:
+  %r7104 = load ptr, ptr %r5
+  %r7105 = icmp ne ptr %r7104, %r7086
+  br i1 %r7105, label %arc_d_1293, label %arc_s_1294
+arc_d_1293:
+  call void @bs_dec_rc(ptr %r7104)
+  br label %arc_s_1294
+arc_s_1294:
+  ret ptr %r7086
 if_e_1265:
-  %r6938 = load ptr, ptr %r17
-  %r6939 = call i8 @bs_str_eq(ptr %r6938, ptr @.str_424)
-  %r6940 = icmp ne i8 %r6939, 0
-  store i64 0, ptr %r6941
-  br i1 %r6940, label %if_t_1267, label %if_e_1268
-if_t_1267:
-  %r6942 = ptrtoint ptr @.str_60 to i64
-  store i64 %r6942, ptr %r6941
-  br label %if_x_1269
-if_e_1268:
-  %r6943 = load ptr, ptr %r2877
-  %r6944 = getelementptr inbounds i8, ptr %r6943, i64 40
-  %r6945 = load ptr, ptr %r6944
-  %r6946 = call ptr @bs_fn_core_llvm_ir_bs_map_val_ty(ptr %r6945)
-  store ptr %r6946, ptr %r6947
-  %r6948 = load ptr, ptr %r6947
-  %r6949 = call ptr @bs_str_concat(ptr @.str_61, ptr %r6948)
-  %r6950 = call ptr @bs_str_concat(ptr %r6949, ptr @.str_56)
-  %r6951 = load ptr, ptr %r6947
-  %r6952 = icmp ne ptr %r6951, %r6950
-  br i1 %r6952, label %arc_d_1270, label %arc_s_1271
-arc_d_1270:
-  call void @bs_dec_rc(ptr %r6951)
-  br label %arc_s_1271
-arc_s_1271:
-  %r6953 = ptrtoint ptr %r6950 to i64
-  store i64 %r6953, ptr %r6941
-  br label %if_x_1269
-if_x_1269:
-  %r6954 = load i64, ptr %r6941
-  %r6955 = inttoptr i64 %r6954 to ptr
-  call void @bs_inc_rc(ptr %r6955)
-  %r6956 = ptrtoint ptr %r6955 to i64
-  store i64 %r6956, ptr %r6936
   br label %if_x_1266
 if_x_1266:
-  %r6957 = load i64, ptr %r6936
-  %r6958 = inttoptr i64 %r6957 to ptr
-  store ptr %r6958, ptr %r6959
-  call void @bs_inc_rc(ptr %r6958)
-  %r6960 = load ptr, ptr %r6920
-  %r6961 = getelementptr inbounds i8, ptr %r6960, i64 16
-  %r6962 = load ptr, ptr %r6961
-  %r6963 = getelementptr inbounds i8, ptr %r6962, i64 16
-  %r6964 = load i64, ptr %r6963
-  %r6965 = add i64 %r6964, 1
-  store i64 %r6965, ptr %r6966
-  %r6967 = load ptr, ptr %r6920
-  %r6968 = getelementptr inbounds i8, ptr %r6967, i64 16
-  %r6969 = load ptr, ptr %r6968
-  %r6970 = call ptr @bs_record_reuse(ptr %r6969, i64 23)
-  %r6971 = load i64, ptr %r6966
-  %r6972 = getelementptr inbounds i8, ptr %r6970, i64 16
-  store i64 %r6971, ptr %r6972
-  %r6973 = load i64, ptr %r6966
-  %r6974 = call ptr @bs_int_to_str(i64 %r6973)
-  %r6975 = call ptr @bs_str_concat(ptr @.str_1, ptr %r6974)
-  %r6976 = call ptr @bs_str_concat(ptr %r6975, ptr @.str_193)
-  %r6977 = load ptr, ptr %r6932
-  %r6978 = call ptr @bs_str_concat(ptr %r6976, ptr %r6977)
-  %r6979 = call ptr @bs_str_concat(ptr %r6978, ptr @.str_175)
-  %r6980 = load ptr, ptr %r2979
-  %r6981 = getelementptr inbounds i8, ptr %r6980, i64 24
-  %r6982 = load ptr, ptr %r6981
-  %r6983 = call ptr @bs_str_concat(ptr %r6979, ptr %r6982)
-  %r6984 = call ptr @bs_str_concat(ptr %r6983, ptr @.str_71)
-  %r6985 = load ptr, ptr %r6920
-  %r6986 = getelementptr inbounds i8, ptr %r6985, i64 24
-  %r6987 = load ptr, ptr %r6986
-  %r6988 = call ptr @bs_str_concat(ptr %r6984, ptr %r6987)
-  %r6989 = call ptr @bs_str_concat(ptr %r6988, ptr @.str_12)
-  %r6990 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r6970, ptr %r6989)
-  store ptr %r6990, ptr %r5
-  %r6991 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r6992 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r6992)
-  %r6993 = getelementptr inbounds i8, ptr %r6991, i64 16
-  store ptr %r6992, ptr %r6993
-  %r6994 = load i64, ptr %r6966
-  %r6995 = call ptr @bs_int_to_str(i64 %r6994)
-  %r6996 = call ptr @bs_str_concat(ptr @.str_36, ptr %r6995)
-  call void @bs_inc_rc(ptr %r6996)
-  %r6997 = getelementptr inbounds i8, ptr %r6991, i64 24
-  store ptr %r6996, ptr %r6997
-  call void @bs_inc_rc(ptr @.str_14)
-  %r6998 = getelementptr inbounds i8, ptr %r6991, i64 32
-  store ptr @.str_14, ptr %r6998
-  %r6999 = load ptr, ptr %r6959
-  call void @bs_inc_rc(ptr %r6999)
-  %r7000 = getelementptr inbounds i8, ptr %r6991, i64 40
-  store ptr %r6999, ptr %r7000
-  %r7001 = load ptr, ptr %r6959
-  %r7002 = icmp ne ptr %r7001, %r6991
-  br i1 %r7002, label %arc_d_1272, label %arc_s_1273
-arc_d_1272:
-  call void @bs_dec_rc(ptr %r7001)
-  br label %arc_s_1273
-arc_s_1273:
-  %r7003 = load ptr, ptr %r6932
-  %r7004 = icmp ne ptr %r7003, %r6991
-  br i1 %r7004, label %arc_d_1274, label %arc_s_1275
-arc_d_1274:
-  call void @bs_dec_rc(ptr %r7003)
-  br label %arc_s_1275
-arc_s_1275:
-  %r7005 = load ptr, ptr %r6920
-  %r7006 = icmp ne ptr %r7005, %r6991
-  br i1 %r7006, label %arc_d_1276, label %arc_s_1277
-arc_d_1276:
-  call void @bs_dec_rc(ptr %r7005)
-  br label %arc_s_1277
-arc_s_1277:
-  %r7007 = load ptr, ptr %r6909
-  %r7008 = icmp ne ptr %r7007, %r6991
-  br i1 %r7008, label %arc_d_1278, label %arc_s_1279
-arc_d_1278:
-  call void @bs_dec_rc(ptr %r7007)
-  br label %arc_s_1279
-arc_s_1279:
-  %r7009 = load ptr, ptr %r2979
-  %r7010 = icmp ne ptr %r7009, %r6991
-  br i1 %r7010, label %arc_d_1280, label %arc_s_1281
-arc_d_1280:
-  call void @bs_dec_rc(ptr %r7009)
-  br label %arc_s_1281
-arc_s_1281:
-  %r7011 = load ptr, ptr %r2877
-  %r7012 = icmp ne ptr %r7011, %r6991
-  br i1 %r7012, label %arc_d_1282, label %arc_s_1283
-arc_d_1282:
-  call void @bs_dec_rc(ptr %r7011)
-  br label %arc_s_1283
-arc_s_1283:
-  %r7013 = load ptr, ptr %r5
-  %r7014 = icmp ne ptr %r7013, %r6991
-  br i1 %r7014, label %arc_d_1284, label %arc_s_1285
-arc_d_1284:
-  call void @bs_dec_rc(ptr %r7013)
-  br label %arc_s_1285
-arc_s_1285:
-  ret ptr %r6991
-if_e_1257:
-  br label %if_x_1258
-if_x_1258:
-  %r7015 = load i64, ptr %r6900
-  %r7016 = inttoptr i64 %r7015 to ptr
-  %r7017 = load ptr, ptr %r17
-  %r7018 = call i8 @bs_str_eq(ptr %r7017, ptr @.str_357)
-  %r7019 = icmp ne i8 %r7018, 0
-  store i64 0, ptr %r7020
-  br i1 %r7019, label %if_t_1286, label %if_e_1287
-if_t_1286:
-  %r7021 = load ptr, ptr %r5
-  %r7022 = load ptr, ptr %r3
-  %r7023 = getelementptr inbounds i8, ptr %r7022, i64 24
-  %r7024 = load ptr, ptr %r7023
-  %r7025 = getelementptr inbounds i64, ptr %r7024, i64 0
-  %r7026 = load i64, ptr %r7025
-  %r7027 = inttoptr i64 %r7026 to ptr
-  %r7028 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7021, ptr %r7027)
-  store ptr %r7028, ptr %r7029
-  %r7030 = load ptr, ptr %r7029
-  %r7031 = getelementptr inbounds i8, ptr %r7030, i64 16
-  %r7032 = load ptr, ptr %r7031
-  call void @bs_inc_rc(ptr %r7032)
-  store ptr %r7032, ptr %r5
-  %r7033 = load ptr, ptr %r7029
-  %r7034 = getelementptr inbounds i8, ptr %r7033, i64 32
-  %r7035 = load ptr, ptr %r7034
-  %r7036 = call i8 @bs_str_eq(ptr %r7035, ptr @.str_14)
-  %r7037 = icmp ne i8 %r7036, 0
-  store i64 0, ptr %r7038
-  br i1 %r7037, label %if_t_1289, label %if_e_1290
-if_t_1289:
-  %r7039 = load ptr, ptr %r5
-  %r7040 = load ptr, ptr %r7029
-  %r7041 = getelementptr inbounds i8, ptr %r7040, i64 24
-  %r7042 = load ptr, ptr %r7041
-  %r7043 = call ptr @bs_str_concat(ptr @.str_45, ptr %r7042)
-  %r7044 = call ptr @bs_str_concat(ptr %r7043, ptr @.str_12)
-  %r7045 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7039, ptr %r7044)
-  store ptr %r7045, ptr %r5
-  store i64 0, ptr %r7038
-  br label %if_x_1291
-if_e_1290:
-  br label %if_x_1291
-if_x_1291:
-  %r7046 = load i64, ptr %r7038
-  %r7047 = load ptr, ptr %r5
-  %r7048 = load ptr, ptr %r7029
-  %r7049 = getelementptr inbounds i8, ptr %r7048, i64 24
-  %r7050 = load ptr, ptr %r7049
-  %r7051 = load ptr, ptr %r7029
-  %r7052 = getelementptr inbounds i8, ptr %r7051, i64 32
-  %r7053 = load ptr, ptr %r7052
-  %r7054 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7047, ptr %r7050, ptr %r7053, ptr @.str_37)
-  store ptr %r7054, ptr %r7055
-  %r7056 = load ptr, ptr %r7055
-  %r7057 = getelementptr inbounds i8, ptr %r7056, i64 16
-  %r7058 = load ptr, ptr %r7057
-  %r7059 = getelementptr inbounds i8, ptr %r7058, i64 16
-  %r7060 = load i64, ptr %r7059
-  %r7061 = add i64 %r7060, 1
-  store i64 %r7061, ptr %r7062
-  %r7063 = load ptr, ptr %r7055
-  %r7064 = getelementptr inbounds i8, ptr %r7063, i64 16
-  %r7065 = load ptr, ptr %r7064
-  %r7066 = call ptr @bs_record_reuse(ptr %r7065, i64 23)
-  %r7067 = load i64, ptr %r7062
-  %r7068 = getelementptr inbounds i8, ptr %r7066, i64 16
-  store i64 %r7067, ptr %r7068
-  %r7069 = load i64, ptr %r7062
-  %r7070 = call ptr @bs_int_to_str(i64 %r7069)
-  %r7071 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7070)
-  %r7072 = call ptr @bs_str_concat(ptr %r7071, ptr @.str_428)
-  %r7073 = load ptr, ptr %r2979
-  %r7074 = getelementptr inbounds i8, ptr %r7073, i64 24
-  %r7075 = load ptr, ptr %r7074
-  %r7076 = call ptr @bs_str_concat(ptr %r7072, ptr %r7075)
-  %r7077 = call ptr @bs_str_concat(ptr %r7076, ptr @.str_47)
-  %r7078 = load ptr, ptr %r7055
-  %r7079 = getelementptr inbounds i8, ptr %r7078, i64 24
-  %r7080 = load ptr, ptr %r7079
-  %r7081 = call ptr @bs_str_concat(ptr %r7077, ptr %r7080)
-  %r7082 = call ptr @bs_str_concat(ptr %r7081, ptr @.str_12)
-  %r7083 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7066, ptr %r7082)
-  store ptr %r7083, ptr %r5
-  %r7084 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7085 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7085)
-  %r7086 = getelementptr inbounds i8, ptr %r7084, i64 16
-  store ptr %r7085, ptr %r7086
-  %r7087 = load i64, ptr %r7062
-  %r7088 = call ptr @bs_int_to_str(i64 %r7087)
-  %r7089 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7088)
-  call void @bs_inc_rc(ptr %r7089)
-  %r7090 = getelementptr inbounds i8, ptr %r7084, i64 24
-  store ptr %r7089, ptr %r7090
-  call void @bs_inc_rc(ptr @.str_14)
-  %r7091 = getelementptr inbounds i8, ptr %r7084, i64 32
-  store ptr @.str_14, ptr %r7091
-  %r7092 = load ptr, ptr %r2877
-  %r7093 = getelementptr inbounds i8, ptr %r7092, i64 40
-  %r7094 = load ptr, ptr %r7093
-  call void @bs_inc_rc(ptr %r7094)
-  %r7095 = getelementptr inbounds i8, ptr %r7084, i64 40
-  store ptr %r7094, ptr %r7095
-  %r7096 = load ptr, ptr %r7055
-  %r7097 = icmp ne ptr %r7096, %r7084
-  br i1 %r7097, label %arc_d_1292, label %arc_s_1293
-arc_d_1292:
-  call void @bs_dec_rc(ptr %r7096)
-  br label %arc_s_1293
-arc_s_1293:
-  %r7098 = load ptr, ptr %r7029
-  %r7099 = icmp ne ptr %r7098, %r7084
-  br i1 %r7099, label %arc_d_1294, label %arc_s_1295
-arc_d_1294:
-  call void @bs_dec_rc(ptr %r7098)
-  br label %arc_s_1295
-arc_s_1295:
-  %r7100 = load ptr, ptr %r2979
-  %r7101 = icmp ne ptr %r7100, %r7084
-  br i1 %r7101, label %arc_d_1296, label %arc_s_1297
-arc_d_1296:
-  call void @bs_dec_rc(ptr %r7100)
-  br label %arc_s_1297
-arc_s_1297:
-  %r7102 = load ptr, ptr %r2877
-  %r7103 = icmp ne ptr %r7102, %r7084
-  br i1 %r7103, label %arc_d_1298, label %arc_s_1299
-arc_d_1298:
-  call void @bs_dec_rc(ptr %r7102)
-  br label %arc_s_1299
-arc_s_1299:
-  %r7104 = load ptr, ptr %r5
-  %r7105 = icmp ne ptr %r7104, %r7084
-  br i1 %r7105, label %arc_d_1300, label %arc_s_1301
-arc_d_1300:
-  call void @bs_dec_rc(ptr %r7104)
-  br label %arc_s_1301
-arc_s_1301:
-  ret ptr %r7084
-if_e_1287:
-  br label %if_x_1288
-if_x_1288:
-  %r7106 = load i64, ptr %r7020
+  %r7106 = load i64, ptr %r7027
   %r7107 = inttoptr i64 %r7106 to ptr
-  %r7108 = load ptr, ptr %r17
-  %r7109 = call i8 @bs_str_eq(ptr %r7108, ptr @.str_183)
-  %r7110 = icmp ne i8 %r7109, 0
-  store i64 0, ptr %r7111
-  br i1 %r7110, label %if_t_1302, label %if_e_1303
-if_t_1302:
-  %r7112 = load ptr, ptr %r5
-  %r7113 = load ptr, ptr %r3
-  %r7114 = getelementptr inbounds i8, ptr %r7113, i64 24
-  %r7115 = load ptr, ptr %r7114
-  %r7116 = getelementptr inbounds i64, ptr %r7115, i64 0
-  %r7117 = load i64, ptr %r7116
-  %r7118 = inttoptr i64 %r7117 to ptr
-  %r7119 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7112, ptr %r7118)
-  store ptr %r7119, ptr %r7120
-  %r7121 = load ptr, ptr %r7120
-  %r7122 = getelementptr inbounds i8, ptr %r7121, i64 16
-  %r7123 = load ptr, ptr %r7122
-  %r7124 = load ptr, ptr %r7120
-  %r7125 = getelementptr inbounds i8, ptr %r7124, i64 24
-  %r7126 = load ptr, ptr %r7125
-  %r7127 = load ptr, ptr %r7120
-  %r7128 = getelementptr inbounds i8, ptr %r7127, i64 32
-  %r7129 = load ptr, ptr %r7128
-  %r7130 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7123, ptr %r7126, ptr %r7129, ptr @.str_14)
-  store ptr %r7130, ptr %r7131
-  %r7132 = load ptr, ptr %r7131
-  %r7133 = getelementptr inbounds i8, ptr %r7132, i64 16
-  %r7134 = load ptr, ptr %r7133
-  %r7135 = getelementptr inbounds i8, ptr %r7134, i64 16
-  %r7136 = load i64, ptr %r7135
-  %r7137 = add i64 %r7136, 1
-  store i64 %r7137, ptr %r7138
-  %r7139 = load ptr, ptr %r7131
-  %r7140 = getelementptr inbounds i8, ptr %r7139, i64 16
+  %r7111 = load ptr, ptr %r17
+  %r7112 = call i8 @bs_str_eq(ptr %r7111, ptr @.str_425)
+  %r7113 = icmp ne i8 %r7112, 0
+  store i1 %r7113, ptr %r7110
+  br i1 %r7113, label %sc_end_1296, label %sc_rhs_1295
+sc_rhs_1295:
+  %r7114 = load ptr, ptr %r17
+  %r7115 = call i8 @bs_str_eq(ptr %r7114, ptr @.str_426)
+  %r7116 = icmp ne i8 %r7115, 0
+  store i1 %r7116, ptr %r7110
+  br label %sc_end_1296
+sc_end_1296:
+  %r7117 = load i1, ptr %r7110
+  store i1 %r7117, ptr %r7109
+  br i1 %r7117, label %sc_end_1298, label %sc_rhs_1297
+sc_rhs_1297:
+  %r7118 = load ptr, ptr %r17
+  %r7119 = call i8 @bs_str_eq(ptr %r7118, ptr @.str_427)
+  %r7120 = icmp ne i8 %r7119, 0
+  store i1 %r7120, ptr %r7109
+  br label %sc_end_1298
+sc_end_1298:
+  %r7121 = load i1, ptr %r7109
+  store i1 %r7121, ptr %r7108
+  br i1 %r7121, label %sc_end_1300, label %sc_rhs_1299
+sc_rhs_1299:
+  %r7122 = load ptr, ptr %r17
+  %r7123 = call i8 @bs_str_eq(ptr %r7122, ptr @.str_342)
+  %r7124 = icmp ne i8 %r7123, 0
+  store i1 %r7124, ptr %r7108
+  br label %sc_end_1300
+sc_end_1300:
+  %r7125 = load i1, ptr %r7108
+  store i64 0, ptr %r7126
+  br i1 %r7125, label %if_t_1301, label %if_e_1302
+if_t_1301:
+  %r7127 = load ptr, ptr %r5
+  %r7128 = load ptr, ptr %r3
+  %r7129 = getelementptr inbounds i8, ptr %r7128, i64 24
+  %r7130 = load ptr, ptr %r7129
+  %r7131 = getelementptr inbounds i64, ptr %r7130, i64 0
+  %r7132 = load i64, ptr %r7131
+  %r7133 = inttoptr i64 %r7132 to ptr
+  %r7134 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7127, ptr %r7133)
+  store ptr %r7134, ptr %r7135
+  %r7136 = load ptr, ptr %r7135
+  %r7137 = getelementptr inbounds i8, ptr %r7136, i64 16
+  %r7138 = load ptr, ptr %r7137
+  %r7139 = load ptr, ptr %r7135
+  %r7140 = getelementptr inbounds i8, ptr %r7139, i64 24
   %r7141 = load ptr, ptr %r7140
-  %r7142 = call ptr @bs_record_reuse(ptr %r7141, i64 23)
-  %r7143 = load i64, ptr %r7138
-  %r7144 = getelementptr inbounds i8, ptr %r7142, i64 16
-  store i64 %r7143, ptr %r7144
-  %r7145 = load i64, ptr %r7138
-  %r7146 = call ptr @bs_int_to_str(i64 %r7145)
-  %r7147 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7146)
-  %r7148 = call ptr @bs_str_concat(ptr %r7147, ptr @.str_429)
-  %r7149 = load ptr, ptr %r2979
-  %r7150 = getelementptr inbounds i8, ptr %r7149, i64 24
-  %r7151 = load ptr, ptr %r7150
-  %r7152 = call ptr @bs_str_concat(ptr %r7148, ptr %r7151)
-  %r7153 = call ptr @bs_str_concat(ptr %r7152, ptr @.str_71)
-  %r7154 = load ptr, ptr %r7131
-  %r7155 = getelementptr inbounds i8, ptr %r7154, i64 24
-  %r7156 = load ptr, ptr %r7155
-  %r7157 = call ptr @bs_str_concat(ptr %r7153, ptr %r7156)
-  %r7158 = call ptr @bs_str_concat(ptr %r7157, ptr @.str_12)
-  %r7159 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7142, ptr %r7158)
-  store ptr %r7159, ptr %r5
-  %r7160 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7161 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7161)
-  %r7162 = getelementptr inbounds i8, ptr %r7160, i64 16
-  store ptr %r7161, ptr %r7162
-  %r7163 = load i64, ptr %r7138
-  %r7164 = call ptr @bs_int_to_str(i64 %r7163)
-  %r7165 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7164)
-  call void @bs_inc_rc(ptr %r7165)
-  %r7166 = getelementptr inbounds i8, ptr %r7160, i64 24
-  store ptr %r7165, ptr %r7166
-  call void @bs_inc_rc(ptr @.str_14)
-  %r7167 = getelementptr inbounds i8, ptr %r7160, i64 32
-  store ptr @.str_14, ptr %r7167
-  %r7168 = load ptr, ptr %r2877
-  %r7169 = getelementptr inbounds i8, ptr %r7168, i64 40
-  %r7170 = load ptr, ptr %r7169
-  call void @bs_inc_rc(ptr %r7170)
-  %r7171 = getelementptr inbounds i8, ptr %r7160, i64 40
-  store ptr %r7170, ptr %r7171
-  %r7172 = load ptr, ptr %r7131
-  %r7173 = icmp ne ptr %r7172, %r7160
-  br i1 %r7173, label %arc_d_1305, label %arc_s_1306
-arc_d_1305:
-  call void @bs_dec_rc(ptr %r7172)
-  br label %arc_s_1306
-arc_s_1306:
-  %r7174 = load ptr, ptr %r7120
-  %r7175 = icmp ne ptr %r7174, %r7160
-  br i1 %r7175, label %arc_d_1307, label %arc_s_1308
-arc_d_1307:
-  call void @bs_dec_rc(ptr %r7174)
-  br label %arc_s_1308
-arc_s_1308:
-  %r7176 = load ptr, ptr %r2979
-  %r7177 = icmp ne ptr %r7176, %r7160
-  br i1 %r7177, label %arc_d_1309, label %arc_s_1310
-arc_d_1309:
-  call void @bs_dec_rc(ptr %r7176)
-  br label %arc_s_1310
-arc_s_1310:
-  %r7178 = load ptr, ptr %r2877
-  %r7179 = icmp ne ptr %r7178, %r7160
-  br i1 %r7179, label %arc_d_1311, label %arc_s_1312
+  %r7142 = load ptr, ptr %r7135
+  %r7143 = getelementptr inbounds i8, ptr %r7142, i64 32
+  %r7144 = load ptr, ptr %r7143
+  %r7145 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7138, ptr %r7141, ptr %r7144, ptr @.str_14)
+  store ptr %r7145, ptr %r7146
+  %r7147 = load ptr, ptr %r17
+  store i64 0, ptr %r7148
+  %r7149 = call i8 @bs_str_eq(ptr %r7147, ptr @.str_425)
+  %r7150 = icmp ne i8 %r7149, 0
+  br i1 %r7150, label %m_arm_1305, label %m_next_1306
+m_arm_1305:
+  %r7151 = ptrtoint ptr @.str_428 to i64
+  store i64 %r7151, ptr %r7148
+  br label %m_end_1304
+m_next_1306:
+  %r7152 = call i8 @bs_str_eq(ptr %r7147, ptr @.str_426)
+  %r7153 = icmp ne i8 %r7152, 0
+  br i1 %r7153, label %m_arm_1307, label %m_next_1308
+m_arm_1307:
+  %r7154 = ptrtoint ptr @.str_429 to i64
+  store i64 %r7154, ptr %r7148
+  br label %m_end_1304
+m_next_1308:
+  %r7155 = call i8 @bs_str_eq(ptr %r7147, ptr @.str_427)
+  %r7156 = icmp ne i8 %r7155, 0
+  br i1 %r7156, label %m_arm_1309, label %m_next_1310
+m_arm_1309:
+  %r7157 = ptrtoint ptr @.str_430 to i64
+  store i64 %r7157, ptr %r7148
+  br label %m_end_1304
+m_next_1310:
+  %r7158 = ptrtoint ptr @.str_431 to i64
+  store i64 %r7158, ptr %r7148
+  br label %m_end_1304
+m_end_1304:
+  %r7159 = load i64, ptr %r7148
+  %r7160 = inttoptr i64 %r7159 to ptr
+  store ptr %r7160, ptr %r7161
+  call void @bs_inc_rc(ptr %r7160)
+  %r7162 = load ptr, ptr %r7146
+  %r7163 = getelementptr inbounds i8, ptr %r7162, i64 16
+  %r7164 = load ptr, ptr %r7163
+  %r7165 = getelementptr inbounds i8, ptr %r7164, i64 16
+  %r7166 = load i64, ptr %r7165
+  %r7167 = add i64 %r7166, 1
+  store i64 %r7167, ptr %r7168
+  %r7169 = load ptr, ptr %r7146
+  %r7170 = getelementptr inbounds i8, ptr %r7169, i64 16
+  %r7171 = load ptr, ptr %r7170
+  %r7172 = getelementptr inbounds i8, ptr %r7171, i64 16
+  %r7173 = load i64, ptr %r7172
+  %r7174 = add i64 %r7173, 2
+  store i64 %r7174, ptr %r7175
+  %r7176 = load ptr, ptr %r7146
+  %r7177 = getelementptr inbounds i8, ptr %r7176, i64 16
+  %r7178 = load ptr, ptr %r7177
+  %r7179 = call ptr @bs_record_reuse(ptr %r7178, i64 23)
+  %r7180 = load i64, ptr %r7175
+  %r7181 = getelementptr inbounds i8, ptr %r7179, i64 16
+  store i64 %r7180, ptr %r7181
+  call void @bs_inc_rc(ptr %r7179)
+  store ptr %r7179, ptr %r5
+  %r7182 = load ptr, ptr %r5
+  %r7183 = load i64, ptr %r7168
+  %r7184 = call ptr @bs_int_to_str(i64 %r7183)
+  %r7185 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7184)
+  %r7186 = call ptr @bs_str_concat(ptr %r7185, ptr @.str_174)
+  %r7187 = load ptr, ptr %r7161
+  %r7188 = call ptr @bs_str_concat(ptr %r7186, ptr %r7187)
+  %r7189 = call ptr @bs_str_concat(ptr %r7188, ptr @.str_175)
+  %r7190 = load ptr, ptr %r2979
+  %r7191 = getelementptr inbounds i8, ptr %r7190, i64 24
+  %r7192 = load ptr, ptr %r7191
+  %r7193 = call ptr @bs_str_concat(ptr %r7189, ptr %r7192)
+  %r7194 = call ptr @bs_str_concat(ptr %r7193, ptr @.str_71)
+  %r7195 = load ptr, ptr %r7146
+  %r7196 = getelementptr inbounds i8, ptr %r7195, i64 24
+  %r7197 = load ptr, ptr %r7196
+  %r7198 = call ptr @bs_str_concat(ptr %r7194, ptr %r7197)
+  %r7199 = call ptr @bs_str_concat(ptr %r7198, ptr @.str_12)
+  %r7200 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7182, ptr %r7199)
+  store ptr %r7200, ptr %r5
+  %r7201 = load ptr, ptr %r5
+  %r7202 = load i64, ptr %r7175
+  %r7203 = call ptr @bs_int_to_str(i64 %r7202)
+  %r7204 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7203)
+  %r7205 = call ptr @bs_str_concat(ptr %r7204, ptr @.str_72)
+  %r7206 = load i64, ptr %r7168
+  %r7207 = call ptr @bs_int_to_str(i64 %r7206)
+  %r7208 = call ptr @bs_str_concat(ptr %r7205, ptr %r7207)
+  %r7209 = call ptr @bs_str_concat(ptr %r7208, ptr @.str_73)
+  %r7210 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7201, ptr %r7209)
+  store ptr %r7210, ptr %r5
+  %r7211 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7212 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7212)
+  %r7213 = getelementptr inbounds i8, ptr %r7211, i64 16
+  store ptr %r7212, ptr %r7213
+  %r7214 = load i64, ptr %r7175
+  %r7215 = call ptr @bs_int_to_str(i64 %r7214)
+  %r7216 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7215)
+  call void @bs_inc_rc(ptr %r7216)
+  %r7217 = getelementptr inbounds i8, ptr %r7211, i64 24
+  store ptr %r7216, ptr %r7217
+  call void @bs_inc_rc(ptr @.str_48)
+  %r7218 = getelementptr inbounds i8, ptr %r7211, i64 32
+  store ptr @.str_48, ptr %r7218
+  call void @bs_inc_rc(ptr @.str_74)
+  %r7219 = getelementptr inbounds i8, ptr %r7211, i64 40
+  store ptr @.str_74, ptr %r7219
+  %r7220 = load ptr, ptr %r7161
+  %r7221 = icmp ne ptr %r7220, %r7211
+  br i1 %r7221, label %arc_d_1311, label %arc_s_1312
 arc_d_1311:
-  call void @bs_dec_rc(ptr %r7178)
+  call void @bs_dec_rc(ptr %r7220)
   br label %arc_s_1312
 arc_s_1312:
-  %r7180 = load ptr, ptr %r5
-  %r7181 = icmp ne ptr %r7180, %r7160
-  br i1 %r7181, label %arc_d_1313, label %arc_s_1314
+  %r7222 = load ptr, ptr %r7146
+  %r7223 = icmp ne ptr %r7222, %r7211
+  br i1 %r7223, label %arc_d_1313, label %arc_s_1314
 arc_d_1313:
-  call void @bs_dec_rc(ptr %r7180)
+  call void @bs_dec_rc(ptr %r7222)
   br label %arc_s_1314
 arc_s_1314:
-  ret ptr %r7160
-if_e_1303:
-  br label %if_x_1304
-if_x_1304:
-  %r7182 = load i64, ptr %r7111
-  %r7183 = inttoptr i64 %r7182 to ptr
-  %r7184 = load ptr, ptr %r17
-  %r7185 = call i8 @bs_str_eq(ptr %r7184, ptr @.str_430)
-  %r7186 = icmp ne i8 %r7185, 0
-  store i64 0, ptr %r7187
-  br i1 %r7186, label %if_t_1315, label %if_e_1316
-if_t_1315:
-  %r7188 = load ptr, ptr %r5
-  %r7189 = load ptr, ptr %r3
-  %r7190 = getelementptr inbounds i8, ptr %r7189, i64 24
-  %r7191 = load ptr, ptr %r7190
-  %r7192 = getelementptr inbounds i64, ptr %r7191, i64 0
-  %r7193 = load i64, ptr %r7192
-  %r7194 = inttoptr i64 %r7193 to ptr
-  %r7195 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7188, ptr %r7194)
-  store ptr %r7195, ptr %r7196
-  %r7197 = load ptr, ptr %r7196
-  %r7198 = getelementptr inbounds i8, ptr %r7197, i64 16
-  %r7199 = load ptr, ptr %r7198
-  %r7200 = load ptr, ptr %r7196
-  %r7201 = getelementptr inbounds i8, ptr %r7200, i64 24
-  %r7202 = load ptr, ptr %r7201
-  %r7203 = load ptr, ptr %r7196
-  %r7204 = getelementptr inbounds i8, ptr %r7203, i64 32
-  %r7205 = load ptr, ptr %r7204
-  %r7206 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7199, ptr %r7202, ptr %r7205, ptr @.str_14)
-  store ptr %r7206, ptr %r7207
-  %r7208 = load ptr, ptr %r7207
-  %r7209 = getelementptr inbounds i8, ptr %r7208, i64 16
-  %r7210 = load ptr, ptr %r7209
-  %r7211 = load ptr, ptr %r3
-  %r7212 = getelementptr inbounds i8, ptr %r7211, i64 24
-  %r7213 = load ptr, ptr %r7212
-  %r7214 = getelementptr inbounds i64, ptr %r7213, i64 1
-  %r7215 = load i64, ptr %r7214
-  %r7216 = inttoptr i64 %r7215 to ptr
-  %r7217 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7210, ptr %r7216)
-  store ptr %r7217, ptr %r7218
-  %r7219 = load ptr, ptr %r7218
-  %r7220 = getelementptr inbounds i8, ptr %r7219, i64 16
-  %r7221 = load ptr, ptr %r7220
-  %r7222 = load ptr, ptr %r7218
-  %r7223 = getelementptr inbounds i8, ptr %r7222, i64 24
-  %r7224 = load ptr, ptr %r7223
-  %r7225 = load ptr, ptr %r7218
-  %r7226 = getelementptr inbounds i8, ptr %r7225, i64 32
-  %r7227 = load ptr, ptr %r7226
-  %r7228 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7221, ptr %r7224, ptr %r7227, ptr @.str_37)
-  store ptr %r7228, ptr %r7229
-  %r7230 = load ptr, ptr %r7229
-  %r7231 = getelementptr inbounds i8, ptr %r7230, i64 16
-  %r7232 = load ptr, ptr %r7231
-  %r7233 = getelementptr inbounds i8, ptr %r7232, i64 16
-  %r7234 = load i64, ptr %r7233
-  %r7235 = add i64 %r7234, 1
-  store i64 %r7235, ptr %r7236
-  %r7237 = load ptr, ptr %r7229
-  %r7238 = getelementptr inbounds i8, ptr %r7237, i64 16
-  %r7239 = load ptr, ptr %r7238
-  %r7240 = call ptr @bs_record_reuse(ptr %r7239, i64 23)
-  %r7241 = load i64, ptr %r7236
-  %r7242 = getelementptr inbounds i8, ptr %r7240, i64 16
-  store i64 %r7241, ptr %r7242
-  %r7243 = load i64, ptr %r7236
-  %r7244 = call ptr @bs_int_to_str(i64 %r7243)
-  %r7245 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7244)
-  %r7246 = call ptr @bs_str_concat(ptr %r7245, ptr @.str_431)
-  %r7247 = load ptr, ptr %r2979
-  %r7248 = getelementptr inbounds i8, ptr %r7247, i64 24
-  %r7249 = load ptr, ptr %r7248
-  %r7250 = call ptr @bs_str_concat(ptr %r7246, ptr %r7249)
-  %r7251 = call ptr @bs_str_concat(ptr %r7250, ptr @.str_71)
-  %r7252 = load ptr, ptr %r7207
-  %r7253 = getelementptr inbounds i8, ptr %r7252, i64 24
-  %r7254 = load ptr, ptr %r7253
-  %r7255 = call ptr @bs_str_concat(ptr %r7251, ptr %r7254)
-  %r7256 = call ptr @bs_str_concat(ptr %r7255, ptr @.str_47)
-  %r7257 = load ptr, ptr %r7229
-  %r7258 = getelementptr inbounds i8, ptr %r7257, i64 24
+  %r7224 = load ptr, ptr %r7135
+  %r7225 = icmp ne ptr %r7224, %r7211
+  br i1 %r7225, label %arc_d_1315, label %arc_s_1316
+arc_d_1315:
+  call void @bs_dec_rc(ptr %r7224)
+  br label %arc_s_1316
+arc_s_1316:
+  %r7226 = load ptr, ptr %r2979
+  %r7227 = icmp ne ptr %r7226, %r7211
+  br i1 %r7227, label %arc_d_1317, label %arc_s_1318
+arc_d_1317:
+  call void @bs_dec_rc(ptr %r7226)
+  br label %arc_s_1318
+arc_s_1318:
+  %r7228 = load ptr, ptr %r2877
+  %r7229 = icmp ne ptr %r7228, %r7211
+  br i1 %r7229, label %arc_d_1319, label %arc_s_1320
+arc_d_1319:
+  call void @bs_dec_rc(ptr %r7228)
+  br label %arc_s_1320
+arc_s_1320:
+  %r7230 = load ptr, ptr %r5
+  %r7231 = icmp ne ptr %r7230, %r7211
+  br i1 %r7231, label %arc_d_1321, label %arc_s_1322
+arc_d_1321:
+  call void @bs_dec_rc(ptr %r7230)
+  br label %arc_s_1322
+arc_s_1322:
+  ret ptr %r7211
+if_e_1302:
+  br label %if_x_1303
+if_x_1303:
+  %r7232 = load i64, ptr %r7126
+  %r7233 = inttoptr i64 %r7232 to ptr
+  %r7236 = load ptr, ptr %r17
+  %r7237 = call i8 @bs_str_eq(ptr %r7236, ptr @.str_432)
+  %r7238 = icmp ne i8 %r7237, 0
+  store i1 %r7238, ptr %r7235
+  br i1 %r7238, label %sc_end_1324, label %sc_rhs_1323
+sc_rhs_1323:
+  %r7239 = load ptr, ptr %r17
+  %r7240 = call i8 @bs_str_eq(ptr %r7239, ptr @.str_433)
+  %r7241 = icmp ne i8 %r7240, 0
+  store i1 %r7241, ptr %r7235
+  br label %sc_end_1324
+sc_end_1324:
+  %r7242 = load i1, ptr %r7235
+  store i1 %r7242, ptr %r7234
+  br i1 %r7242, label %sc_end_1326, label %sc_rhs_1325
+sc_rhs_1325:
+  %r7243 = load ptr, ptr %r17
+  %r7244 = call i8 @bs_str_eq(ptr %r7243, ptr @.str_233)
+  %r7245 = icmp ne i8 %r7244, 0
+  store i1 %r7245, ptr %r7234
+  br label %sc_end_1326
+sc_end_1326:
+  %r7246 = load i1, ptr %r7234
+  store i64 0, ptr %r7247
+  br i1 %r7246, label %if_t_1327, label %if_e_1328
+if_t_1327:
+  %r7248 = load ptr, ptr %r5
+  %r7249 = load ptr, ptr %r3
+  %r7250 = getelementptr inbounds i8, ptr %r7249, i64 24
+  %r7251 = load ptr, ptr %r7250
+  %r7252 = getelementptr inbounds i64, ptr %r7251, i64 0
+  %r7253 = load i64, ptr %r7252
+  %r7254 = inttoptr i64 %r7253 to ptr
+  %r7255 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7248, ptr %r7254)
+  store ptr %r7255, ptr %r7256
+  %r7257 = load ptr, ptr %r7256
+  %r7258 = getelementptr inbounds i8, ptr %r7257, i64 16
   %r7259 = load ptr, ptr %r7258
-  %r7260 = call ptr @bs_str_concat(ptr %r7256, ptr %r7259)
-  %r7261 = call ptr @bs_str_concat(ptr %r7260, ptr @.str_12)
-  %r7262 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7240, ptr %r7261)
-  store ptr %r7262, ptr %r5
-  %r7263 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7264 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7264)
-  %r7265 = getelementptr inbounds i8, ptr %r7263, i64 16
-  store ptr %r7264, ptr %r7265
-  %r7266 = load i64, ptr %r7236
-  %r7267 = call ptr @bs_int_to_str(i64 %r7266)
-  %r7268 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7267)
-  call void @bs_inc_rc(ptr %r7268)
-  %r7269 = getelementptr inbounds i8, ptr %r7263, i64 24
-  store ptr %r7268, ptr %r7269
-  call void @bs_inc_rc(ptr @.str_37)
-  %r7270 = getelementptr inbounds i8, ptr %r7263, i64 32
-  store ptr @.str_37, ptr %r7270
-  call void @bs_inc_rc(ptr @.str_57)
-  %r7271 = getelementptr inbounds i8, ptr %r7263, i64 40
-  store ptr @.str_57, ptr %r7271
-  %r7272 = load ptr, ptr %r7229
-  %r7273 = icmp ne ptr %r7272, %r7263
-  br i1 %r7273, label %arc_d_1318, label %arc_s_1319
-arc_d_1318:
-  call void @bs_dec_rc(ptr %r7272)
-  br label %arc_s_1319
-arc_s_1319:
-  %r7274 = load ptr, ptr %r7218
-  %r7275 = icmp ne ptr %r7274, %r7263
-  br i1 %r7275, label %arc_d_1320, label %arc_s_1321
-arc_d_1320:
-  call void @bs_dec_rc(ptr %r7274)
-  br label %arc_s_1321
-arc_s_1321:
-  %r7276 = load ptr, ptr %r7207
-  %r7277 = icmp ne ptr %r7276, %r7263
-  br i1 %r7277, label %arc_d_1322, label %arc_s_1323
-arc_d_1322:
-  call void @bs_dec_rc(ptr %r7276)
-  br label %arc_s_1323
-arc_s_1323:
-  %r7278 = load ptr, ptr %r7196
-  %r7279 = icmp ne ptr %r7278, %r7263
-  br i1 %r7279, label %arc_d_1324, label %arc_s_1325
-arc_d_1324:
-  call void @bs_dec_rc(ptr %r7278)
-  br label %arc_s_1325
-arc_s_1325:
-  %r7280 = load ptr, ptr %r2979
-  %r7281 = icmp ne ptr %r7280, %r7263
-  br i1 %r7281, label %arc_d_1326, label %arc_s_1327
-arc_d_1326:
-  call void @bs_dec_rc(ptr %r7280)
-  br label %arc_s_1327
-arc_s_1327:
-  %r7282 = load ptr, ptr %r2877
-  %r7283 = icmp ne ptr %r7282, %r7263
-  br i1 %r7283, label %arc_d_1328, label %arc_s_1329
-arc_d_1328:
-  call void @bs_dec_rc(ptr %r7282)
-  br label %arc_s_1329
-arc_s_1329:
-  %r7284 = load ptr, ptr %r5
-  %r7285 = icmp ne ptr %r7284, %r7263
-  br i1 %r7285, label %arc_d_1330, label %arc_s_1331
-arc_d_1330:
-  call void @bs_dec_rc(ptr %r7284)
-  br label %arc_s_1331
-arc_s_1331:
-  ret ptr %r7263
-if_e_1316:
-  br label %if_x_1317
-if_x_1317:
-  %r7286 = load i64, ptr %r7187
-  %r7287 = inttoptr i64 %r7286 to ptr
-  %r7288 = load ptr, ptr %r17
-  %r7289 = call i8 @bs_str_eq(ptr %r7288, ptr @.str_432)
-  %r7290 = icmp ne i8 %r7289, 0
-  store i64 0, ptr %r7291
-  br i1 %r7290, label %if_t_1332, label %if_e_1333
-if_t_1332:
-  %r7292 = load ptr, ptr %r5
-  %r7293 = load ptr, ptr %r3
-  %r7294 = getelementptr inbounds i8, ptr %r7293, i64 24
+  %r7260 = load ptr, ptr %r7256
+  %r7261 = getelementptr inbounds i8, ptr %r7260, i64 24
+  %r7262 = load ptr, ptr %r7261
+  %r7263 = load ptr, ptr %r7256
+  %r7264 = getelementptr inbounds i8, ptr %r7263, i64 32
+  %r7265 = load ptr, ptr %r7264
+  %r7266 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7259, ptr %r7262, ptr %r7265, ptr @.str_14)
+  store ptr %r7266, ptr %r7267
+  %r7268 = load ptr, ptr %r17
+  store i64 0, ptr %r7269
+  %r7270 = call i8 @bs_str_eq(ptr %r7268, ptr @.str_432)
+  %r7271 = icmp ne i8 %r7270, 0
+  br i1 %r7271, label %m_arm_1331, label %m_next_1332
+m_arm_1331:
+  %r7272 = ptrtoint ptr @.str_434 to i64
+  store i64 %r7272, ptr %r7269
+  br label %m_end_1330
+m_next_1332:
+  %r7273 = call i8 @bs_str_eq(ptr %r7268, ptr @.str_433)
+  %r7274 = icmp ne i8 %r7273, 0
+  br i1 %r7274, label %m_arm_1333, label %m_next_1334
+m_arm_1333:
+  %r7275 = ptrtoint ptr @.str_435 to i64
+  store i64 %r7275, ptr %r7269
+  br label %m_end_1330
+m_next_1334:
+  %r7276 = ptrtoint ptr @.str_436 to i64
+  store i64 %r7276, ptr %r7269
+  br label %m_end_1330
+m_end_1330:
+  %r7277 = load i64, ptr %r7269
+  %r7278 = inttoptr i64 %r7277 to ptr
+  store ptr %r7278, ptr %r7279
+  call void @bs_inc_rc(ptr %r7278)
+  %r7280 = load ptr, ptr %r17
+  %r7281 = call i8 @bs_str_eq(ptr %r7280, ptr @.str_432)
+  %r7282 = icmp ne i8 %r7281, 0
+  store i64 0, ptr %r7283
+  br i1 %r7282, label %if_t_1335, label %if_e_1336
+if_t_1335:
+  %r7284 = ptrtoint ptr @.str_164 to i64
+  store i64 %r7284, ptr %r7283
+  br label %if_x_1337
+if_e_1336:
+  %r7285 = load ptr, ptr %r17
+  %r7286 = call i8 @bs_str_eq(ptr %r7285, ptr @.str_433)
+  %r7287 = icmp ne i8 %r7286, 0
+  store i64 0, ptr %r7288
+  br i1 %r7287, label %if_t_1338, label %if_e_1339
+if_t_1338:
+  %r7289 = ptrtoint ptr @.str_60 to i64
+  store i64 %r7289, ptr %r7288
+  br label %if_x_1340
+if_e_1339:
+  %r7290 = load ptr, ptr %r2877
+  %r7291 = getelementptr inbounds i8, ptr %r7290, i64 40
+  %r7292 = load ptr, ptr %r7291
+  %r7293 = call ptr @bs_fn_core_llvm_ir_bs_map_val_ty(ptr %r7292)
+  store ptr %r7293, ptr %r7294
   %r7295 = load ptr, ptr %r7294
-  %r7296 = getelementptr inbounds i64, ptr %r7295, i64 0
-  %r7297 = load i64, ptr %r7296
-  %r7298 = inttoptr i64 %r7297 to ptr
-  %r7299 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7292, ptr %r7298)
-  store ptr %r7299, ptr %r7300
-  %r7301 = load ptr, ptr %r7300
-  %r7302 = getelementptr inbounds i8, ptr %r7301, i64 16
-  %r7303 = load ptr, ptr %r7302
-  %r7304 = load ptr, ptr %r7300
-  %r7305 = getelementptr inbounds i8, ptr %r7304, i64 24
-  %r7306 = load ptr, ptr %r7305
-  %r7307 = load ptr, ptr %r7300
-  %r7308 = getelementptr inbounds i8, ptr %r7307, i64 32
-  %r7309 = load ptr, ptr %r7308
-  %r7310 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7303, ptr %r7306, ptr %r7309, ptr @.str_37)
-  store ptr %r7310, ptr %r7311
-  %r7312 = load ptr, ptr %r7311
-  %r7313 = getelementptr inbounds i8, ptr %r7312, i64 16
-  %r7314 = load ptr, ptr %r7313
-  %r7315 = load ptr, ptr %r3
-  %r7316 = getelementptr inbounds i8, ptr %r7315, i64 24
-  %r7317 = load ptr, ptr %r7316
-  %r7318 = getelementptr inbounds i64, ptr %r7317, i64 1
-  %r7319 = load i64, ptr %r7318
-  %r7320 = inttoptr i64 %r7319 to ptr
-  %r7321 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7314, ptr %r7320)
-  store ptr %r7321, ptr %r7322
-  %r7323 = load ptr, ptr %r7322
-  %r7324 = getelementptr inbounds i8, ptr %r7323, i64 16
-  %r7325 = load ptr, ptr %r7324
-  %r7326 = load ptr, ptr %r7322
-  %r7327 = getelementptr inbounds i8, ptr %r7326, i64 24
-  %r7328 = load ptr, ptr %r7327
-  %r7329 = load ptr, ptr %r7322
-  %r7330 = getelementptr inbounds i8, ptr %r7329, i64 32
-  %r7331 = load ptr, ptr %r7330
-  %r7332 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7325, ptr %r7328, ptr %r7331, ptr @.str_37)
-  store ptr %r7332, ptr %r7333
-  %r7334 = load ptr, ptr %r7333
-  %r7335 = getelementptr inbounds i8, ptr %r7334, i64 16
-  %r7336 = load ptr, ptr %r7335
-  %r7337 = load ptr, ptr %r3
-  %r7338 = getelementptr inbounds i8, ptr %r7337, i64 24
-  %r7339 = load ptr, ptr %r7338
-  %r7340 = getelementptr inbounds i64, ptr %r7339, i64 2
-  %r7341 = load i64, ptr %r7340
-  %r7342 = inttoptr i64 %r7341 to ptr
-  %r7343 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7336, ptr %r7342)
-  store ptr %r7343, ptr %r7344
-  %r7345 = load ptr, ptr %r7344
-  %r7346 = getelementptr inbounds i8, ptr %r7345, i64 16
-  %r7347 = load ptr, ptr %r7346
-  %r7348 = load ptr, ptr %r7344
-  %r7349 = getelementptr inbounds i8, ptr %r7348, i64 24
-  %r7350 = load ptr, ptr %r7349
-  %r7351 = load ptr, ptr %r7344
-  %r7352 = getelementptr inbounds i8, ptr %r7351, i64 32
-  %r7353 = load ptr, ptr %r7352
-  %r7354 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7347, ptr %r7350, ptr %r7353, ptr @.str_37)
-  store ptr %r7354, ptr %r7355
-  %r7356 = load ptr, ptr %r7355
-  %r7357 = getelementptr inbounds i8, ptr %r7356, i64 16
-  %r7358 = load ptr, ptr %r7357
-  %r7359 = getelementptr inbounds i8, ptr %r7358, i64 16
-  %r7360 = load i64, ptr %r7359
-  %r7361 = add i64 %r7360, 1
-  store i64 %r7361, ptr %r7362
-  %r7363 = load ptr, ptr %r7355
-  %r7364 = getelementptr inbounds i8, ptr %r7363, i64 16
-  %r7365 = load ptr, ptr %r7364
-  %r7366 = call ptr @bs_record_reuse(ptr %r7365, i64 23)
-  %r7367 = load i64, ptr %r7362
-  %r7368 = getelementptr inbounds i8, ptr %r7366, i64 16
-  store i64 %r7367, ptr %r7368
-  %r7369 = load i64, ptr %r7362
-  %r7370 = call ptr @bs_int_to_str(i64 %r7369)
-  %r7371 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7370)
-  %r7372 = call ptr @bs_str_concat(ptr %r7371, ptr @.str_433)
-  %r7373 = load ptr, ptr %r2979
-  %r7374 = getelementptr inbounds i8, ptr %r7373, i64 24
-  %r7375 = load ptr, ptr %r7374
-  %r7376 = call ptr @bs_str_concat(ptr %r7372, ptr %r7375)
-  %r7377 = call ptr @bs_str_concat(ptr %r7376, ptr @.str_47)
-  %r7378 = load ptr, ptr %r7311
-  %r7379 = getelementptr inbounds i8, ptr %r7378, i64 24
-  %r7380 = load ptr, ptr %r7379
-  %r7381 = call ptr @bs_str_concat(ptr %r7377, ptr %r7380)
-  %r7382 = call ptr @bs_str_concat(ptr %r7381, ptr @.str_47)
-  %r7383 = load ptr, ptr %r7333
-  %r7384 = getelementptr inbounds i8, ptr %r7383, i64 24
-  %r7385 = load ptr, ptr %r7384
-  %r7386 = call ptr @bs_str_concat(ptr %r7382, ptr %r7385)
-  %r7387 = call ptr @bs_str_concat(ptr %r7386, ptr @.str_47)
-  %r7388 = load ptr, ptr %r7355
-  %r7389 = getelementptr inbounds i8, ptr %r7388, i64 24
-  %r7390 = load ptr, ptr %r7389
-  %r7391 = call ptr @bs_str_concat(ptr %r7387, ptr %r7390)
-  %r7392 = call ptr @bs_str_concat(ptr %r7391, ptr @.str_12)
-  %r7393 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7366, ptr %r7392)
-  store ptr %r7393, ptr %r5
-  %r7394 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7395 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7395)
-  %r7396 = getelementptr inbounds i8, ptr %r7394, i64 16
-  store ptr %r7395, ptr %r7396
-  %r7397 = load i64, ptr %r7362
-  %r7398 = call ptr @bs_int_to_str(i64 %r7397)
-  %r7399 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7398)
-  call void @bs_inc_rc(ptr %r7399)
-  %r7400 = getelementptr inbounds i8, ptr %r7394, i64 24
-  store ptr %r7399, ptr %r7400
-  call void @bs_inc_rc(ptr @.str_37)
-  %r7401 = getelementptr inbounds i8, ptr %r7394, i64 32
-  store ptr @.str_37, ptr %r7401
-  call void @bs_inc_rc(ptr @.str_57)
-  %r7402 = getelementptr inbounds i8, ptr %r7394, i64 40
-  store ptr @.str_57, ptr %r7402
-  %r7403 = load ptr, ptr %r7355
-  %r7404 = icmp ne ptr %r7403, %r7394
-  br i1 %r7404, label %arc_d_1335, label %arc_s_1336
-arc_d_1335:
-  call void @bs_dec_rc(ptr %r7403)
-  br label %arc_s_1336
-arc_s_1336:
-  %r7405 = load ptr, ptr %r7344
-  %r7406 = icmp ne ptr %r7405, %r7394
-  br i1 %r7406, label %arc_d_1337, label %arc_s_1338
-arc_d_1337:
-  call void @bs_dec_rc(ptr %r7405)
-  br label %arc_s_1338
-arc_s_1338:
-  %r7407 = load ptr, ptr %r7333
-  %r7408 = icmp ne ptr %r7407, %r7394
-  br i1 %r7408, label %arc_d_1339, label %arc_s_1340
-arc_d_1339:
-  call void @bs_dec_rc(ptr %r7407)
-  br label %arc_s_1340
-arc_s_1340:
-  %r7409 = load ptr, ptr %r7322
-  %r7410 = icmp ne ptr %r7409, %r7394
-  br i1 %r7410, label %arc_d_1341, label %arc_s_1342
+  %r7296 = call ptr @bs_str_concat(ptr @.str_61, ptr %r7295)
+  %r7297 = call ptr @bs_str_concat(ptr %r7296, ptr @.str_56)
+  %r7298 = load ptr, ptr %r7294
+  %r7299 = icmp ne ptr %r7298, %r7297
+  br i1 %r7299, label %arc_d_1341, label %arc_s_1342
 arc_d_1341:
-  call void @bs_dec_rc(ptr %r7409)
+  call void @bs_dec_rc(ptr %r7298)
   br label %arc_s_1342
 arc_s_1342:
-  %r7411 = load ptr, ptr %r7311
-  %r7412 = icmp ne ptr %r7411, %r7394
-  br i1 %r7412, label %arc_d_1343, label %arc_s_1344
+  %r7300 = ptrtoint ptr %r7297 to i64
+  store i64 %r7300, ptr %r7288
+  br label %if_x_1340
+if_x_1340:
+  %r7301 = load i64, ptr %r7288
+  %r7302 = inttoptr i64 %r7301 to ptr
+  call void @bs_inc_rc(ptr %r7302)
+  %r7303 = ptrtoint ptr %r7302 to i64
+  store i64 %r7303, ptr %r7283
+  br label %if_x_1337
+if_x_1337:
+  %r7304 = load i64, ptr %r7283
+  %r7305 = inttoptr i64 %r7304 to ptr
+  store ptr %r7305, ptr %r7306
+  call void @bs_inc_rc(ptr %r7305)
+  %r7307 = load ptr, ptr %r7267
+  %r7308 = getelementptr inbounds i8, ptr %r7307, i64 16
+  %r7309 = load ptr, ptr %r7308
+  %r7310 = getelementptr inbounds i8, ptr %r7309, i64 16
+  %r7311 = load i64, ptr %r7310
+  %r7312 = add i64 %r7311, 1
+  store i64 %r7312, ptr %r7313
+  %r7314 = load ptr, ptr %r7267
+  %r7315 = getelementptr inbounds i8, ptr %r7314, i64 16
+  %r7316 = load ptr, ptr %r7315
+  %r7317 = call ptr @bs_record_reuse(ptr %r7316, i64 23)
+  %r7318 = load i64, ptr %r7313
+  %r7319 = getelementptr inbounds i8, ptr %r7317, i64 16
+  store i64 %r7318, ptr %r7319
+  %r7320 = load i64, ptr %r7313
+  %r7321 = call ptr @bs_int_to_str(i64 %r7320)
+  %r7322 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7321)
+  %r7323 = call ptr @bs_str_concat(ptr %r7322, ptr @.str_193)
+  %r7324 = load ptr, ptr %r7279
+  %r7325 = call ptr @bs_str_concat(ptr %r7323, ptr %r7324)
+  %r7326 = call ptr @bs_str_concat(ptr %r7325, ptr @.str_175)
+  %r7327 = load ptr, ptr %r2979
+  %r7328 = getelementptr inbounds i8, ptr %r7327, i64 24
+  %r7329 = load ptr, ptr %r7328
+  %r7330 = call ptr @bs_str_concat(ptr %r7326, ptr %r7329)
+  %r7331 = call ptr @bs_str_concat(ptr %r7330, ptr @.str_71)
+  %r7332 = load ptr, ptr %r7267
+  %r7333 = getelementptr inbounds i8, ptr %r7332, i64 24
+  %r7334 = load ptr, ptr %r7333
+  %r7335 = call ptr @bs_str_concat(ptr %r7331, ptr %r7334)
+  %r7336 = call ptr @bs_str_concat(ptr %r7335, ptr @.str_12)
+  %r7337 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7317, ptr %r7336)
+  store ptr %r7337, ptr %r5
+  %r7338 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7339 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7339)
+  %r7340 = getelementptr inbounds i8, ptr %r7338, i64 16
+  store ptr %r7339, ptr %r7340
+  %r7341 = load i64, ptr %r7313
+  %r7342 = call ptr @bs_int_to_str(i64 %r7341)
+  %r7343 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7342)
+  call void @bs_inc_rc(ptr %r7343)
+  %r7344 = getelementptr inbounds i8, ptr %r7338, i64 24
+  store ptr %r7343, ptr %r7344
+  call void @bs_inc_rc(ptr @.str_14)
+  %r7345 = getelementptr inbounds i8, ptr %r7338, i64 32
+  store ptr @.str_14, ptr %r7345
+  %r7346 = load ptr, ptr %r7306
+  call void @bs_inc_rc(ptr %r7346)
+  %r7347 = getelementptr inbounds i8, ptr %r7338, i64 40
+  store ptr %r7346, ptr %r7347
+  %r7348 = load ptr, ptr %r7306
+  %r7349 = icmp ne ptr %r7348, %r7338
+  br i1 %r7349, label %arc_d_1343, label %arc_s_1344
 arc_d_1343:
-  call void @bs_dec_rc(ptr %r7411)
+  call void @bs_dec_rc(ptr %r7348)
   br label %arc_s_1344
 arc_s_1344:
-  %r7413 = load ptr, ptr %r7300
-  %r7414 = icmp ne ptr %r7413, %r7394
-  br i1 %r7414, label %arc_d_1345, label %arc_s_1346
+  %r7350 = load ptr, ptr %r7279
+  %r7351 = icmp ne ptr %r7350, %r7338
+  br i1 %r7351, label %arc_d_1345, label %arc_s_1346
 arc_d_1345:
-  call void @bs_dec_rc(ptr %r7413)
+  call void @bs_dec_rc(ptr %r7350)
   br label %arc_s_1346
 arc_s_1346:
-  %r7415 = load ptr, ptr %r2979
-  %r7416 = icmp ne ptr %r7415, %r7394
-  br i1 %r7416, label %arc_d_1347, label %arc_s_1348
+  %r7352 = load ptr, ptr %r7267
+  %r7353 = icmp ne ptr %r7352, %r7338
+  br i1 %r7353, label %arc_d_1347, label %arc_s_1348
 arc_d_1347:
-  call void @bs_dec_rc(ptr %r7415)
+  call void @bs_dec_rc(ptr %r7352)
   br label %arc_s_1348
 arc_s_1348:
-  %r7417 = load ptr, ptr %r2877
-  %r7418 = icmp ne ptr %r7417, %r7394
-  br i1 %r7418, label %arc_d_1349, label %arc_s_1350
+  %r7354 = load ptr, ptr %r7256
+  %r7355 = icmp ne ptr %r7354, %r7338
+  br i1 %r7355, label %arc_d_1349, label %arc_s_1350
 arc_d_1349:
-  call void @bs_dec_rc(ptr %r7417)
+  call void @bs_dec_rc(ptr %r7354)
   br label %arc_s_1350
 arc_s_1350:
-  %r7419 = load ptr, ptr %r5
-  %r7420 = icmp ne ptr %r7419, %r7394
-  br i1 %r7420, label %arc_d_1351, label %arc_s_1352
+  %r7356 = load ptr, ptr %r2979
+  %r7357 = icmp ne ptr %r7356, %r7338
+  br i1 %r7357, label %arc_d_1351, label %arc_s_1352
 arc_d_1351:
-  call void @bs_dec_rc(ptr %r7419)
+  call void @bs_dec_rc(ptr %r7356)
   br label %arc_s_1352
 arc_s_1352:
-  ret ptr %r7394
-if_e_1333:
-  br label %if_x_1334
-if_x_1334:
-  %r7421 = load i64, ptr %r7291
-  %r7422 = inttoptr i64 %r7421 to ptr
-  %r7424 = load ptr, ptr %r17
-  %r7425 = call i8 @bs_str_eq(ptr %r7424, ptr @.str_434)
-  %r7426 = icmp ne i8 %r7425, 0
-  store i1 %r7426, ptr %r7423
-  br i1 %r7426, label %sc_end_1354, label %sc_rhs_1353
-sc_rhs_1353:
-  %r7427 = load ptr, ptr %r17
-  %r7428 = call i8 @bs_str_eq(ptr %r7427, ptr @.str_435)
-  %r7429 = icmp ne i8 %r7428, 0
-  store i1 %r7429, ptr %r7423
-  br label %sc_end_1354
-sc_end_1354:
-  %r7430 = load i1, ptr %r7423
-  store i64 0, ptr %r7431
-  br i1 %r7430, label %if_t_1355, label %if_e_1356
-if_t_1355:
+  %r7358 = load ptr, ptr %r2877
+  %r7359 = icmp ne ptr %r7358, %r7338
+  br i1 %r7359, label %arc_d_1353, label %arc_s_1354
+arc_d_1353:
+  call void @bs_dec_rc(ptr %r7358)
+  br label %arc_s_1354
+arc_s_1354:
+  %r7360 = load ptr, ptr %r5
+  %r7361 = icmp ne ptr %r7360, %r7338
+  br i1 %r7361, label %arc_d_1355, label %arc_s_1356
+arc_d_1355:
+  call void @bs_dec_rc(ptr %r7360)
+  br label %arc_s_1356
+arc_s_1356:
+  ret ptr %r7338
+if_e_1328:
+  br label %if_x_1329
+if_x_1329:
+  %r7362 = load i64, ptr %r7247
+  %r7363 = inttoptr i64 %r7362 to ptr
+  %r7364 = load ptr, ptr %r17
+  %r7365 = call i8 @bs_str_eq(ptr %r7364, ptr @.str_357)
+  %r7366 = icmp ne i8 %r7365, 0
+  store i64 0, ptr %r7367
+  br i1 %r7366, label %if_t_1357, label %if_e_1358
+if_t_1357:
+  %r7368 = load ptr, ptr %r5
+  %r7369 = load ptr, ptr %r3
+  %r7370 = getelementptr inbounds i8, ptr %r7369, i64 24
+  %r7371 = load ptr, ptr %r7370
+  %r7372 = getelementptr inbounds i64, ptr %r7371, i64 0
+  %r7373 = load i64, ptr %r7372
+  %r7374 = inttoptr i64 %r7373 to ptr
+  %r7375 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7368, ptr %r7374)
+  store ptr %r7375, ptr %r7376
+  %r7377 = load ptr, ptr %r7376
+  %r7378 = getelementptr inbounds i8, ptr %r7377, i64 16
+  %r7379 = load ptr, ptr %r7378
+  call void @bs_inc_rc(ptr %r7379)
+  store ptr %r7379, ptr %r5
+  %r7380 = load ptr, ptr %r7376
+  %r7381 = getelementptr inbounds i8, ptr %r7380, i64 32
+  %r7382 = load ptr, ptr %r7381
+  %r7383 = call i8 @bs_str_eq(ptr %r7382, ptr @.str_14)
+  %r7384 = icmp ne i8 %r7383, 0
+  store i64 0, ptr %r7385
+  br i1 %r7384, label %if_t_1360, label %if_e_1361
+if_t_1360:
+  %r7386 = load ptr, ptr %r5
+  %r7387 = load ptr, ptr %r7376
+  %r7388 = getelementptr inbounds i8, ptr %r7387, i64 24
+  %r7389 = load ptr, ptr %r7388
+  %r7390 = call ptr @bs_str_concat(ptr @.str_45, ptr %r7389)
+  %r7391 = call ptr @bs_str_concat(ptr %r7390, ptr @.str_12)
+  %r7392 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7386, ptr %r7391)
+  store ptr %r7392, ptr %r5
+  store i64 0, ptr %r7385
+  br label %if_x_1362
+if_e_1361:
+  br label %if_x_1362
+if_x_1362:
+  %r7393 = load i64, ptr %r7385
+  %r7394 = load ptr, ptr %r5
+  %r7395 = load ptr, ptr %r7376
+  %r7396 = getelementptr inbounds i8, ptr %r7395, i64 24
+  %r7397 = load ptr, ptr %r7396
+  %r7398 = load ptr, ptr %r7376
+  %r7399 = getelementptr inbounds i8, ptr %r7398, i64 32
+  %r7400 = load ptr, ptr %r7399
+  %r7401 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7394, ptr %r7397, ptr %r7400, ptr @.str_37)
+  store ptr %r7401, ptr %r7402
+  %r7403 = load ptr, ptr %r7402
+  %r7404 = getelementptr inbounds i8, ptr %r7403, i64 16
+  %r7405 = load ptr, ptr %r7404
+  %r7406 = getelementptr inbounds i8, ptr %r7405, i64 16
+  %r7407 = load i64, ptr %r7406
+  %r7408 = add i64 %r7407, 1
+  store i64 %r7408, ptr %r7409
+  %r7410 = load ptr, ptr %r7402
+  %r7411 = getelementptr inbounds i8, ptr %r7410, i64 16
+  %r7412 = load ptr, ptr %r7411
+  %r7413 = call ptr @bs_record_reuse(ptr %r7412, i64 23)
+  %r7414 = load i64, ptr %r7409
+  %r7415 = getelementptr inbounds i8, ptr %r7413, i64 16
+  store i64 %r7414, ptr %r7415
+  %r7416 = load i64, ptr %r7409
+  %r7417 = call ptr @bs_int_to_str(i64 %r7416)
+  %r7418 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7417)
+  %r7419 = call ptr @bs_str_concat(ptr %r7418, ptr @.str_437)
+  %r7420 = load ptr, ptr %r2979
+  %r7421 = getelementptr inbounds i8, ptr %r7420, i64 24
+  %r7422 = load ptr, ptr %r7421
+  %r7423 = call ptr @bs_str_concat(ptr %r7419, ptr %r7422)
+  %r7424 = call ptr @bs_str_concat(ptr %r7423, ptr @.str_47)
+  %r7425 = load ptr, ptr %r7402
+  %r7426 = getelementptr inbounds i8, ptr %r7425, i64 24
+  %r7427 = load ptr, ptr %r7426
+  %r7428 = call ptr @bs_str_concat(ptr %r7424, ptr %r7427)
+  %r7429 = call ptr @bs_str_concat(ptr %r7428, ptr @.str_12)
+  %r7430 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7413, ptr %r7429)
+  store ptr %r7430, ptr %r5
+  %r7431 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
   %r7432 = load ptr, ptr %r5
-  %r7433 = load ptr, ptr %r3
-  %r7434 = getelementptr inbounds i8, ptr %r7433, i64 24
-  %r7435 = load ptr, ptr %r7434
-  %r7436 = getelementptr inbounds i64, ptr %r7435, i64 0
-  %r7437 = load i64, ptr %r7436
-  %r7438 = inttoptr i64 %r7437 to ptr
-  %r7439 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7432, ptr %r7438)
-  store ptr %r7439, ptr %r7440
+  call void @bs_inc_rc(ptr %r7432)
+  %r7433 = getelementptr inbounds i8, ptr %r7431, i64 16
+  store ptr %r7432, ptr %r7433
+  %r7434 = load i64, ptr %r7409
+  %r7435 = call ptr @bs_int_to_str(i64 %r7434)
+  %r7436 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7435)
+  call void @bs_inc_rc(ptr %r7436)
+  %r7437 = getelementptr inbounds i8, ptr %r7431, i64 24
+  store ptr %r7436, ptr %r7437
+  call void @bs_inc_rc(ptr @.str_14)
+  %r7438 = getelementptr inbounds i8, ptr %r7431, i64 32
+  store ptr @.str_14, ptr %r7438
+  %r7439 = load ptr, ptr %r2877
+  %r7440 = getelementptr inbounds i8, ptr %r7439, i64 40
   %r7441 = load ptr, ptr %r7440
-  %r7442 = getelementptr inbounds i8, ptr %r7441, i64 16
-  %r7443 = load ptr, ptr %r7442
-  %r7444 = load ptr, ptr %r7440
-  %r7445 = getelementptr inbounds i8, ptr %r7444, i64 24
-  %r7446 = load ptr, ptr %r7445
-  %r7447 = load ptr, ptr %r7440
-  %r7448 = getelementptr inbounds i8, ptr %r7447, i64 32
-  %r7449 = load ptr, ptr %r7448
-  %r7450 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7443, ptr %r7446, ptr %r7449, ptr @.str_14)
-  store ptr %r7450, ptr %r7451
-  %r7452 = load ptr, ptr %r17
-  %r7453 = call i8 @bs_str_eq(ptr %r7452, ptr @.str_434)
-  %r7454 = icmp ne i8 %r7453, 0
-  store i64 0, ptr %r7455
-  br i1 %r7454, label %if_t_1358, label %if_e_1359
-if_t_1358:
-  %r7456 = ptrtoint ptr @.str_436 to i64
-  store i64 %r7456, ptr %r7455
-  br label %if_x_1360
-if_e_1359:
-  %r7457 = ptrtoint ptr @.str_437 to i64
-  store i64 %r7457, ptr %r7455
-  br label %if_x_1360
-if_x_1360:
-  %r7458 = load i64, ptr %r7455
-  %r7459 = inttoptr i64 %r7458 to ptr
-  store ptr %r7459, ptr %r7460
-  call void @bs_inc_rc(ptr %r7459)
-  %r7461 = load ptr, ptr %r7451
-  %r7462 = getelementptr inbounds i8, ptr %r7461, i64 16
-  %r7463 = load ptr, ptr %r7462
-  %r7464 = getelementptr inbounds i8, ptr %r7463, i64 16
-  %r7465 = load i64, ptr %r7464
-  %r7466 = add i64 %r7465, 1
-  store i64 %r7466, ptr %r7467
-  %r7468 = load ptr, ptr %r7451
-  %r7469 = getelementptr inbounds i8, ptr %r7468, i64 16
-  %r7470 = load ptr, ptr %r7469
-  %r7471 = call ptr @bs_record_reuse(ptr %r7470, i64 23)
-  %r7472 = load i64, ptr %r7467
-  %r7473 = getelementptr inbounds i8, ptr %r7471, i64 16
-  store i64 %r7472, ptr %r7473
-  %r7474 = load i64, ptr %r7467
-  %r7475 = call ptr @bs_int_to_str(i64 %r7474)
-  %r7476 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7475)
-  %r7477 = call ptr @bs_str_concat(ptr %r7476, ptr @.str_330)
-  %r7478 = load ptr, ptr %r7460
-  %r7479 = call ptr @bs_str_concat(ptr %r7477, ptr %r7478)
-  %r7480 = call ptr @bs_str_concat(ptr %r7479, ptr @.str_175)
-  %r7481 = load ptr, ptr %r2979
-  %r7482 = getelementptr inbounds i8, ptr %r7481, i64 24
-  %r7483 = load ptr, ptr %r7482
-  %r7484 = call ptr @bs_str_concat(ptr %r7480, ptr %r7483)
-  %r7485 = call ptr @bs_str_concat(ptr %r7484, ptr @.str_71)
-  %r7486 = load ptr, ptr %r7451
-  %r7487 = getelementptr inbounds i8, ptr %r7486, i64 24
-  %r7488 = load ptr, ptr %r7487
-  %r7489 = call ptr @bs_str_concat(ptr %r7485, ptr %r7488)
-  %r7490 = call ptr @bs_str_concat(ptr %r7489, ptr @.str_12)
-  %r7491 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7471, ptr %r7490)
-  store ptr %r7491, ptr %r5
-  %r7492 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7493 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7493)
-  %r7494 = getelementptr inbounds i8, ptr %r7492, i64 16
-  store ptr %r7493, ptr %r7494
-  %r7495 = load i64, ptr %r7467
-  %r7496 = call ptr @bs_int_to_str(i64 %r7495)
-  %r7497 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7496)
-  call void @bs_inc_rc(ptr %r7497)
-  %r7498 = getelementptr inbounds i8, ptr %r7492, i64 24
-  store ptr %r7497, ptr %r7498
-  call void @bs_inc_rc(ptr @.str_37)
-  %r7499 = getelementptr inbounds i8, ptr %r7492, i64 32
-  store ptr @.str_37, ptr %r7499
-  call void @bs_inc_rc(ptr @.str_57)
-  %r7500 = getelementptr inbounds i8, ptr %r7492, i64 40
-  store ptr @.str_57, ptr %r7500
-  %r7501 = load ptr, ptr %r7460
-  %r7502 = icmp ne ptr %r7501, %r7492
-  br i1 %r7502, label %arc_d_1361, label %arc_s_1362
-arc_d_1361:
-  call void @bs_dec_rc(ptr %r7501)
-  br label %arc_s_1362
-arc_s_1362:
-  %r7503 = load ptr, ptr %r7451
-  %r7504 = icmp ne ptr %r7503, %r7492
-  br i1 %r7504, label %arc_d_1363, label %arc_s_1364
+  call void @bs_inc_rc(ptr %r7441)
+  %r7442 = getelementptr inbounds i8, ptr %r7431, i64 40
+  store ptr %r7441, ptr %r7442
+  %r7443 = load ptr, ptr %r7402
+  %r7444 = icmp ne ptr %r7443, %r7431
+  br i1 %r7444, label %arc_d_1363, label %arc_s_1364
 arc_d_1363:
-  call void @bs_dec_rc(ptr %r7503)
+  call void @bs_dec_rc(ptr %r7443)
   br label %arc_s_1364
 arc_s_1364:
-  %r7505 = load ptr, ptr %r7440
-  %r7506 = icmp ne ptr %r7505, %r7492
-  br i1 %r7506, label %arc_d_1365, label %arc_s_1366
+  %r7445 = load ptr, ptr %r7376
+  %r7446 = icmp ne ptr %r7445, %r7431
+  br i1 %r7446, label %arc_d_1365, label %arc_s_1366
 arc_d_1365:
-  call void @bs_dec_rc(ptr %r7505)
+  call void @bs_dec_rc(ptr %r7445)
   br label %arc_s_1366
 arc_s_1366:
-  %r7507 = load ptr, ptr %r2979
-  %r7508 = icmp ne ptr %r7507, %r7492
-  br i1 %r7508, label %arc_d_1367, label %arc_s_1368
+  %r7447 = load ptr, ptr %r2979
+  %r7448 = icmp ne ptr %r7447, %r7431
+  br i1 %r7448, label %arc_d_1367, label %arc_s_1368
 arc_d_1367:
-  call void @bs_dec_rc(ptr %r7507)
+  call void @bs_dec_rc(ptr %r7447)
   br label %arc_s_1368
 arc_s_1368:
-  %r7509 = load ptr, ptr %r2877
-  %r7510 = icmp ne ptr %r7509, %r7492
-  br i1 %r7510, label %arc_d_1369, label %arc_s_1370
+  %r7449 = load ptr, ptr %r2877
+  %r7450 = icmp ne ptr %r7449, %r7431
+  br i1 %r7450, label %arc_d_1369, label %arc_s_1370
 arc_d_1369:
-  call void @bs_dec_rc(ptr %r7509)
+  call void @bs_dec_rc(ptr %r7449)
   br label %arc_s_1370
 arc_s_1370:
-  %r7511 = load ptr, ptr %r5
-  %r7512 = icmp ne ptr %r7511, %r7492
-  br i1 %r7512, label %arc_d_1371, label %arc_s_1372
+  %r7451 = load ptr, ptr %r5
+  %r7452 = icmp ne ptr %r7451, %r7431
+  br i1 %r7452, label %arc_d_1371, label %arc_s_1372
 arc_d_1371:
-  call void @bs_dec_rc(ptr %r7511)
+  call void @bs_dec_rc(ptr %r7451)
   br label %arc_s_1372
 arc_s_1372:
-  ret ptr %r7492
-if_e_1356:
-  br label %if_x_1357
-if_x_1357:
-  %r7513 = load i64, ptr %r7431
-  %r7514 = inttoptr i64 %r7513 to ptr
-  %r7515 = load ptr, ptr %r17
-  %r7516 = call i8 @bs_str_eq(ptr %r7515, ptr @.str_340)
-  %r7517 = icmp ne i8 %r7516, 0
-  store i64 0, ptr %r7518
-  br i1 %r7517, label %if_t_1373, label %if_e_1374
+  ret ptr %r7431
+if_e_1358:
+  br label %if_x_1359
+if_x_1359:
+  %r7453 = load i64, ptr %r7367
+  %r7454 = inttoptr i64 %r7453 to ptr
+  %r7455 = load ptr, ptr %r17
+  %r7456 = call i8 @bs_str_eq(ptr %r7455, ptr @.str_183)
+  %r7457 = icmp ne i8 %r7456, 0
+  store i64 0, ptr %r7458
+  br i1 %r7457, label %if_t_1373, label %if_e_1374
 if_t_1373:
-  %r7519 = load ptr, ptr %r5
-  %r7520 = load ptr, ptr %r3
-  %r7521 = getelementptr inbounds i8, ptr %r7520, i64 24
-  %r7522 = load ptr, ptr %r7521
-  %r7523 = getelementptr inbounds i64, ptr %r7522, i64 0
-  %r7524 = load i64, ptr %r7523
-  %r7525 = inttoptr i64 %r7524 to ptr
-  %r7526 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7519, ptr %r7525)
-  store ptr %r7526, ptr %r7527
-  %r7528 = load ptr, ptr %r7527
-  %r7529 = getelementptr inbounds i8, ptr %r7528, i64 16
-  %r7530 = load ptr, ptr %r7529
-  %r7531 = load ptr, ptr %r7527
-  %r7532 = getelementptr inbounds i8, ptr %r7531, i64 24
-  %r7533 = load ptr, ptr %r7532
-  %r7534 = load ptr, ptr %r7527
-  %r7535 = getelementptr inbounds i8, ptr %r7534, i64 32
-  %r7536 = load ptr, ptr %r7535
-  %r7537 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7530, ptr %r7533, ptr %r7536, ptr @.str_14)
-  store ptr %r7537, ptr %r7538
-  %r7539 = load ptr, ptr %r7538
-  %r7540 = getelementptr inbounds i8, ptr %r7539, i64 16
-  %r7541 = load ptr, ptr %r7540
-  %r7542 = load ptr, ptr %r3
-  %r7543 = getelementptr inbounds i8, ptr %r7542, i64 24
-  %r7544 = load ptr, ptr %r7543
-  %r7545 = getelementptr inbounds i64, ptr %r7544, i64 1
-  %r7546 = load i64, ptr %r7545
-  %r7547 = inttoptr i64 %r7546 to ptr
-  %r7548 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7541, ptr %r7547)
-  store ptr %r7548, ptr %r7549
-  %r7550 = load ptr, ptr %r7549
-  %r7551 = getelementptr inbounds i8, ptr %r7550, i64 16
-  %r7552 = load ptr, ptr %r7551
-  call void @bs_inc_rc(ptr %r7552)
-  store ptr %r7552, ptr %r5
-  %r7553 = load ptr, ptr %r7549
-  %r7554 = getelementptr inbounds i8, ptr %r7553, i64 32
-  %r7555 = load ptr, ptr %r7554
-  %r7556 = call i8 @bs_str_eq(ptr %r7555, ptr @.str_14)
-  %r7557 = icmp ne i8 %r7556, 0
-  store i64 0, ptr %r7558
-  br i1 %r7557, label %if_t_1376, label %if_e_1377
-if_t_1376:
-  %r7559 = load ptr, ptr %r5
-  %r7560 = load ptr, ptr %r7549
-  %r7561 = getelementptr inbounds i8, ptr %r7560, i64 24
-  %r7562 = load ptr, ptr %r7561
-  %r7563 = call ptr @bs_str_concat(ptr @.str_45, ptr %r7562)
-  %r7564 = call ptr @bs_str_concat(ptr %r7563, ptr @.str_12)
-  %r7565 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7559, ptr %r7564)
-  store ptr %r7565, ptr %r5
-  store i64 0, ptr %r7558
-  br label %if_x_1378
-if_e_1377:
-  br label %if_x_1378
-if_x_1378:
-  %r7566 = load i64, ptr %r7558
-  %r7567 = load ptr, ptr %r5
-  %r7568 = load ptr, ptr %r7549
-  %r7569 = getelementptr inbounds i8, ptr %r7568, i64 24
-  %r7570 = load ptr, ptr %r7569
-  %r7571 = load ptr, ptr %r7549
-  %r7572 = getelementptr inbounds i8, ptr %r7571, i64 32
-  %r7573 = load ptr, ptr %r7572
-  %r7574 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7567, ptr %r7570, ptr %r7573, ptr @.str_37)
-  store ptr %r7574, ptr %r7575
-  %r7576 = load ptr, ptr %r7575
-  %r7577 = getelementptr inbounds i8, ptr %r7576, i64 16
-  %r7578 = load ptr, ptr %r7577
-  %r7579 = getelementptr inbounds i8, ptr %r7578, i64 16
-  %r7580 = load i64, ptr %r7579
-  %r7581 = add i64 %r7580, 1
-  store i64 %r7581, ptr %r7582
-  %r7583 = load ptr, ptr %r7575
-  %r7584 = getelementptr inbounds i8, ptr %r7583, i64 16
-  %r7585 = load ptr, ptr %r7584
-  %r7586 = call ptr @bs_record_reuse(ptr %r7585, i64 23)
-  %r7587 = load i64, ptr %r7582
-  %r7588 = getelementptr inbounds i8, ptr %r7586, i64 16
-  store i64 %r7587, ptr %r7588
-  %r7589 = load i64, ptr %r7582
-  %r7590 = call ptr @bs_int_to_str(i64 %r7589)
-  %r7591 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7590)
-  %r7592 = call ptr @bs_str_concat(ptr %r7591, ptr @.str_438)
-  %r7593 = load ptr, ptr %r2979
-  %r7594 = getelementptr inbounds i8, ptr %r7593, i64 24
-  %r7595 = load ptr, ptr %r7594
-  %r7596 = call ptr @bs_str_concat(ptr %r7592, ptr %r7595)
-  %r7597 = call ptr @bs_str_concat(ptr %r7596, ptr @.str_71)
-  %r7598 = load ptr, ptr %r7538
-  %r7599 = getelementptr inbounds i8, ptr %r7598, i64 24
-  %r7600 = load ptr, ptr %r7599
-  %r7601 = call ptr @bs_str_concat(ptr %r7597, ptr %r7600)
-  %r7602 = call ptr @bs_str_concat(ptr %r7601, ptr @.str_47)
-  %r7603 = load ptr, ptr %r7575
-  %r7604 = getelementptr inbounds i8, ptr %r7603, i64 24
-  %r7605 = load ptr, ptr %r7604
-  %r7606 = call ptr @bs_str_concat(ptr %r7602, ptr %r7605)
-  %r7607 = call ptr @bs_str_concat(ptr %r7606, ptr @.str_12)
-  %r7608 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7586, ptr %r7607)
-  store ptr %r7608, ptr %r5
-  %r7609 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7610 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7610)
-  %r7611 = getelementptr inbounds i8, ptr %r7609, i64 16
-  store ptr %r7610, ptr %r7611
-  %r7612 = load i64, ptr %r7582
-  %r7613 = call ptr @bs_int_to_str(i64 %r7612)
-  %r7614 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7613)
-  call void @bs_inc_rc(ptr %r7614)
-  %r7615 = getelementptr inbounds i8, ptr %r7609, i64 24
-  store ptr %r7614, ptr %r7615
+  %r7459 = load ptr, ptr %r5
+  %r7460 = load ptr, ptr %r3
+  %r7461 = getelementptr inbounds i8, ptr %r7460, i64 24
+  %r7462 = load ptr, ptr %r7461
+  %r7463 = getelementptr inbounds i64, ptr %r7462, i64 0
+  %r7464 = load i64, ptr %r7463
+  %r7465 = inttoptr i64 %r7464 to ptr
+  %r7466 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7459, ptr %r7465)
+  store ptr %r7466, ptr %r7467
+  %r7468 = load ptr, ptr %r7467
+  %r7469 = getelementptr inbounds i8, ptr %r7468, i64 16
+  %r7470 = load ptr, ptr %r7469
+  %r7471 = load ptr, ptr %r7467
+  %r7472 = getelementptr inbounds i8, ptr %r7471, i64 24
+  %r7473 = load ptr, ptr %r7472
+  %r7474 = load ptr, ptr %r7467
+  %r7475 = getelementptr inbounds i8, ptr %r7474, i64 32
+  %r7476 = load ptr, ptr %r7475
+  %r7477 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7470, ptr %r7473, ptr %r7476, ptr @.str_14)
+  store ptr %r7477, ptr %r7478
+  %r7479 = load ptr, ptr %r7478
+  %r7480 = getelementptr inbounds i8, ptr %r7479, i64 16
+  %r7481 = load ptr, ptr %r7480
+  %r7482 = getelementptr inbounds i8, ptr %r7481, i64 16
+  %r7483 = load i64, ptr %r7482
+  %r7484 = add i64 %r7483, 1
+  store i64 %r7484, ptr %r7485
+  %r7486 = load ptr, ptr %r7478
+  %r7487 = getelementptr inbounds i8, ptr %r7486, i64 16
+  %r7488 = load ptr, ptr %r7487
+  %r7489 = call ptr @bs_record_reuse(ptr %r7488, i64 23)
+  %r7490 = load i64, ptr %r7485
+  %r7491 = getelementptr inbounds i8, ptr %r7489, i64 16
+  store i64 %r7490, ptr %r7491
+  %r7492 = load i64, ptr %r7485
+  %r7493 = call ptr @bs_int_to_str(i64 %r7492)
+  %r7494 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7493)
+  %r7495 = call ptr @bs_str_concat(ptr %r7494, ptr @.str_438)
+  %r7496 = load ptr, ptr %r2979
+  %r7497 = getelementptr inbounds i8, ptr %r7496, i64 24
+  %r7498 = load ptr, ptr %r7497
+  %r7499 = call ptr @bs_str_concat(ptr %r7495, ptr %r7498)
+  %r7500 = call ptr @bs_str_concat(ptr %r7499, ptr @.str_71)
+  %r7501 = load ptr, ptr %r7478
+  %r7502 = getelementptr inbounds i8, ptr %r7501, i64 24
+  %r7503 = load ptr, ptr %r7502
+  %r7504 = call ptr @bs_str_concat(ptr %r7500, ptr %r7503)
+  %r7505 = call ptr @bs_str_concat(ptr %r7504, ptr @.str_12)
+  %r7506 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7489, ptr %r7505)
+  store ptr %r7506, ptr %r5
+  %r7507 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7508 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7508)
+  %r7509 = getelementptr inbounds i8, ptr %r7507, i64 16
+  store ptr %r7508, ptr %r7509
+  %r7510 = load i64, ptr %r7485
+  %r7511 = call ptr @bs_int_to_str(i64 %r7510)
+  %r7512 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7511)
+  call void @bs_inc_rc(ptr %r7512)
+  %r7513 = getelementptr inbounds i8, ptr %r7507, i64 24
+  store ptr %r7512, ptr %r7513
   call void @bs_inc_rc(ptr @.str_14)
-  %r7616 = getelementptr inbounds i8, ptr %r7609, i64 32
-  store ptr @.str_14, ptr %r7616
-  %r7617 = load ptr, ptr %r2877
-  %r7618 = getelementptr inbounds i8, ptr %r7617, i64 40
-  %r7619 = load ptr, ptr %r7618
-  call void @bs_inc_rc(ptr %r7619)
-  %r7620 = getelementptr inbounds i8, ptr %r7609, i64 40
-  store ptr %r7619, ptr %r7620
-  %r7621 = load ptr, ptr %r7575
-  %r7622 = icmp ne ptr %r7621, %r7609
-  br i1 %r7622, label %arc_d_1379, label %arc_s_1380
-arc_d_1379:
-  call void @bs_dec_rc(ptr %r7621)
-  br label %arc_s_1380
-arc_s_1380:
-  %r7623 = load ptr, ptr %r7549
-  %r7624 = icmp ne ptr %r7623, %r7609
-  br i1 %r7624, label %arc_d_1381, label %arc_s_1382
-arc_d_1381:
-  call void @bs_dec_rc(ptr %r7623)
-  br label %arc_s_1382
-arc_s_1382:
-  %r7625 = load ptr, ptr %r7538
-  %r7626 = icmp ne ptr %r7625, %r7609
-  br i1 %r7626, label %arc_d_1383, label %arc_s_1384
-arc_d_1383:
-  call void @bs_dec_rc(ptr %r7625)
-  br label %arc_s_1384
-arc_s_1384:
-  %r7627 = load ptr, ptr %r7527
-  %r7628 = icmp ne ptr %r7627, %r7609
-  br i1 %r7628, label %arc_d_1385, label %arc_s_1386
-arc_d_1385:
-  call void @bs_dec_rc(ptr %r7627)
-  br label %arc_s_1386
-arc_s_1386:
-  %r7629 = load ptr, ptr %r2979
-  %r7630 = icmp ne ptr %r7629, %r7609
-  br i1 %r7630, label %arc_d_1387, label %arc_s_1388
-arc_d_1387:
-  call void @bs_dec_rc(ptr %r7629)
-  br label %arc_s_1388
-arc_s_1388:
-  %r7631 = load ptr, ptr %r2877
-  %r7632 = icmp ne ptr %r7631, %r7609
-  br i1 %r7632, label %arc_d_1389, label %arc_s_1390
-arc_d_1389:
-  call void @bs_dec_rc(ptr %r7631)
-  br label %arc_s_1390
-arc_s_1390:
-  %r7633 = load ptr, ptr %r5
-  %r7634 = icmp ne ptr %r7633, %r7609
-  br i1 %r7634, label %arc_d_1391, label %arc_s_1392
-arc_d_1391:
-  call void @bs_dec_rc(ptr %r7633)
-  br label %arc_s_1392
-arc_s_1392:
-  ret ptr %r7609
+  %r7514 = getelementptr inbounds i8, ptr %r7507, i64 32
+  store ptr @.str_14, ptr %r7514
+  %r7515 = load ptr, ptr %r2877
+  %r7516 = getelementptr inbounds i8, ptr %r7515, i64 40
+  %r7517 = load ptr, ptr %r7516
+  call void @bs_inc_rc(ptr %r7517)
+  %r7518 = getelementptr inbounds i8, ptr %r7507, i64 40
+  store ptr %r7517, ptr %r7518
+  %r7519 = load ptr, ptr %r7478
+  %r7520 = icmp ne ptr %r7519, %r7507
+  br i1 %r7520, label %arc_d_1376, label %arc_s_1377
+arc_d_1376:
+  call void @bs_dec_rc(ptr %r7519)
+  br label %arc_s_1377
+arc_s_1377:
+  %r7521 = load ptr, ptr %r7467
+  %r7522 = icmp ne ptr %r7521, %r7507
+  br i1 %r7522, label %arc_d_1378, label %arc_s_1379
+arc_d_1378:
+  call void @bs_dec_rc(ptr %r7521)
+  br label %arc_s_1379
+arc_s_1379:
+  %r7523 = load ptr, ptr %r2979
+  %r7524 = icmp ne ptr %r7523, %r7507
+  br i1 %r7524, label %arc_d_1380, label %arc_s_1381
+arc_d_1380:
+  call void @bs_dec_rc(ptr %r7523)
+  br label %arc_s_1381
+arc_s_1381:
+  %r7525 = load ptr, ptr %r2877
+  %r7526 = icmp ne ptr %r7525, %r7507
+  br i1 %r7526, label %arc_d_1382, label %arc_s_1383
+arc_d_1382:
+  call void @bs_dec_rc(ptr %r7525)
+  br label %arc_s_1383
+arc_s_1383:
+  %r7527 = load ptr, ptr %r5
+  %r7528 = icmp ne ptr %r7527, %r7507
+  br i1 %r7528, label %arc_d_1384, label %arc_s_1385
+arc_d_1384:
+  call void @bs_dec_rc(ptr %r7527)
+  br label %arc_s_1385
+arc_s_1385:
+  ret ptr %r7507
 if_e_1374:
   br label %if_x_1375
 if_x_1375:
-  %r7635 = load i64, ptr %r7518
-  %r7636 = inttoptr i64 %r7635 to ptr
-  %r7637 = load ptr, ptr %r17
-  %r7638 = call i8 @bs_str_eq(ptr %r7637, ptr @.str_349)
-  %r7639 = icmp ne i8 %r7638, 0
-  store i64 0, ptr %r7640
-  br i1 %r7639, label %if_t_1393, label %if_e_1394
-if_t_1393:
-  %r7641 = load ptr, ptr %r5
-  %r7642 = load ptr, ptr %r3
-  %r7643 = getelementptr inbounds i8, ptr %r7642, i64 24
-  %r7644 = load ptr, ptr %r7643
-  %r7645 = getelementptr inbounds i64, ptr %r7644, i64 0
-  %r7646 = load i64, ptr %r7645
-  %r7647 = inttoptr i64 %r7646 to ptr
-  %r7648 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7641, ptr %r7647)
-  store ptr %r7648, ptr %r7649
+  %r7529 = load i64, ptr %r7458
+  %r7530 = inttoptr i64 %r7529 to ptr
+  %r7531 = load ptr, ptr %r17
+  %r7532 = call i8 @bs_str_eq(ptr %r7531, ptr @.str_439)
+  %r7533 = icmp ne i8 %r7532, 0
+  store i64 0, ptr %r7534
+  br i1 %r7533, label %if_t_1386, label %if_e_1387
+if_t_1386:
+  %r7535 = load ptr, ptr %r5
+  %r7536 = load ptr, ptr %r3
+  %r7537 = getelementptr inbounds i8, ptr %r7536, i64 24
+  %r7538 = load ptr, ptr %r7537
+  %r7539 = getelementptr inbounds i64, ptr %r7538, i64 0
+  %r7540 = load i64, ptr %r7539
+  %r7541 = inttoptr i64 %r7540 to ptr
+  %r7542 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7535, ptr %r7541)
+  store ptr %r7542, ptr %r7543
+  %r7544 = load ptr, ptr %r7543
+  %r7545 = getelementptr inbounds i8, ptr %r7544, i64 16
+  %r7546 = load ptr, ptr %r7545
+  %r7547 = load ptr, ptr %r7543
+  %r7548 = getelementptr inbounds i8, ptr %r7547, i64 24
+  %r7549 = load ptr, ptr %r7548
+  %r7550 = load ptr, ptr %r7543
+  %r7551 = getelementptr inbounds i8, ptr %r7550, i64 32
+  %r7552 = load ptr, ptr %r7551
+  %r7553 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7546, ptr %r7549, ptr %r7552, ptr @.str_14)
+  store ptr %r7553, ptr %r7554
+  %r7555 = load ptr, ptr %r7554
+  %r7556 = getelementptr inbounds i8, ptr %r7555, i64 16
+  %r7557 = load ptr, ptr %r7556
+  %r7558 = load ptr, ptr %r3
+  %r7559 = getelementptr inbounds i8, ptr %r7558, i64 24
+  %r7560 = load ptr, ptr %r7559
+  %r7561 = getelementptr inbounds i64, ptr %r7560, i64 1
+  %r7562 = load i64, ptr %r7561
+  %r7563 = inttoptr i64 %r7562 to ptr
+  %r7564 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7557, ptr %r7563)
+  store ptr %r7564, ptr %r7565
+  %r7566 = load ptr, ptr %r7565
+  %r7567 = getelementptr inbounds i8, ptr %r7566, i64 16
+  %r7568 = load ptr, ptr %r7567
+  %r7569 = load ptr, ptr %r7565
+  %r7570 = getelementptr inbounds i8, ptr %r7569, i64 24
+  %r7571 = load ptr, ptr %r7570
+  %r7572 = load ptr, ptr %r7565
+  %r7573 = getelementptr inbounds i8, ptr %r7572, i64 32
+  %r7574 = load ptr, ptr %r7573
+  %r7575 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7568, ptr %r7571, ptr %r7574, ptr @.str_37)
+  store ptr %r7575, ptr %r7576
+  %r7577 = load ptr, ptr %r7576
+  %r7578 = getelementptr inbounds i8, ptr %r7577, i64 16
+  %r7579 = load ptr, ptr %r7578
+  %r7580 = getelementptr inbounds i8, ptr %r7579, i64 16
+  %r7581 = load i64, ptr %r7580
+  %r7582 = add i64 %r7581, 1
+  store i64 %r7582, ptr %r7583
+  %r7584 = load ptr, ptr %r7576
+  %r7585 = getelementptr inbounds i8, ptr %r7584, i64 16
+  %r7586 = load ptr, ptr %r7585
+  %r7587 = call ptr @bs_record_reuse(ptr %r7586, i64 23)
+  %r7588 = load i64, ptr %r7583
+  %r7589 = getelementptr inbounds i8, ptr %r7587, i64 16
+  store i64 %r7588, ptr %r7589
+  %r7590 = load i64, ptr %r7583
+  %r7591 = call ptr @bs_int_to_str(i64 %r7590)
+  %r7592 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7591)
+  %r7593 = call ptr @bs_str_concat(ptr %r7592, ptr @.str_440)
+  %r7594 = load ptr, ptr %r2979
+  %r7595 = getelementptr inbounds i8, ptr %r7594, i64 24
+  %r7596 = load ptr, ptr %r7595
+  %r7597 = call ptr @bs_str_concat(ptr %r7593, ptr %r7596)
+  %r7598 = call ptr @bs_str_concat(ptr %r7597, ptr @.str_71)
+  %r7599 = load ptr, ptr %r7554
+  %r7600 = getelementptr inbounds i8, ptr %r7599, i64 24
+  %r7601 = load ptr, ptr %r7600
+  %r7602 = call ptr @bs_str_concat(ptr %r7598, ptr %r7601)
+  %r7603 = call ptr @bs_str_concat(ptr %r7602, ptr @.str_47)
+  %r7604 = load ptr, ptr %r7576
+  %r7605 = getelementptr inbounds i8, ptr %r7604, i64 24
+  %r7606 = load ptr, ptr %r7605
+  %r7607 = call ptr @bs_str_concat(ptr %r7603, ptr %r7606)
+  %r7608 = call ptr @bs_str_concat(ptr %r7607, ptr @.str_12)
+  %r7609 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7587, ptr %r7608)
+  store ptr %r7609, ptr %r5
+  %r7610 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7611 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7611)
+  %r7612 = getelementptr inbounds i8, ptr %r7610, i64 16
+  store ptr %r7611, ptr %r7612
+  %r7613 = load i64, ptr %r7583
+  %r7614 = call ptr @bs_int_to_str(i64 %r7613)
+  %r7615 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7614)
+  call void @bs_inc_rc(ptr %r7615)
+  %r7616 = getelementptr inbounds i8, ptr %r7610, i64 24
+  store ptr %r7615, ptr %r7616
+  call void @bs_inc_rc(ptr @.str_37)
+  %r7617 = getelementptr inbounds i8, ptr %r7610, i64 32
+  store ptr @.str_37, ptr %r7617
+  call void @bs_inc_rc(ptr @.str_57)
+  %r7618 = getelementptr inbounds i8, ptr %r7610, i64 40
+  store ptr @.str_57, ptr %r7618
+  %r7619 = load ptr, ptr %r7576
+  %r7620 = icmp ne ptr %r7619, %r7610
+  br i1 %r7620, label %arc_d_1389, label %arc_s_1390
+arc_d_1389:
+  call void @bs_dec_rc(ptr %r7619)
+  br label %arc_s_1390
+arc_s_1390:
+  %r7621 = load ptr, ptr %r7565
+  %r7622 = icmp ne ptr %r7621, %r7610
+  br i1 %r7622, label %arc_d_1391, label %arc_s_1392
+arc_d_1391:
+  call void @bs_dec_rc(ptr %r7621)
+  br label %arc_s_1392
+arc_s_1392:
+  %r7623 = load ptr, ptr %r7554
+  %r7624 = icmp ne ptr %r7623, %r7610
+  br i1 %r7624, label %arc_d_1393, label %arc_s_1394
+arc_d_1393:
+  call void @bs_dec_rc(ptr %r7623)
+  br label %arc_s_1394
+arc_s_1394:
+  %r7625 = load ptr, ptr %r7543
+  %r7626 = icmp ne ptr %r7625, %r7610
+  br i1 %r7626, label %arc_d_1395, label %arc_s_1396
+arc_d_1395:
+  call void @bs_dec_rc(ptr %r7625)
+  br label %arc_s_1396
+arc_s_1396:
+  %r7627 = load ptr, ptr %r2979
+  %r7628 = icmp ne ptr %r7627, %r7610
+  br i1 %r7628, label %arc_d_1397, label %arc_s_1398
+arc_d_1397:
+  call void @bs_dec_rc(ptr %r7627)
+  br label %arc_s_1398
+arc_s_1398:
+  %r7629 = load ptr, ptr %r2877
+  %r7630 = icmp ne ptr %r7629, %r7610
+  br i1 %r7630, label %arc_d_1399, label %arc_s_1400
+arc_d_1399:
+  call void @bs_dec_rc(ptr %r7629)
+  br label %arc_s_1400
+arc_s_1400:
+  %r7631 = load ptr, ptr %r5
+  %r7632 = icmp ne ptr %r7631, %r7610
+  br i1 %r7632, label %arc_d_1401, label %arc_s_1402
+arc_d_1401:
+  call void @bs_dec_rc(ptr %r7631)
+  br label %arc_s_1402
+arc_s_1402:
+  ret ptr %r7610
+if_e_1387:
+  br label %if_x_1388
+if_x_1388:
+  %r7633 = load i64, ptr %r7534
+  %r7634 = inttoptr i64 %r7633 to ptr
+  %r7635 = load ptr, ptr %r17
+  %r7636 = call i8 @bs_str_eq(ptr %r7635, ptr @.str_441)
+  %r7637 = icmp ne i8 %r7636, 0
+  store i64 0, ptr %r7638
+  br i1 %r7637, label %if_t_1403, label %if_e_1404
+if_t_1403:
+  %r7639 = load ptr, ptr %r5
+  %r7640 = load ptr, ptr %r3
+  %r7641 = getelementptr inbounds i8, ptr %r7640, i64 24
+  %r7642 = load ptr, ptr %r7641
+  %r7643 = getelementptr inbounds i64, ptr %r7642, i64 0
+  %r7644 = load i64, ptr %r7643
+  %r7645 = inttoptr i64 %r7644 to ptr
+  %r7646 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7639, ptr %r7645)
+  store ptr %r7646, ptr %r7647
+  %r7648 = load ptr, ptr %r7647
+  %r7649 = getelementptr inbounds i8, ptr %r7648, i64 16
   %r7650 = load ptr, ptr %r7649
-  %r7651 = getelementptr inbounds i8, ptr %r7650, i64 16
-  %r7652 = load ptr, ptr %r7651
-  %r7653 = load ptr, ptr %r7649
-  %r7654 = getelementptr inbounds i8, ptr %r7653, i64 24
-  %r7655 = load ptr, ptr %r7654
-  %r7656 = load ptr, ptr %r7649
-  %r7657 = getelementptr inbounds i8, ptr %r7656, i64 32
-  %r7658 = load ptr, ptr %r7657
-  %r7659 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7652, ptr %r7655, ptr %r7658, ptr @.str_37)
-  store ptr %r7659, ptr %r7660
+  %r7651 = load ptr, ptr %r7647
+  %r7652 = getelementptr inbounds i8, ptr %r7651, i64 24
+  %r7653 = load ptr, ptr %r7652
+  %r7654 = load ptr, ptr %r7647
+  %r7655 = getelementptr inbounds i8, ptr %r7654, i64 32
+  %r7656 = load ptr, ptr %r7655
+  %r7657 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7650, ptr %r7653, ptr %r7656, ptr @.str_37)
+  store ptr %r7657, ptr %r7658
+  %r7659 = load ptr, ptr %r7658
+  %r7660 = getelementptr inbounds i8, ptr %r7659, i64 16
   %r7661 = load ptr, ptr %r7660
-  %r7662 = getelementptr inbounds i8, ptr %r7661, i64 16
-  %r7663 = load ptr, ptr %r7662
-  %r7664 = load ptr, ptr %r3
-  %r7665 = getelementptr inbounds i8, ptr %r7664, i64 24
-  %r7666 = load ptr, ptr %r7665
-  %r7667 = getelementptr inbounds i64, ptr %r7666, i64 1
-  %r7668 = load i64, ptr %r7667
-  %r7669 = inttoptr i64 %r7668 to ptr
-  %r7670 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7663, ptr %r7669)
-  store ptr %r7670, ptr %r7671
+  %r7662 = load ptr, ptr %r3
+  %r7663 = getelementptr inbounds i8, ptr %r7662, i64 24
+  %r7664 = load ptr, ptr %r7663
+  %r7665 = getelementptr inbounds i64, ptr %r7664, i64 1
+  %r7666 = load i64, ptr %r7665
+  %r7667 = inttoptr i64 %r7666 to ptr
+  %r7668 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7661, ptr %r7667)
+  store ptr %r7668, ptr %r7669
+  %r7670 = load ptr, ptr %r7669
+  %r7671 = getelementptr inbounds i8, ptr %r7670, i64 16
   %r7672 = load ptr, ptr %r7671
-  %r7673 = getelementptr inbounds i8, ptr %r7672, i64 16
-  %r7674 = load ptr, ptr %r7673
-  %r7675 = load ptr, ptr %r7671
-  %r7676 = getelementptr inbounds i8, ptr %r7675, i64 24
-  %r7677 = load ptr, ptr %r7676
-  %r7678 = load ptr, ptr %r7671
-  %r7679 = getelementptr inbounds i8, ptr %r7678, i64 32
-  %r7680 = load ptr, ptr %r7679
-  %r7681 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7674, ptr %r7677, ptr %r7680, ptr @.str_37)
-  store ptr %r7681, ptr %r7682
+  %r7673 = load ptr, ptr %r7669
+  %r7674 = getelementptr inbounds i8, ptr %r7673, i64 24
+  %r7675 = load ptr, ptr %r7674
+  %r7676 = load ptr, ptr %r7669
+  %r7677 = getelementptr inbounds i8, ptr %r7676, i64 32
+  %r7678 = load ptr, ptr %r7677
+  %r7679 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7672, ptr %r7675, ptr %r7678, ptr @.str_37)
+  store ptr %r7679, ptr %r7680
+  %r7681 = load ptr, ptr %r7680
+  %r7682 = getelementptr inbounds i8, ptr %r7681, i64 16
   %r7683 = load ptr, ptr %r7682
-  %r7684 = getelementptr inbounds i8, ptr %r7683, i64 16
-  %r7685 = load ptr, ptr %r7684
-  %r7686 = getelementptr inbounds i8, ptr %r7685, i64 16
-  %r7687 = load i64, ptr %r7686
-  %r7688 = add i64 %r7687, 1
-  store i64 %r7688, ptr %r7689
-  %r7690 = load ptr, ptr %r7682
-  %r7691 = getelementptr inbounds i8, ptr %r7690, i64 16
+  %r7684 = load ptr, ptr %r3
+  %r7685 = getelementptr inbounds i8, ptr %r7684, i64 24
+  %r7686 = load ptr, ptr %r7685
+  %r7687 = getelementptr inbounds i64, ptr %r7686, i64 2
+  %r7688 = load i64, ptr %r7687
+  %r7689 = inttoptr i64 %r7688 to ptr
+  %r7690 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7683, ptr %r7689)
+  store ptr %r7690, ptr %r7691
   %r7692 = load ptr, ptr %r7691
-  %r7693 = call ptr @bs_record_reuse(ptr %r7692, i64 23)
-  %r7694 = load i64, ptr %r7689
-  %r7695 = getelementptr inbounds i8, ptr %r7693, i64 16
-  store i64 %r7694, ptr %r7695
-  %r7696 = load i64, ptr %r7689
-  %r7697 = call ptr @bs_int_to_str(i64 %r7696)
-  %r7698 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7697)
-  %r7699 = call ptr @bs_str_concat(ptr %r7698, ptr @.str_439)
-  %r7700 = load ptr, ptr %r2979
-  %r7701 = getelementptr inbounds i8, ptr %r7700, i64 24
-  %r7702 = load ptr, ptr %r7701
-  %r7703 = call ptr @bs_str_concat(ptr %r7699, ptr %r7702)
-  %r7704 = call ptr @bs_str_concat(ptr %r7703, ptr @.str_47)
-  %r7705 = load ptr, ptr %r7660
-  %r7706 = getelementptr inbounds i8, ptr %r7705, i64 24
-  %r7707 = load ptr, ptr %r7706
-  %r7708 = call ptr @bs_str_concat(ptr %r7704, ptr %r7707)
-  %r7709 = call ptr @bs_str_concat(ptr %r7708, ptr @.str_47)
-  %r7710 = load ptr, ptr %r7682
-  %r7711 = getelementptr inbounds i8, ptr %r7710, i64 24
+  %r7693 = getelementptr inbounds i8, ptr %r7692, i64 16
+  %r7694 = load ptr, ptr %r7693
+  %r7695 = load ptr, ptr %r7691
+  %r7696 = getelementptr inbounds i8, ptr %r7695, i64 24
+  %r7697 = load ptr, ptr %r7696
+  %r7698 = load ptr, ptr %r7691
+  %r7699 = getelementptr inbounds i8, ptr %r7698, i64 32
+  %r7700 = load ptr, ptr %r7699
+  %r7701 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7694, ptr %r7697, ptr %r7700, ptr @.str_37)
+  store ptr %r7701, ptr %r7702
+  %r7703 = load ptr, ptr %r7702
+  %r7704 = getelementptr inbounds i8, ptr %r7703, i64 16
+  %r7705 = load ptr, ptr %r7704
+  %r7706 = getelementptr inbounds i8, ptr %r7705, i64 16
+  %r7707 = load i64, ptr %r7706
+  %r7708 = add i64 %r7707, 1
+  store i64 %r7708, ptr %r7709
+  %r7710 = load ptr, ptr %r7702
+  %r7711 = getelementptr inbounds i8, ptr %r7710, i64 16
   %r7712 = load ptr, ptr %r7711
-  %r7713 = call ptr @bs_str_concat(ptr %r7709, ptr %r7712)
-  %r7714 = call ptr @bs_str_concat(ptr %r7713, ptr @.str_12)
-  %r7715 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7693, ptr %r7714)
-  store ptr %r7715, ptr %r5
-  %r7716 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7717 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7717)
-  %r7718 = getelementptr inbounds i8, ptr %r7716, i64 16
-  store ptr %r7717, ptr %r7718
-  %r7719 = load i64, ptr %r7689
-  %r7720 = call ptr @bs_int_to_str(i64 %r7719)
-  %r7721 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7720)
-  call void @bs_inc_rc(ptr %r7721)
-  %r7722 = getelementptr inbounds i8, ptr %r7716, i64 24
-  store ptr %r7721, ptr %r7722
-  call void @bs_inc_rc(ptr @.str_14)
-  %r7723 = getelementptr inbounds i8, ptr %r7716, i64 32
-  store ptr @.str_14, ptr %r7723
-  call void @bs_inc_rc(ptr @.str_60)
-  %r7724 = getelementptr inbounds i8, ptr %r7716, i64 40
-  store ptr @.str_60, ptr %r7724
-  %r7725 = load ptr, ptr %r7682
-  %r7726 = icmp ne ptr %r7725, %r7716
-  br i1 %r7726, label %arc_d_1396, label %arc_s_1397
-arc_d_1396:
-  call void @bs_dec_rc(ptr %r7725)
-  br label %arc_s_1397
-arc_s_1397:
-  %r7727 = load ptr, ptr %r7671
-  %r7728 = icmp ne ptr %r7727, %r7716
-  br i1 %r7728, label %arc_d_1398, label %arc_s_1399
-arc_d_1398:
-  call void @bs_dec_rc(ptr %r7727)
-  br label %arc_s_1399
-arc_s_1399:
-  %r7729 = load ptr, ptr %r7660
-  %r7730 = icmp ne ptr %r7729, %r7716
-  br i1 %r7730, label %arc_d_1400, label %arc_s_1401
-arc_d_1400:
-  call void @bs_dec_rc(ptr %r7729)
-  br label %arc_s_1401
-arc_s_1401:
-  %r7731 = load ptr, ptr %r7649
-  %r7732 = icmp ne ptr %r7731, %r7716
-  br i1 %r7732, label %arc_d_1402, label %arc_s_1403
-arc_d_1402:
-  call void @bs_dec_rc(ptr %r7731)
-  br label %arc_s_1403
-arc_s_1403:
-  %r7733 = load ptr, ptr %r2979
-  %r7734 = icmp ne ptr %r7733, %r7716
-  br i1 %r7734, label %arc_d_1404, label %arc_s_1405
-arc_d_1404:
-  call void @bs_dec_rc(ptr %r7733)
-  br label %arc_s_1405
-arc_s_1405:
-  %r7735 = load ptr, ptr %r2877
-  %r7736 = icmp ne ptr %r7735, %r7716
-  br i1 %r7736, label %arc_d_1406, label %arc_s_1407
+  %r7713 = call ptr @bs_record_reuse(ptr %r7712, i64 23)
+  %r7714 = load i64, ptr %r7709
+  %r7715 = getelementptr inbounds i8, ptr %r7713, i64 16
+  store i64 %r7714, ptr %r7715
+  %r7716 = load i64, ptr %r7709
+  %r7717 = call ptr @bs_int_to_str(i64 %r7716)
+  %r7718 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7717)
+  %r7719 = call ptr @bs_str_concat(ptr %r7718, ptr @.str_442)
+  %r7720 = load ptr, ptr %r2979
+  %r7721 = getelementptr inbounds i8, ptr %r7720, i64 24
+  %r7722 = load ptr, ptr %r7721
+  %r7723 = call ptr @bs_str_concat(ptr %r7719, ptr %r7722)
+  %r7724 = call ptr @bs_str_concat(ptr %r7723, ptr @.str_47)
+  %r7725 = load ptr, ptr %r7658
+  %r7726 = getelementptr inbounds i8, ptr %r7725, i64 24
+  %r7727 = load ptr, ptr %r7726
+  %r7728 = call ptr @bs_str_concat(ptr %r7724, ptr %r7727)
+  %r7729 = call ptr @bs_str_concat(ptr %r7728, ptr @.str_47)
+  %r7730 = load ptr, ptr %r7680
+  %r7731 = getelementptr inbounds i8, ptr %r7730, i64 24
+  %r7732 = load ptr, ptr %r7731
+  %r7733 = call ptr @bs_str_concat(ptr %r7729, ptr %r7732)
+  %r7734 = call ptr @bs_str_concat(ptr %r7733, ptr @.str_47)
+  %r7735 = load ptr, ptr %r7702
+  %r7736 = getelementptr inbounds i8, ptr %r7735, i64 24
+  %r7737 = load ptr, ptr %r7736
+  %r7738 = call ptr @bs_str_concat(ptr %r7734, ptr %r7737)
+  %r7739 = call ptr @bs_str_concat(ptr %r7738, ptr @.str_12)
+  %r7740 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7713, ptr %r7739)
+  store ptr %r7740, ptr %r5
+  %r7741 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7742 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7742)
+  %r7743 = getelementptr inbounds i8, ptr %r7741, i64 16
+  store ptr %r7742, ptr %r7743
+  %r7744 = load i64, ptr %r7709
+  %r7745 = call ptr @bs_int_to_str(i64 %r7744)
+  %r7746 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7745)
+  call void @bs_inc_rc(ptr %r7746)
+  %r7747 = getelementptr inbounds i8, ptr %r7741, i64 24
+  store ptr %r7746, ptr %r7747
+  call void @bs_inc_rc(ptr @.str_37)
+  %r7748 = getelementptr inbounds i8, ptr %r7741, i64 32
+  store ptr @.str_37, ptr %r7748
+  call void @bs_inc_rc(ptr @.str_57)
+  %r7749 = getelementptr inbounds i8, ptr %r7741, i64 40
+  store ptr @.str_57, ptr %r7749
+  %r7750 = load ptr, ptr %r7702
+  %r7751 = icmp ne ptr %r7750, %r7741
+  br i1 %r7751, label %arc_d_1406, label %arc_s_1407
 arc_d_1406:
-  call void @bs_dec_rc(ptr %r7735)
+  call void @bs_dec_rc(ptr %r7750)
   br label %arc_s_1407
 arc_s_1407:
-  %r7737 = load ptr, ptr %r5
-  %r7738 = icmp ne ptr %r7737, %r7716
-  br i1 %r7738, label %arc_d_1408, label %arc_s_1409
+  %r7752 = load ptr, ptr %r7691
+  %r7753 = icmp ne ptr %r7752, %r7741
+  br i1 %r7753, label %arc_d_1408, label %arc_s_1409
 arc_d_1408:
-  call void @bs_dec_rc(ptr %r7737)
+  call void @bs_dec_rc(ptr %r7752)
   br label %arc_s_1409
 arc_s_1409:
-  ret ptr %r7716
-if_e_1394:
-  br label %if_x_1395
-if_x_1395:
-  %r7739 = load i64, ptr %r7640
-  %r7740 = inttoptr i64 %r7739 to ptr
-  %r7743 = load ptr, ptr %r17
-  %r7744 = call i8 @bs_str_eq(ptr %r7743, ptr @.str_44)
-  %r7745 = icmp ne i8 %r7744, 0
-  store i1 %r7745, ptr %r7742
-  br i1 %r7745, label %sc_end_1411, label %sc_rhs_1410
-sc_rhs_1410:
-  %r7746 = load ptr, ptr %r17
-  %r7747 = call i8 @bs_str_eq(ptr %r7746, ptr @.str_440)
-  %r7748 = icmp ne i8 %r7747, 0
-  store i1 %r7748, ptr %r7742
-  br label %sc_end_1411
-sc_end_1411:
-  %r7749 = load i1, ptr %r7742
-  store i1 %r7749, ptr %r7741
-  br i1 %r7749, label %sc_rhs_1412, label %sc_end_1413
-sc_rhs_1412:
-  %r7750 = load ptr, ptr %r3
-  %r7751 = getelementptr inbounds i8, ptr %r7750, i64 12
-  %r7752 = load i32, ptr %r7751
-  %r7753 = zext i32 %r7752 to i64
-  %r7754 = icmp sge i64 %r7753, 1
-  store i1 %r7754, ptr %r7741
-  br label %sc_end_1413
-sc_end_1413:
-  %r7755 = load i1, ptr %r7741
-  store i64 0, ptr %r7756
-  br i1 %r7755, label %if_t_1414, label %if_e_1415
-if_t_1414:
-  %r7757 = load ptr, ptr %r5
-  %r7758 = load ptr, ptr %r13
-  %r7759 = load ptr, ptr %r17
-  %r7760 = load ptr, ptr %r3
-  %r7761 = getelementptr inbounds i8, ptr %r7760, i64 24
-  %r7762 = load ptr, ptr %r7761
-  %r7763 = getelementptr inbounds i64, ptr %r7762, i64 0
-  %r7764 = load i64, ptr %r7763
-  %r7765 = inttoptr i64 %r7764 to ptr
-  %r7766 = call ptr @bs_fn_core_llvm_ir_bs_emit_list_ho(ptr %r7757, ptr %r7758, ptr %r7759, ptr %r7765)
-  %r7767 = load ptr, ptr %r2979
-  %r7768 = icmp ne ptr %r7767, %r7766
-  br i1 %r7768, label %arc_d_1417, label %arc_s_1418
-arc_d_1417:
-  call void @bs_dec_rc(ptr %r7767)
-  br label %arc_s_1418
-arc_s_1418:
-  %r7769 = load ptr, ptr %r2877
-  %r7770 = icmp ne ptr %r7769, %r7766
-  br i1 %r7770, label %arc_d_1419, label %arc_s_1420
-arc_d_1419:
-  call void @bs_dec_rc(ptr %r7769)
-  br label %arc_s_1420
-arc_s_1420:
-  %r7771 = load ptr, ptr %r5
-  %r7772 = icmp ne ptr %r7771, %r7766
-  br i1 %r7772, label %arc_d_1421, label %arc_s_1422
-arc_d_1421:
-  call void @bs_dec_rc(ptr %r7771)
-  br label %arc_s_1422
-arc_s_1422:
-  ret ptr %r7766
-if_e_1415:
-  br label %if_x_1416
-if_x_1416:
-  %r7773 = load i64, ptr %r7756
-  %r7774 = inttoptr i64 %r7773 to ptr
-  %r7775 = load ptr, ptr %r17
-  %r7776 = call i8 @bs_str_eq(ptr %r7775, ptr @.str_441)
-  %r7777 = icmp ne i8 %r7776, 0
+  %r7754 = load ptr, ptr %r7680
+  %r7755 = icmp ne ptr %r7754, %r7741
+  br i1 %r7755, label %arc_d_1410, label %arc_s_1411
+arc_d_1410:
+  call void @bs_dec_rc(ptr %r7754)
+  br label %arc_s_1411
+arc_s_1411:
+  %r7756 = load ptr, ptr %r7669
+  %r7757 = icmp ne ptr %r7756, %r7741
+  br i1 %r7757, label %arc_d_1412, label %arc_s_1413
+arc_d_1412:
+  call void @bs_dec_rc(ptr %r7756)
+  br label %arc_s_1413
+arc_s_1413:
+  %r7758 = load ptr, ptr %r7658
+  %r7759 = icmp ne ptr %r7758, %r7741
+  br i1 %r7759, label %arc_d_1414, label %arc_s_1415
+arc_d_1414:
+  call void @bs_dec_rc(ptr %r7758)
+  br label %arc_s_1415
+arc_s_1415:
+  %r7760 = load ptr, ptr %r7647
+  %r7761 = icmp ne ptr %r7760, %r7741
+  br i1 %r7761, label %arc_d_1416, label %arc_s_1417
+arc_d_1416:
+  call void @bs_dec_rc(ptr %r7760)
+  br label %arc_s_1417
+arc_s_1417:
+  %r7762 = load ptr, ptr %r2979
+  %r7763 = icmp ne ptr %r7762, %r7741
+  br i1 %r7763, label %arc_d_1418, label %arc_s_1419
+arc_d_1418:
+  call void @bs_dec_rc(ptr %r7762)
+  br label %arc_s_1419
+arc_s_1419:
+  %r7764 = load ptr, ptr %r2877
+  %r7765 = icmp ne ptr %r7764, %r7741
+  br i1 %r7765, label %arc_d_1420, label %arc_s_1421
+arc_d_1420:
+  call void @bs_dec_rc(ptr %r7764)
+  br label %arc_s_1421
+arc_s_1421:
+  %r7766 = load ptr, ptr %r5
+  %r7767 = icmp ne ptr %r7766, %r7741
+  br i1 %r7767, label %arc_d_1422, label %arc_s_1423
+arc_d_1422:
+  call void @bs_dec_rc(ptr %r7766)
+  br label %arc_s_1423
+arc_s_1423:
+  ret ptr %r7741
+if_e_1404:
+  br label %if_x_1405
+if_x_1405:
+  %r7768 = load i64, ptr %r7638
+  %r7769 = inttoptr i64 %r7768 to ptr
+  %r7771 = load ptr, ptr %r17
+  %r7772 = call i8 @bs_str_eq(ptr %r7771, ptr @.str_443)
+  %r7773 = icmp ne i8 %r7772, 0
+  store i1 %r7773, ptr %r7770
+  br i1 %r7773, label %sc_end_1425, label %sc_rhs_1424
+sc_rhs_1424:
+  %r7774 = load ptr, ptr %r17
+  %r7775 = call i8 @bs_str_eq(ptr %r7774, ptr @.str_444)
+  %r7776 = icmp ne i8 %r7775, 0
+  store i1 %r7776, ptr %r7770
+  br label %sc_end_1425
+sc_end_1425:
+  %r7777 = load i1, ptr %r7770
   store i64 0, ptr %r7778
-  br i1 %r7777, label %if_t_1423, label %if_e_1424
-if_t_1423:
+  br i1 %r7777, label %if_t_1426, label %if_e_1427
+if_t_1426:
   %r7779 = load ptr, ptr %r5
   %r7780 = load ptr, ptr %r3
   %r7781 = getelementptr inbounds i8, ptr %r7780, i64 24
@@ -26496,1151 +26548,1696 @@ if_t_1423:
   %r7796 = load ptr, ptr %r7795
   %r7797 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7790, ptr %r7793, ptr %r7796, ptr @.str_14)
   store ptr %r7797, ptr %r7798
-  %r7799 = load ptr, ptr %r7798
-  %r7800 = getelementptr inbounds i8, ptr %r7799, i64 16
-  %r7801 = load ptr, ptr %r7800
-  %r7802 = load ptr, ptr %r3
-  %r7803 = getelementptr inbounds i8, ptr %r7802, i64 24
-  %r7804 = load ptr, ptr %r7803
-  %r7805 = getelementptr inbounds i64, ptr %r7804, i64 1
-  %r7806 = load i64, ptr %r7805
-  %r7807 = inttoptr i64 %r7806 to ptr
-  %r7808 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7801, ptr %r7807)
-  store ptr %r7808, ptr %r7809
+  %r7799 = load ptr, ptr %r17
+  %r7800 = call i8 @bs_str_eq(ptr %r7799, ptr @.str_443)
+  %r7801 = icmp ne i8 %r7800, 0
+  store i64 0, ptr %r7802
+  br i1 %r7801, label %if_t_1429, label %if_e_1430
+if_t_1429:
+  %r7803 = ptrtoint ptr @.str_445 to i64
+  store i64 %r7803, ptr %r7802
+  br label %if_x_1431
+if_e_1430:
+  %r7804 = ptrtoint ptr @.str_446 to i64
+  store i64 %r7804, ptr %r7802
+  br label %if_x_1431
+if_x_1431:
+  %r7805 = load i64, ptr %r7802
+  %r7806 = inttoptr i64 %r7805 to ptr
+  store ptr %r7806, ptr %r7807
+  call void @bs_inc_rc(ptr %r7806)
+  %r7808 = load ptr, ptr %r7798
+  %r7809 = getelementptr inbounds i8, ptr %r7808, i64 16
   %r7810 = load ptr, ptr %r7809
   %r7811 = getelementptr inbounds i8, ptr %r7810, i64 16
-  %r7812 = load ptr, ptr %r7811
-  %r7813 = load ptr, ptr %r7809
-  %r7814 = getelementptr inbounds i8, ptr %r7813, i64 24
-  %r7815 = load ptr, ptr %r7814
-  %r7816 = load ptr, ptr %r7809
-  %r7817 = getelementptr inbounds i8, ptr %r7816, i64 32
-  %r7818 = load ptr, ptr %r7817
-  %r7819 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7812, ptr %r7815, ptr %r7818, ptr @.str_14)
-  store ptr %r7819, ptr %r7820
-  %r7821 = load ptr, ptr %r7820
-  %r7822 = getelementptr inbounds i8, ptr %r7821, i64 16
-  %r7823 = load ptr, ptr %r7822
-  %r7824 = getelementptr inbounds i8, ptr %r7823, i64 16
-  %r7825 = load i64, ptr %r7824
-  %r7826 = add i64 %r7825, 1
-  store i64 %r7826, ptr %r7827
-  %r7828 = load ptr, ptr %r7820
-  %r7829 = getelementptr inbounds i8, ptr %r7828, i64 16
+  %r7812 = load i64, ptr %r7811
+  %r7813 = add i64 %r7812, 1
+  store i64 %r7813, ptr %r7814
+  %r7815 = load ptr, ptr %r7798
+  %r7816 = getelementptr inbounds i8, ptr %r7815, i64 16
+  %r7817 = load ptr, ptr %r7816
+  %r7818 = call ptr @bs_record_reuse(ptr %r7817, i64 23)
+  %r7819 = load i64, ptr %r7814
+  %r7820 = getelementptr inbounds i8, ptr %r7818, i64 16
+  store i64 %r7819, ptr %r7820
+  %r7821 = load i64, ptr %r7814
+  %r7822 = call ptr @bs_int_to_str(i64 %r7821)
+  %r7823 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7822)
+  %r7824 = call ptr @bs_str_concat(ptr %r7823, ptr @.str_330)
+  %r7825 = load ptr, ptr %r7807
+  %r7826 = call ptr @bs_str_concat(ptr %r7824, ptr %r7825)
+  %r7827 = call ptr @bs_str_concat(ptr %r7826, ptr @.str_175)
+  %r7828 = load ptr, ptr %r2979
+  %r7829 = getelementptr inbounds i8, ptr %r7828, i64 24
   %r7830 = load ptr, ptr %r7829
-  %r7831 = call ptr @bs_record_reuse(ptr %r7830, i64 23)
-  %r7832 = load i64, ptr %r7827
-  %r7833 = getelementptr inbounds i8, ptr %r7831, i64 16
-  store i64 %r7832, ptr %r7833
-  %r7834 = load i64, ptr %r7827
-  %r7835 = call ptr @bs_int_to_str(i64 %r7834)
-  %r7836 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7835)
-  %r7837 = call ptr @bs_str_concat(ptr %r7836, ptr @.str_442)
-  %r7838 = load ptr, ptr %r2979
-  %r7839 = getelementptr inbounds i8, ptr %r7838, i64 24
-  %r7840 = load ptr, ptr %r7839
-  %r7841 = call ptr @bs_str_concat(ptr %r7837, ptr %r7840)
-  %r7842 = call ptr @bs_str_concat(ptr %r7841, ptr @.str_71)
-  %r7843 = load ptr, ptr %r7798
-  %r7844 = getelementptr inbounds i8, ptr %r7843, i64 24
-  %r7845 = load ptr, ptr %r7844
-  %r7846 = call ptr @bs_str_concat(ptr %r7842, ptr %r7845)
-  %r7847 = call ptr @bs_str_concat(ptr %r7846, ptr @.str_71)
-  %r7848 = load ptr, ptr %r7820
-  %r7849 = getelementptr inbounds i8, ptr %r7848, i64 24
-  %r7850 = load ptr, ptr %r7849
-  %r7851 = call ptr @bs_str_concat(ptr %r7847, ptr %r7850)
-  %r7852 = call ptr @bs_str_concat(ptr %r7851, ptr @.str_12)
-  %r7853 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7831, ptr %r7852)
-  store ptr %r7853, ptr %r5
-  %r7854 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7855 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7855)
-  %r7856 = getelementptr inbounds i8, ptr %r7854, i64 16
-  store ptr %r7855, ptr %r7856
-  %r7857 = load i64, ptr %r7827
-  %r7858 = call ptr @bs_int_to_str(i64 %r7857)
-  %r7859 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7858)
-  call void @bs_inc_rc(ptr %r7859)
-  %r7860 = getelementptr inbounds i8, ptr %r7854, i64 24
-  store ptr %r7859, ptr %r7860
-  call void @bs_inc_rc(ptr @.str_14)
-  %r7861 = getelementptr inbounds i8, ptr %r7854, i64 32
-  store ptr @.str_14, ptr %r7861
-  call void @bs_inc_rc(ptr @.str_60)
-  %r7862 = getelementptr inbounds i8, ptr %r7854, i64 40
-  store ptr @.str_60, ptr %r7862
-  %r7863 = load ptr, ptr %r7820
-  %r7864 = icmp ne ptr %r7863, %r7854
-  br i1 %r7864, label %arc_d_1426, label %arc_s_1427
-arc_d_1426:
-  call void @bs_dec_rc(ptr %r7863)
-  br label %arc_s_1427
-arc_s_1427:
-  %r7865 = load ptr, ptr %r7809
-  %r7866 = icmp ne ptr %r7865, %r7854
-  br i1 %r7866, label %arc_d_1428, label %arc_s_1429
-arc_d_1428:
-  call void @bs_dec_rc(ptr %r7865)
-  br label %arc_s_1429
-arc_s_1429:
-  %r7867 = load ptr, ptr %r7798
-  %r7868 = icmp ne ptr %r7867, %r7854
-  br i1 %r7868, label %arc_d_1430, label %arc_s_1431
-arc_d_1430:
-  call void @bs_dec_rc(ptr %r7867)
-  br label %arc_s_1431
-arc_s_1431:
-  %r7869 = load ptr, ptr %r7787
-  %r7870 = icmp ne ptr %r7869, %r7854
-  br i1 %r7870, label %arc_d_1432, label %arc_s_1433
+  %r7831 = call ptr @bs_str_concat(ptr %r7827, ptr %r7830)
+  %r7832 = call ptr @bs_str_concat(ptr %r7831, ptr @.str_71)
+  %r7833 = load ptr, ptr %r7798
+  %r7834 = getelementptr inbounds i8, ptr %r7833, i64 24
+  %r7835 = load ptr, ptr %r7834
+  %r7836 = call ptr @bs_str_concat(ptr %r7832, ptr %r7835)
+  %r7837 = call ptr @bs_str_concat(ptr %r7836, ptr @.str_12)
+  %r7838 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7818, ptr %r7837)
+  store ptr %r7838, ptr %r5
+  %r7839 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7840 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7840)
+  %r7841 = getelementptr inbounds i8, ptr %r7839, i64 16
+  store ptr %r7840, ptr %r7841
+  %r7842 = load i64, ptr %r7814
+  %r7843 = call ptr @bs_int_to_str(i64 %r7842)
+  %r7844 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7843)
+  call void @bs_inc_rc(ptr %r7844)
+  %r7845 = getelementptr inbounds i8, ptr %r7839, i64 24
+  store ptr %r7844, ptr %r7845
+  call void @bs_inc_rc(ptr @.str_37)
+  %r7846 = getelementptr inbounds i8, ptr %r7839, i64 32
+  store ptr @.str_37, ptr %r7846
+  call void @bs_inc_rc(ptr @.str_57)
+  %r7847 = getelementptr inbounds i8, ptr %r7839, i64 40
+  store ptr @.str_57, ptr %r7847
+  %r7848 = load ptr, ptr %r7807
+  %r7849 = icmp ne ptr %r7848, %r7839
+  br i1 %r7849, label %arc_d_1432, label %arc_s_1433
 arc_d_1432:
-  call void @bs_dec_rc(ptr %r7869)
+  call void @bs_dec_rc(ptr %r7848)
   br label %arc_s_1433
 arc_s_1433:
-  %r7871 = load ptr, ptr %r2979
-  %r7872 = icmp ne ptr %r7871, %r7854
-  br i1 %r7872, label %arc_d_1434, label %arc_s_1435
+  %r7850 = load ptr, ptr %r7798
+  %r7851 = icmp ne ptr %r7850, %r7839
+  br i1 %r7851, label %arc_d_1434, label %arc_s_1435
 arc_d_1434:
-  call void @bs_dec_rc(ptr %r7871)
+  call void @bs_dec_rc(ptr %r7850)
   br label %arc_s_1435
 arc_s_1435:
-  %r7873 = load ptr, ptr %r2877
-  %r7874 = icmp ne ptr %r7873, %r7854
-  br i1 %r7874, label %arc_d_1436, label %arc_s_1437
+  %r7852 = load ptr, ptr %r7787
+  %r7853 = icmp ne ptr %r7852, %r7839
+  br i1 %r7853, label %arc_d_1436, label %arc_s_1437
 arc_d_1436:
-  call void @bs_dec_rc(ptr %r7873)
+  call void @bs_dec_rc(ptr %r7852)
   br label %arc_s_1437
 arc_s_1437:
-  %r7875 = load ptr, ptr %r5
-  %r7876 = icmp ne ptr %r7875, %r7854
-  br i1 %r7876, label %arc_d_1438, label %arc_s_1439
+  %r7854 = load ptr, ptr %r2979
+  %r7855 = icmp ne ptr %r7854, %r7839
+  br i1 %r7855, label %arc_d_1438, label %arc_s_1439
 arc_d_1438:
-  call void @bs_dec_rc(ptr %r7875)
+  call void @bs_dec_rc(ptr %r7854)
   br label %arc_s_1439
 arc_s_1439:
-  ret ptr %r7854
-if_e_1424:
-  br label %if_x_1425
-if_x_1425:
-  %r7877 = load i64, ptr %r7778
-  %r7878 = inttoptr i64 %r7877 to ptr
-  %r7879 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7880 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7880)
-  %r7881 = getelementptr inbounds i8, ptr %r7879, i64 16
-  store ptr %r7880, ptr %r7881
-  call void @bs_inc_rc(ptr @.str_157)
-  %r7882 = getelementptr inbounds i8, ptr %r7879, i64 24
-  store ptr @.str_157, ptr %r7882
-  call void @bs_inc_rc(ptr @.str_37)
-  %r7883 = getelementptr inbounds i8, ptr %r7879, i64 32
-  store ptr @.str_37, ptr %r7883
-  call void @bs_inc_rc(ptr @.str_57)
-  %r7884 = getelementptr inbounds i8, ptr %r7879, i64 40
-  store ptr @.str_57, ptr %r7884
-  %r7885 = load ptr, ptr %r2979
-  %r7886 = icmp ne ptr %r7885, %r7879
-  br i1 %r7886, label %arc_d_1440, label %arc_s_1441
+  %r7856 = load ptr, ptr %r2877
+  %r7857 = icmp ne ptr %r7856, %r7839
+  br i1 %r7857, label %arc_d_1440, label %arc_s_1441
 arc_d_1440:
-  call void @bs_dec_rc(ptr %r7885)
+  call void @bs_dec_rc(ptr %r7856)
   br label %arc_s_1441
 arc_s_1441:
-  %r7887 = load ptr, ptr %r2877
-  %r7888 = icmp ne ptr %r7887, %r7879
-  br i1 %r7888, label %arc_d_1442, label %arc_s_1443
+  %r7858 = load ptr, ptr %r5
+  %r7859 = icmp ne ptr %r7858, %r7839
+  br i1 %r7859, label %arc_d_1442, label %arc_s_1443
 arc_d_1442:
-  call void @bs_dec_rc(ptr %r7887)
+  call void @bs_dec_rc(ptr %r7858)
   br label %arc_s_1443
 arc_s_1443:
-  %r7889 = load ptr, ptr %r5
-  %r7890 = icmp ne ptr %r7889, %r7879
-  br i1 %r7890, label %arc_d_1444, label %arc_s_1445
-arc_d_1444:
-  call void @bs_dec_rc(ptr %r7889)
-  br label %arc_s_1445
-arc_s_1445:
-  ret ptr %r7879
+  ret ptr %r7839
+if_e_1427:
+  br label %if_x_1428
+if_x_1428:
+  %r7860 = load i64, ptr %r7778
+  %r7861 = inttoptr i64 %r7860 to ptr
+  %r7862 = load ptr, ptr %r17
+  %r7863 = call i8 @bs_str_eq(ptr %r7862, ptr @.str_340)
+  %r7864 = icmp ne i8 %r7863, 0
+  store i64 0, ptr %r7865
+  br i1 %r7864, label %if_t_1444, label %if_e_1445
+if_t_1444:
+  %r7866 = load ptr, ptr %r5
+  %r7867 = load ptr, ptr %r3
+  %r7868 = getelementptr inbounds i8, ptr %r7867, i64 24
+  %r7869 = load ptr, ptr %r7868
+  %r7870 = getelementptr inbounds i64, ptr %r7869, i64 0
+  %r7871 = load i64, ptr %r7870
+  %r7872 = inttoptr i64 %r7871 to ptr
+  %r7873 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7866, ptr %r7872)
+  store ptr %r7873, ptr %r7874
+  %r7875 = load ptr, ptr %r7874
+  %r7876 = getelementptr inbounds i8, ptr %r7875, i64 16
+  %r7877 = load ptr, ptr %r7876
+  %r7878 = load ptr, ptr %r7874
+  %r7879 = getelementptr inbounds i8, ptr %r7878, i64 24
+  %r7880 = load ptr, ptr %r7879
+  %r7881 = load ptr, ptr %r7874
+  %r7882 = getelementptr inbounds i8, ptr %r7881, i64 32
+  %r7883 = load ptr, ptr %r7882
+  %r7884 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7877, ptr %r7880, ptr %r7883, ptr @.str_14)
+  store ptr %r7884, ptr %r7885
+  %r7886 = load ptr, ptr %r7885
+  %r7887 = getelementptr inbounds i8, ptr %r7886, i64 16
+  %r7888 = load ptr, ptr %r7887
+  %r7889 = load ptr, ptr %r3
+  %r7890 = getelementptr inbounds i8, ptr %r7889, i64 24
+  %r7891 = load ptr, ptr %r7890
+  %r7892 = getelementptr inbounds i64, ptr %r7891, i64 1
+  %r7893 = load i64, ptr %r7892
+  %r7894 = inttoptr i64 %r7893 to ptr
+  %r7895 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7888, ptr %r7894)
+  store ptr %r7895, ptr %r7896
+  %r7897 = load ptr, ptr %r7896
+  %r7898 = getelementptr inbounds i8, ptr %r7897, i64 16
+  %r7899 = load ptr, ptr %r7898
+  call void @bs_inc_rc(ptr %r7899)
+  store ptr %r7899, ptr %r5
+  %r7900 = load ptr, ptr %r7896
+  %r7901 = getelementptr inbounds i8, ptr %r7900, i64 32
+  %r7902 = load ptr, ptr %r7901
+  %r7903 = call i8 @bs_str_eq(ptr %r7902, ptr @.str_14)
+  %r7904 = icmp ne i8 %r7903, 0
+  store i64 0, ptr %r7905
+  br i1 %r7904, label %if_t_1447, label %if_e_1448
+if_t_1447:
+  %r7906 = load ptr, ptr %r5
+  %r7907 = load ptr, ptr %r7896
+  %r7908 = getelementptr inbounds i8, ptr %r7907, i64 24
+  %r7909 = load ptr, ptr %r7908
+  %r7910 = call ptr @bs_str_concat(ptr @.str_45, ptr %r7909)
+  %r7911 = call ptr @bs_str_concat(ptr %r7910, ptr @.str_12)
+  %r7912 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7906, ptr %r7911)
+  store ptr %r7912, ptr %r5
+  store i64 0, ptr %r7905
+  br label %if_x_1449
+if_e_1448:
+  br label %if_x_1449
+if_x_1449:
+  %r7913 = load i64, ptr %r7905
+  %r7914 = load ptr, ptr %r5
+  %r7915 = load ptr, ptr %r7896
+  %r7916 = getelementptr inbounds i8, ptr %r7915, i64 24
+  %r7917 = load ptr, ptr %r7916
+  %r7918 = load ptr, ptr %r7896
+  %r7919 = getelementptr inbounds i8, ptr %r7918, i64 32
+  %r7920 = load ptr, ptr %r7919
+  %r7921 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7914, ptr %r7917, ptr %r7920, ptr @.str_37)
+  store ptr %r7921, ptr %r7922
+  %r7923 = load ptr, ptr %r7922
+  %r7924 = getelementptr inbounds i8, ptr %r7923, i64 16
+  %r7925 = load ptr, ptr %r7924
+  %r7926 = getelementptr inbounds i8, ptr %r7925, i64 16
+  %r7927 = load i64, ptr %r7926
+  %r7928 = add i64 %r7927, 1
+  store i64 %r7928, ptr %r7929
+  %r7930 = load ptr, ptr %r7922
+  %r7931 = getelementptr inbounds i8, ptr %r7930, i64 16
+  %r7932 = load ptr, ptr %r7931
+  %r7933 = call ptr @bs_record_reuse(ptr %r7932, i64 23)
+  %r7934 = load i64, ptr %r7929
+  %r7935 = getelementptr inbounds i8, ptr %r7933, i64 16
+  store i64 %r7934, ptr %r7935
+  %r7936 = load i64, ptr %r7929
+  %r7937 = call ptr @bs_int_to_str(i64 %r7936)
+  %r7938 = call ptr @bs_str_concat(ptr @.str_1, ptr %r7937)
+  %r7939 = call ptr @bs_str_concat(ptr %r7938, ptr @.str_447)
+  %r7940 = load ptr, ptr %r2979
+  %r7941 = getelementptr inbounds i8, ptr %r7940, i64 24
+  %r7942 = load ptr, ptr %r7941
+  %r7943 = call ptr @bs_str_concat(ptr %r7939, ptr %r7942)
+  %r7944 = call ptr @bs_str_concat(ptr %r7943, ptr @.str_71)
+  %r7945 = load ptr, ptr %r7885
+  %r7946 = getelementptr inbounds i8, ptr %r7945, i64 24
+  %r7947 = load ptr, ptr %r7946
+  %r7948 = call ptr @bs_str_concat(ptr %r7944, ptr %r7947)
+  %r7949 = call ptr @bs_str_concat(ptr %r7948, ptr @.str_47)
+  %r7950 = load ptr, ptr %r7922
+  %r7951 = getelementptr inbounds i8, ptr %r7950, i64 24
+  %r7952 = load ptr, ptr %r7951
+  %r7953 = call ptr @bs_str_concat(ptr %r7949, ptr %r7952)
+  %r7954 = call ptr @bs_str_concat(ptr %r7953, ptr @.str_12)
+  %r7955 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7933, ptr %r7954)
+  store ptr %r7955, ptr %r5
+  %r7956 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r7957 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r7957)
+  %r7958 = getelementptr inbounds i8, ptr %r7956, i64 16
+  store ptr %r7957, ptr %r7958
+  %r7959 = load i64, ptr %r7929
+  %r7960 = call ptr @bs_int_to_str(i64 %r7959)
+  %r7961 = call ptr @bs_str_concat(ptr @.str_36, ptr %r7960)
+  call void @bs_inc_rc(ptr %r7961)
+  %r7962 = getelementptr inbounds i8, ptr %r7956, i64 24
+  store ptr %r7961, ptr %r7962
+  call void @bs_inc_rc(ptr @.str_14)
+  %r7963 = getelementptr inbounds i8, ptr %r7956, i64 32
+  store ptr @.str_14, ptr %r7963
+  %r7964 = load ptr, ptr %r2877
+  %r7965 = getelementptr inbounds i8, ptr %r7964, i64 40
+  %r7966 = load ptr, ptr %r7965
+  call void @bs_inc_rc(ptr %r7966)
+  %r7967 = getelementptr inbounds i8, ptr %r7956, i64 40
+  store ptr %r7966, ptr %r7967
+  %r7968 = load ptr, ptr %r7922
+  %r7969 = icmp ne ptr %r7968, %r7956
+  br i1 %r7969, label %arc_d_1450, label %arc_s_1451
+arc_d_1450:
+  call void @bs_dec_rc(ptr %r7968)
+  br label %arc_s_1451
+arc_s_1451:
+  %r7970 = load ptr, ptr %r7896
+  %r7971 = icmp ne ptr %r7970, %r7956
+  br i1 %r7971, label %arc_d_1452, label %arc_s_1453
+arc_d_1452:
+  call void @bs_dec_rc(ptr %r7970)
+  br label %arc_s_1453
+arc_s_1453:
+  %r7972 = load ptr, ptr %r7885
+  %r7973 = icmp ne ptr %r7972, %r7956
+  br i1 %r7973, label %arc_d_1454, label %arc_s_1455
+arc_d_1454:
+  call void @bs_dec_rc(ptr %r7972)
+  br label %arc_s_1455
+arc_s_1455:
+  %r7974 = load ptr, ptr %r7874
+  %r7975 = icmp ne ptr %r7974, %r7956
+  br i1 %r7975, label %arc_d_1456, label %arc_s_1457
+arc_d_1456:
+  call void @bs_dec_rc(ptr %r7974)
+  br label %arc_s_1457
+arc_s_1457:
+  %r7976 = load ptr, ptr %r2979
+  %r7977 = icmp ne ptr %r7976, %r7956
+  br i1 %r7977, label %arc_d_1458, label %arc_s_1459
+arc_d_1458:
+  call void @bs_dec_rc(ptr %r7976)
+  br label %arc_s_1459
+arc_s_1459:
+  %r7978 = load ptr, ptr %r2877
+  %r7979 = icmp ne ptr %r7978, %r7956
+  br i1 %r7979, label %arc_d_1460, label %arc_s_1461
+arc_d_1460:
+  call void @bs_dec_rc(ptr %r7978)
+  br label %arc_s_1461
+arc_s_1461:
+  %r7980 = load ptr, ptr %r5
+  %r7981 = icmp ne ptr %r7980, %r7956
+  br i1 %r7981, label %arc_d_1462, label %arc_s_1463
+arc_d_1462:
+  call void @bs_dec_rc(ptr %r7980)
+  br label %arc_s_1463
+arc_s_1463:
+  ret ptr %r7956
+if_e_1445:
+  br label %if_x_1446
+if_x_1446:
+  %r7982 = load i64, ptr %r7865
+  %r7983 = inttoptr i64 %r7982 to ptr
+  %r7984 = load ptr, ptr %r17
+  %r7985 = call i8 @bs_str_eq(ptr %r7984, ptr @.str_349)
+  %r7986 = icmp ne i8 %r7985, 0
+  store i64 0, ptr %r7987
+  br i1 %r7986, label %if_t_1464, label %if_e_1465
+if_t_1464:
+  %r7988 = load ptr, ptr %r5
+  %r7989 = load ptr, ptr %r3
+  %r7990 = getelementptr inbounds i8, ptr %r7989, i64 24
+  %r7991 = load ptr, ptr %r7990
+  %r7992 = getelementptr inbounds i64, ptr %r7991, i64 0
+  %r7993 = load i64, ptr %r7992
+  %r7994 = inttoptr i64 %r7993 to ptr
+  %r7995 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r7988, ptr %r7994)
+  store ptr %r7995, ptr %r7996
+  %r7997 = load ptr, ptr %r7996
+  %r7998 = getelementptr inbounds i8, ptr %r7997, i64 16
+  %r7999 = load ptr, ptr %r7998
+  %r8000 = load ptr, ptr %r7996
+  %r8001 = getelementptr inbounds i8, ptr %r8000, i64 24
+  %r8002 = load ptr, ptr %r8001
+  %r8003 = load ptr, ptr %r7996
+  %r8004 = getelementptr inbounds i8, ptr %r8003, i64 32
+  %r8005 = load ptr, ptr %r8004
+  %r8006 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r7999, ptr %r8002, ptr %r8005, ptr @.str_37)
+  store ptr %r8006, ptr %r8007
+  %r8008 = load ptr, ptr %r8007
+  %r8009 = getelementptr inbounds i8, ptr %r8008, i64 16
+  %r8010 = load ptr, ptr %r8009
+  %r8011 = load ptr, ptr %r3
+  %r8012 = getelementptr inbounds i8, ptr %r8011, i64 24
+  %r8013 = load ptr, ptr %r8012
+  %r8014 = getelementptr inbounds i64, ptr %r8013, i64 1
+  %r8015 = load i64, ptr %r8014
+  %r8016 = inttoptr i64 %r8015 to ptr
+  %r8017 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8010, ptr %r8016)
+  store ptr %r8017, ptr %r8018
+  %r8019 = load ptr, ptr %r8018
+  %r8020 = getelementptr inbounds i8, ptr %r8019, i64 16
+  %r8021 = load ptr, ptr %r8020
+  %r8022 = load ptr, ptr %r8018
+  %r8023 = getelementptr inbounds i8, ptr %r8022, i64 24
+  %r8024 = load ptr, ptr %r8023
+  %r8025 = load ptr, ptr %r8018
+  %r8026 = getelementptr inbounds i8, ptr %r8025, i64 32
+  %r8027 = load ptr, ptr %r8026
+  %r8028 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8021, ptr %r8024, ptr %r8027, ptr @.str_37)
+  store ptr %r8028, ptr %r8029
+  %r8030 = load ptr, ptr %r8029
+  %r8031 = getelementptr inbounds i8, ptr %r8030, i64 16
+  %r8032 = load ptr, ptr %r8031
+  %r8033 = getelementptr inbounds i8, ptr %r8032, i64 16
+  %r8034 = load i64, ptr %r8033
+  %r8035 = add i64 %r8034, 1
+  store i64 %r8035, ptr %r8036
+  %r8037 = load ptr, ptr %r8029
+  %r8038 = getelementptr inbounds i8, ptr %r8037, i64 16
+  %r8039 = load ptr, ptr %r8038
+  %r8040 = call ptr @bs_record_reuse(ptr %r8039, i64 23)
+  %r8041 = load i64, ptr %r8036
+  %r8042 = getelementptr inbounds i8, ptr %r8040, i64 16
+  store i64 %r8041, ptr %r8042
+  %r8043 = load i64, ptr %r8036
+  %r8044 = call ptr @bs_int_to_str(i64 %r8043)
+  %r8045 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8044)
+  %r8046 = call ptr @bs_str_concat(ptr %r8045, ptr @.str_448)
+  %r8047 = load ptr, ptr %r2979
+  %r8048 = getelementptr inbounds i8, ptr %r8047, i64 24
+  %r8049 = load ptr, ptr %r8048
+  %r8050 = call ptr @bs_str_concat(ptr %r8046, ptr %r8049)
+  %r8051 = call ptr @bs_str_concat(ptr %r8050, ptr @.str_47)
+  %r8052 = load ptr, ptr %r8007
+  %r8053 = getelementptr inbounds i8, ptr %r8052, i64 24
+  %r8054 = load ptr, ptr %r8053
+  %r8055 = call ptr @bs_str_concat(ptr %r8051, ptr %r8054)
+  %r8056 = call ptr @bs_str_concat(ptr %r8055, ptr @.str_47)
+  %r8057 = load ptr, ptr %r8029
+  %r8058 = getelementptr inbounds i8, ptr %r8057, i64 24
+  %r8059 = load ptr, ptr %r8058
+  %r8060 = call ptr @bs_str_concat(ptr %r8056, ptr %r8059)
+  %r8061 = call ptr @bs_str_concat(ptr %r8060, ptr @.str_12)
+  %r8062 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8040, ptr %r8061)
+  store ptr %r8062, ptr %r5
+  %r8063 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8064 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8064)
+  %r8065 = getelementptr inbounds i8, ptr %r8063, i64 16
+  store ptr %r8064, ptr %r8065
+  %r8066 = load i64, ptr %r8036
+  %r8067 = call ptr @bs_int_to_str(i64 %r8066)
+  %r8068 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8067)
+  call void @bs_inc_rc(ptr %r8068)
+  %r8069 = getelementptr inbounds i8, ptr %r8063, i64 24
+  store ptr %r8068, ptr %r8069
+  call void @bs_inc_rc(ptr @.str_14)
+  %r8070 = getelementptr inbounds i8, ptr %r8063, i64 32
+  store ptr @.str_14, ptr %r8070
+  call void @bs_inc_rc(ptr @.str_60)
+  %r8071 = getelementptr inbounds i8, ptr %r8063, i64 40
+  store ptr @.str_60, ptr %r8071
+  %r8072 = load ptr, ptr %r8029
+  %r8073 = icmp ne ptr %r8072, %r8063
+  br i1 %r8073, label %arc_d_1467, label %arc_s_1468
+arc_d_1467:
+  call void @bs_dec_rc(ptr %r8072)
+  br label %arc_s_1468
+arc_s_1468:
+  %r8074 = load ptr, ptr %r8018
+  %r8075 = icmp ne ptr %r8074, %r8063
+  br i1 %r8075, label %arc_d_1469, label %arc_s_1470
+arc_d_1469:
+  call void @bs_dec_rc(ptr %r8074)
+  br label %arc_s_1470
+arc_s_1470:
+  %r8076 = load ptr, ptr %r8007
+  %r8077 = icmp ne ptr %r8076, %r8063
+  br i1 %r8077, label %arc_d_1471, label %arc_s_1472
+arc_d_1471:
+  call void @bs_dec_rc(ptr %r8076)
+  br label %arc_s_1472
+arc_s_1472:
+  %r8078 = load ptr, ptr %r7996
+  %r8079 = icmp ne ptr %r8078, %r8063
+  br i1 %r8079, label %arc_d_1473, label %arc_s_1474
+arc_d_1473:
+  call void @bs_dec_rc(ptr %r8078)
+  br label %arc_s_1474
+arc_s_1474:
+  %r8080 = load ptr, ptr %r2979
+  %r8081 = icmp ne ptr %r8080, %r8063
+  br i1 %r8081, label %arc_d_1475, label %arc_s_1476
+arc_d_1475:
+  call void @bs_dec_rc(ptr %r8080)
+  br label %arc_s_1476
+arc_s_1476:
+  %r8082 = load ptr, ptr %r2877
+  %r8083 = icmp ne ptr %r8082, %r8063
+  br i1 %r8083, label %arc_d_1477, label %arc_s_1478
+arc_d_1477:
+  call void @bs_dec_rc(ptr %r8082)
+  br label %arc_s_1478
+arc_s_1478:
+  %r8084 = load ptr, ptr %r5
+  %r8085 = icmp ne ptr %r8084, %r8063
+  br i1 %r8085, label %arc_d_1479, label %arc_s_1480
+arc_d_1479:
+  call void @bs_dec_rc(ptr %r8084)
+  br label %arc_s_1480
+arc_s_1480:
+  ret ptr %r8063
+if_e_1465:
+  br label %if_x_1466
+if_x_1466:
+  %r8086 = load i64, ptr %r7987
+  %r8087 = inttoptr i64 %r8086 to ptr
+  %r8090 = load ptr, ptr %r17
+  %r8091 = call i8 @bs_str_eq(ptr %r8090, ptr @.str_44)
+  %r8092 = icmp ne i8 %r8091, 0
+  store i1 %r8092, ptr %r8089
+  br i1 %r8092, label %sc_end_1482, label %sc_rhs_1481
+sc_rhs_1481:
+  %r8093 = load ptr, ptr %r17
+  %r8094 = call i8 @bs_str_eq(ptr %r8093, ptr @.str_449)
+  %r8095 = icmp ne i8 %r8094, 0
+  store i1 %r8095, ptr %r8089
+  br label %sc_end_1482
+sc_end_1482:
+  %r8096 = load i1, ptr %r8089
+  store i1 %r8096, ptr %r8088
+  br i1 %r8096, label %sc_rhs_1483, label %sc_end_1484
+sc_rhs_1483:
+  %r8097 = load ptr, ptr %r3
+  %r8098 = getelementptr inbounds i8, ptr %r8097, i64 12
+  %r8099 = load i32, ptr %r8098
+  %r8100 = zext i32 %r8099 to i64
+  %r8101 = icmp sge i64 %r8100, 1
+  store i1 %r8101, ptr %r8088
+  br label %sc_end_1484
+sc_end_1484:
+  %r8102 = load i1, ptr %r8088
+  store i64 0, ptr %r8103
+  br i1 %r8102, label %if_t_1485, label %if_e_1486
+if_t_1485:
+  %r8104 = load ptr, ptr %r5
+  %r8105 = load ptr, ptr %r13
+  %r8106 = load ptr, ptr %r17
+  %r8107 = load ptr, ptr %r3
+  %r8108 = getelementptr inbounds i8, ptr %r8107, i64 24
+  %r8109 = load ptr, ptr %r8108
+  %r8110 = getelementptr inbounds i64, ptr %r8109, i64 0
+  %r8111 = load i64, ptr %r8110
+  %r8112 = inttoptr i64 %r8111 to ptr
+  %r8113 = call ptr @bs_fn_core_llvm_ir_bs_emit_list_ho(ptr %r8104, ptr %r8105, ptr %r8106, ptr %r8112)
+  %r8114 = load ptr, ptr %r2979
+  %r8115 = icmp ne ptr %r8114, %r8113
+  br i1 %r8115, label %arc_d_1488, label %arc_s_1489
+arc_d_1488:
+  call void @bs_dec_rc(ptr %r8114)
+  br label %arc_s_1489
+arc_s_1489:
+  %r8116 = load ptr, ptr %r2877
+  %r8117 = icmp ne ptr %r8116, %r8113
+  br i1 %r8117, label %arc_d_1490, label %arc_s_1491
+arc_d_1490:
+  call void @bs_dec_rc(ptr %r8116)
+  br label %arc_s_1491
+arc_s_1491:
+  %r8118 = load ptr, ptr %r5
+  %r8119 = icmp ne ptr %r8118, %r8113
+  br i1 %r8119, label %arc_d_1492, label %arc_s_1493
+arc_d_1492:
+  call void @bs_dec_rc(ptr %r8118)
+  br label %arc_s_1493
+arc_s_1493:
+  ret ptr %r8113
+if_e_1486:
+  br label %if_x_1487
+if_x_1487:
+  %r8120 = load i64, ptr %r8103
+  %r8121 = inttoptr i64 %r8120 to ptr
+  %r8122 = load ptr, ptr %r17
+  %r8123 = call i8 @bs_str_eq(ptr %r8122, ptr @.str_450)
+  %r8124 = icmp ne i8 %r8123, 0
+  store i64 0, ptr %r8125
+  br i1 %r8124, label %if_t_1494, label %if_e_1495
+if_t_1494:
+  %r8126 = load ptr, ptr %r5
+  %r8127 = load ptr, ptr %r3
+  %r8128 = getelementptr inbounds i8, ptr %r8127, i64 24
+  %r8129 = load ptr, ptr %r8128
+  %r8130 = getelementptr inbounds i64, ptr %r8129, i64 0
+  %r8131 = load i64, ptr %r8130
+  %r8132 = inttoptr i64 %r8131 to ptr
+  %r8133 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8126, ptr %r8132)
+  store ptr %r8133, ptr %r8134
+  %r8135 = load ptr, ptr %r8134
+  %r8136 = getelementptr inbounds i8, ptr %r8135, i64 16
+  %r8137 = load ptr, ptr %r8136
+  %r8138 = load ptr, ptr %r8134
+  %r8139 = getelementptr inbounds i8, ptr %r8138, i64 24
+  %r8140 = load ptr, ptr %r8139
+  %r8141 = load ptr, ptr %r8134
+  %r8142 = getelementptr inbounds i8, ptr %r8141, i64 32
+  %r8143 = load ptr, ptr %r8142
+  %r8144 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8137, ptr %r8140, ptr %r8143, ptr @.str_14)
+  store ptr %r8144, ptr %r8145
+  %r8146 = load ptr, ptr %r8145
+  %r8147 = getelementptr inbounds i8, ptr %r8146, i64 16
+  %r8148 = load ptr, ptr %r8147
+  %r8149 = load ptr, ptr %r3
+  %r8150 = getelementptr inbounds i8, ptr %r8149, i64 24
+  %r8151 = load ptr, ptr %r8150
+  %r8152 = getelementptr inbounds i64, ptr %r8151, i64 1
+  %r8153 = load i64, ptr %r8152
+  %r8154 = inttoptr i64 %r8153 to ptr
+  %r8155 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8148, ptr %r8154)
+  store ptr %r8155, ptr %r8156
+  %r8157 = load ptr, ptr %r8156
+  %r8158 = getelementptr inbounds i8, ptr %r8157, i64 16
+  %r8159 = load ptr, ptr %r8158
+  %r8160 = load ptr, ptr %r8156
+  %r8161 = getelementptr inbounds i8, ptr %r8160, i64 24
+  %r8162 = load ptr, ptr %r8161
+  %r8163 = load ptr, ptr %r8156
+  %r8164 = getelementptr inbounds i8, ptr %r8163, i64 32
+  %r8165 = load ptr, ptr %r8164
+  %r8166 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8159, ptr %r8162, ptr %r8165, ptr @.str_14)
+  store ptr %r8166, ptr %r8167
+  %r8168 = load ptr, ptr %r8167
+  %r8169 = getelementptr inbounds i8, ptr %r8168, i64 16
+  %r8170 = load ptr, ptr %r8169
+  %r8171 = getelementptr inbounds i8, ptr %r8170, i64 16
+  %r8172 = load i64, ptr %r8171
+  %r8173 = add i64 %r8172, 1
+  store i64 %r8173, ptr %r8174
+  %r8175 = load ptr, ptr %r8167
+  %r8176 = getelementptr inbounds i8, ptr %r8175, i64 16
+  %r8177 = load ptr, ptr %r8176
+  %r8178 = call ptr @bs_record_reuse(ptr %r8177, i64 23)
+  %r8179 = load i64, ptr %r8174
+  %r8180 = getelementptr inbounds i8, ptr %r8178, i64 16
+  store i64 %r8179, ptr %r8180
+  %r8181 = load i64, ptr %r8174
+  %r8182 = call ptr @bs_int_to_str(i64 %r8181)
+  %r8183 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8182)
+  %r8184 = call ptr @bs_str_concat(ptr %r8183, ptr @.str_451)
+  %r8185 = load ptr, ptr %r2979
+  %r8186 = getelementptr inbounds i8, ptr %r8185, i64 24
+  %r8187 = load ptr, ptr %r8186
+  %r8188 = call ptr @bs_str_concat(ptr %r8184, ptr %r8187)
+  %r8189 = call ptr @bs_str_concat(ptr %r8188, ptr @.str_71)
+  %r8190 = load ptr, ptr %r8145
+  %r8191 = getelementptr inbounds i8, ptr %r8190, i64 24
+  %r8192 = load ptr, ptr %r8191
+  %r8193 = call ptr @bs_str_concat(ptr %r8189, ptr %r8192)
+  %r8194 = call ptr @bs_str_concat(ptr %r8193, ptr @.str_71)
+  %r8195 = load ptr, ptr %r8167
+  %r8196 = getelementptr inbounds i8, ptr %r8195, i64 24
+  %r8197 = load ptr, ptr %r8196
+  %r8198 = call ptr @bs_str_concat(ptr %r8194, ptr %r8197)
+  %r8199 = call ptr @bs_str_concat(ptr %r8198, ptr @.str_12)
+  %r8200 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8178, ptr %r8199)
+  store ptr %r8200, ptr %r5
+  %r8201 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8202 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8202)
+  %r8203 = getelementptr inbounds i8, ptr %r8201, i64 16
+  store ptr %r8202, ptr %r8203
+  %r8204 = load i64, ptr %r8174
+  %r8205 = call ptr @bs_int_to_str(i64 %r8204)
+  %r8206 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8205)
+  call void @bs_inc_rc(ptr %r8206)
+  %r8207 = getelementptr inbounds i8, ptr %r8201, i64 24
+  store ptr %r8206, ptr %r8207
+  call void @bs_inc_rc(ptr @.str_14)
+  %r8208 = getelementptr inbounds i8, ptr %r8201, i64 32
+  store ptr @.str_14, ptr %r8208
+  call void @bs_inc_rc(ptr @.str_60)
+  %r8209 = getelementptr inbounds i8, ptr %r8201, i64 40
+  store ptr @.str_60, ptr %r8209
+  %r8210 = load ptr, ptr %r8167
+  %r8211 = icmp ne ptr %r8210, %r8201
+  br i1 %r8211, label %arc_d_1497, label %arc_s_1498
+arc_d_1497:
+  call void @bs_dec_rc(ptr %r8210)
+  br label %arc_s_1498
+arc_s_1498:
+  %r8212 = load ptr, ptr %r8156
+  %r8213 = icmp ne ptr %r8212, %r8201
+  br i1 %r8213, label %arc_d_1499, label %arc_s_1500
+arc_d_1499:
+  call void @bs_dec_rc(ptr %r8212)
+  br label %arc_s_1500
+arc_s_1500:
+  %r8214 = load ptr, ptr %r8145
+  %r8215 = icmp ne ptr %r8214, %r8201
+  br i1 %r8215, label %arc_d_1501, label %arc_s_1502
+arc_d_1501:
+  call void @bs_dec_rc(ptr %r8214)
+  br label %arc_s_1502
+arc_s_1502:
+  %r8216 = load ptr, ptr %r8134
+  %r8217 = icmp ne ptr %r8216, %r8201
+  br i1 %r8217, label %arc_d_1503, label %arc_s_1504
+arc_d_1503:
+  call void @bs_dec_rc(ptr %r8216)
+  br label %arc_s_1504
+arc_s_1504:
+  %r8218 = load ptr, ptr %r2979
+  %r8219 = icmp ne ptr %r8218, %r8201
+  br i1 %r8219, label %arc_d_1505, label %arc_s_1506
+arc_d_1505:
+  call void @bs_dec_rc(ptr %r8218)
+  br label %arc_s_1506
+arc_s_1506:
+  %r8220 = load ptr, ptr %r2877
+  %r8221 = icmp ne ptr %r8220, %r8201
+  br i1 %r8221, label %arc_d_1507, label %arc_s_1508
+arc_d_1507:
+  call void @bs_dec_rc(ptr %r8220)
+  br label %arc_s_1508
+arc_s_1508:
+  %r8222 = load ptr, ptr %r5
+  %r8223 = icmp ne ptr %r8222, %r8201
+  br i1 %r8223, label %arc_d_1509, label %arc_s_1510
+arc_d_1509:
+  call void @bs_dec_rc(ptr %r8222)
+  br label %arc_s_1510
+arc_s_1510:
+  ret ptr %r8201
+if_e_1495:
+  br label %if_x_1496
+if_x_1496:
+  %r8224 = load i64, ptr %r8125
+  %r8225 = inttoptr i64 %r8224 to ptr
+  %r8226 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8227 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8227)
+  %r8228 = getelementptr inbounds i8, ptr %r8226, i64 16
+  store ptr %r8227, ptr %r8228
+  call void @bs_inc_rc(ptr @.str_157)
+  %r8229 = getelementptr inbounds i8, ptr %r8226, i64 24
+  store ptr @.str_157, ptr %r8229
+  call void @bs_inc_rc(ptr @.str_37)
+  %r8230 = getelementptr inbounds i8, ptr %r8226, i64 32
+  store ptr @.str_37, ptr %r8230
+  call void @bs_inc_rc(ptr @.str_57)
+  %r8231 = getelementptr inbounds i8, ptr %r8226, i64 40
+  store ptr @.str_57, ptr %r8231
+  %r8232 = load ptr, ptr %r2979
+  %r8233 = icmp ne ptr %r8232, %r8226
+  br i1 %r8233, label %arc_d_1511, label %arc_s_1512
+arc_d_1511:
+  call void @bs_dec_rc(ptr %r8232)
+  br label %arc_s_1512
+arc_s_1512:
+  %r8234 = load ptr, ptr %r2877
+  %r8235 = icmp ne ptr %r8234, %r8226
+  br i1 %r8235, label %arc_d_1513, label %arc_s_1514
+arc_d_1513:
+  call void @bs_dec_rc(ptr %r8234)
+  br label %arc_s_1514
+arc_s_1514:
+  %r8236 = load ptr, ptr %r5
+  %r8237 = icmp ne ptr %r8236, %r8226
+  br i1 %r8237, label %arc_d_1515, label %arc_s_1516
+arc_d_1515:
+  call void @bs_dec_rc(ptr %r8236)
+  br label %arc_s_1516
+arc_s_1516:
+  ret ptr %r8226
 if_e_5:
   br label %if_x_6
 if_x_6:
-  %r7891 = load i64, ptr %r19
-  %r7892 = inttoptr i64 %r7891 to ptr
-  %r7893 = ptrtoint ptr %r7892 to i64
-  store i64 %r7893, ptr %r7
+  %r8238 = load i64, ptr %r19
+  %r8239 = inttoptr i64 %r8238 to ptr
+  %r8240 = ptrtoint ptr %r8239 to i64
+  store i64 %r8240, ptr %r7
   br label %m_end_1
 m_next_3:
-  %r7894 = getelementptr inbounds i8, ptr %r6, i64 16
-  %r7895 = load i64, ptr %r7894
-  %r7896 = icmp eq i64 %r7895, 15
-  br i1 %r7896, label %m_arm_1446, label %m_next_1447
-m_arm_1446:
-  %r7897 = getelementptr inbounds i8, ptr %r6, i64 24
-  %r7898 = load i64, ptr %r7897
-  %r7900 = inttoptr i64 %r7898 to ptr
-  store ptr %r7900, ptr %r7899
-  store i64 0, ptr %r7901
-  br i1 true, label %if_t_1448, label %if_e_1449
-if_t_1448:
-  %r7902 = load ptr, ptr %r7899
-  %r7903 = call i8 @bs_str_eq(ptr %r7902, ptr @.str_443)
-  %r7904 = icmp ne i8 %r7903, 0
-  store i64 0, ptr %r7905
-  br i1 %r7904, label %if_t_1451, label %if_e_1452
-if_t_1451:
-  %r7906 = load ptr, ptr %r5
-  %r7907 = call ptr @bs_fn_core_llvm_ir_bs_intern_str(ptr %r7906, ptr @.str_444)
-  store ptr %r7907, ptr %r7908
-  %r7909 = load ptr, ptr %r7908
-  %r7910 = getelementptr inbounds i8, ptr %r7909, i64 16
-  %r7911 = load ptr, ptr %r7910
-  %r7912 = load ptr, ptr %r7908
-  %r7913 = getelementptr inbounds i8, ptr %r7912, i64 24
-  %r7914 = load ptr, ptr %r7913
-  %r7915 = call ptr @bs_str_concat(ptr @.str_445, ptr %r7914)
-  %r7916 = call ptr @bs_str_concat(ptr %r7915, ptr @.str_12)
-  %r7917 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r7911, ptr %r7916)
-  store ptr %r7917, ptr %r5
-  %r7918 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r7919 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r7919)
-  %r7920 = getelementptr inbounds i8, ptr %r7918, i64 16
-  store ptr %r7919, ptr %r7920
+  %r8241 = getelementptr inbounds i8, ptr %r6, i64 16
+  %r8242 = load i64, ptr %r8241
+  %r8243 = icmp eq i64 %r8242, 15
+  br i1 %r8243, label %m_arm_1517, label %m_next_1518
+m_arm_1517:
+  %r8244 = getelementptr inbounds i8, ptr %r6, i64 24
+  %r8245 = load i64, ptr %r8244
+  %r8247 = inttoptr i64 %r8245 to ptr
+  store ptr %r8247, ptr %r8246
+  store i64 0, ptr %r8248
+  br i1 true, label %if_t_1519, label %if_e_1520
+if_t_1519:
+  %r8249 = load ptr, ptr %r8246
+  %r8250 = call i8 @bs_str_eq(ptr %r8249, ptr @.str_452)
+  %r8251 = icmp ne i8 %r8250, 0
+  store i64 0, ptr %r8252
+  br i1 %r8251, label %if_t_1522, label %if_e_1523
+if_t_1522:
+  %r8253 = load ptr, ptr %r5
+  %r8254 = call ptr @bs_fn_core_llvm_ir_bs_intern_str(ptr %r8253, ptr @.str_453)
+  store ptr %r8254, ptr %r8255
+  %r8256 = load ptr, ptr %r8255
+  %r8257 = getelementptr inbounds i8, ptr %r8256, i64 16
+  %r8258 = load ptr, ptr %r8257
+  %r8259 = load ptr, ptr %r8255
+  %r8260 = getelementptr inbounds i8, ptr %r8259, i64 24
+  %r8261 = load ptr, ptr %r8260
+  %r8262 = call ptr @bs_str_concat(ptr @.str_454, ptr %r8261)
+  %r8263 = call ptr @bs_str_concat(ptr %r8262, ptr @.str_12)
+  %r8264 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8258, ptr %r8263)
+  store ptr %r8264, ptr %r5
+  %r8265 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8266 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8266)
+  %r8267 = getelementptr inbounds i8, ptr %r8265, i64 16
+  store ptr %r8266, ptr %r8267
   call void @bs_inc_rc(ptr @.str_157)
-  %r7921 = getelementptr inbounds i8, ptr %r7918, i64 24
-  store ptr @.str_157, ptr %r7921
+  %r8268 = getelementptr inbounds i8, ptr %r8265, i64 24
+  store ptr @.str_157, ptr %r8268
   call void @bs_inc_rc(ptr @.str_37)
-  %r7922 = getelementptr inbounds i8, ptr %r7918, i64 32
-  store ptr @.str_37, ptr %r7922
+  %r8269 = getelementptr inbounds i8, ptr %r8265, i64 32
+  store ptr @.str_37, ptr %r8269
   call void @bs_inc_rc(ptr @.str_158)
-  %r7923 = getelementptr inbounds i8, ptr %r7918, i64 40
-  store ptr @.str_158, ptr %r7923
-  %r7924 = load ptr, ptr %r7908
-  %r7925 = icmp ne ptr %r7924, %r7918
-  br i1 %r7925, label %arc_d_1454, label %arc_s_1455
-arc_d_1454:
-  call void @bs_dec_rc(ptr %r7924)
-  br label %arc_s_1455
-arc_s_1455:
-  %r7926 = load ptr, ptr %r5
-  %r7927 = icmp ne ptr %r7926, %r7918
-  br i1 %r7927, label %arc_d_1456, label %arc_s_1457
-arc_d_1456:
-  call void @bs_dec_rc(ptr %r7926)
-  br label %arc_s_1457
-arc_s_1457:
-  ret ptr %r7918
-if_e_1452:
-  br label %if_x_1453
-if_x_1453:
-  %r7928 = load i64, ptr %r7905
-  %r7929 = inttoptr i64 %r7928 to ptr
-  %r7930 = load ptr, ptr %r5
-  %r7931 = getelementptr inbounds i8, ptr %r7930, i64 144
-  %r7932 = load ptr, ptr %r7931
-  %r7933 = load ptr, ptr %r7899
-  %r7934 = call i8 @bs_map_has(ptr %r7932, ptr %r7933)
-  %r7935 = icmp ne i8 %r7934, 0
-  store i64 0, ptr %r7936
-  br i1 %r7935, label %if_t_1458, label %if_e_1459
-if_t_1458:
-  %r7937 = load ptr, ptr %r5
-  %r7938 = getelementptr inbounds i8, ptr %r7937, i64 144
-  %r7939 = load ptr, ptr %r7938
-  %r7940 = load ptr, ptr %r7899
-  %r7941 = call ptr @bs_map_get(ptr %r7939, ptr %r7940)
-  %r7942 = getelementptr inbounds i8, ptr %r7941, i64 16
-  %r7943 = load i64, ptr %r7942
-  %r7944 = icmp eq i64 %r7943, 0
-  br i1 %r7944, label %coal_fb_1461, label %coal_ok_1462
-coal_fb_1461:
-  store i64 0, ptr %r7945
-  br label %coal_end_1463
-coal_ok_1462:
-  %r7946 = getelementptr inbounds i8, ptr %r7941, i64 24
-  %r7947 = load i64, ptr %r7946
-  store i64 %r7947, ptr %r7945
-  br label %coal_end_1463
-coal_end_1463:
-  %r7948 = load i64, ptr %r7945
-  store i64 %r7948, ptr %r7949
-  %r7950 = load ptr, ptr %r5
-  %r7951 = getelementptr inbounds i8, ptr %r7950, i64 152
-  %r7952 = load ptr, ptr %r7951
-  %r7953 = load ptr, ptr %r7899
-  %r7954 = call ptr @bs_map_get(ptr %r7952, ptr %r7953)
-  %r7955 = getelementptr inbounds i8, ptr %r7954, i64 16
-  %r7956 = load i64, ptr %r7955
-  %r7957 = icmp eq i64 %r7956, 0
-  br i1 %r7957, label %coal_fb_1464, label %coal_ok_1465
-coal_fb_1464:
-  store ptr @.str_3, ptr %r7958
-  br label %coal_end_1466
-coal_ok_1465:
-  %r7959 = getelementptr inbounds i8, ptr %r7954, i64 24
-  %r7960 = load i64, ptr %r7959
-  %r7961 = inttoptr i64 %r7960 to ptr
-  store ptr %r7961, ptr %r7958
-  br label %coal_end_1466
-coal_end_1466:
-  %r7962 = load ptr, ptr %r7958
-  store ptr %r7962, ptr %r7963
-  call void @bs_inc_rc(ptr %r7962)
-  %r7964 = load ptr, ptr %r5
-  %r7965 = load i64, ptr %r7949
-  %r7966 = load ptr, ptr %r3
-  %r7967 = load ptr, ptr %r7963
-  %r7968 = call ptr @bs_fn_core_llvm_ir_bs_emit_alloc_enum(ptr %r7964, i64 %r7965, ptr %r7966, ptr %r7967)
-  %r7969 = load ptr, ptr %r7963
-  %r7970 = icmp ne ptr %r7969, %r7968
-  br i1 %r7970, label %arc_d_1467, label %arc_s_1468
-arc_d_1467:
-  call void @bs_dec_rc(ptr %r7969)
-  br label %arc_s_1468
-arc_s_1468:
-  %r7971 = load ptr, ptr %r5
-  %r7972 = icmp ne ptr %r7971, %r7968
-  br i1 %r7972, label %arc_d_1469, label %arc_s_1470
-arc_d_1469:
-  call void @bs_dec_rc(ptr %r7971)
-  br label %arc_s_1470
-arc_s_1470:
-  ret ptr %r7968
-if_e_1459:
-  br label %if_x_1460
-if_x_1460:
-  %r7973 = load i64, ptr %r7936
-  %r7974 = inttoptr i64 %r7973 to ptr
-  %r7975 = load ptr, ptr %r5
-  %r7976 = getelementptr inbounds i8, ptr %r7975, i64 160
-  %r7977 = load ptr, ptr %r7976
-  %r7978 = load ptr, ptr %r7899
-  %r7979 = call i8 @bs_map_has(ptr %r7977, ptr %r7978)
-  %r7980 = icmp ne i8 %r7979, 0
-  store i64 0, ptr %r7981
-  br i1 %r7980, label %if_t_1471, label %if_e_1472
-if_t_1471:
-  %r7982 = load ptr, ptr %r5
-  %r7983 = getelementptr inbounds i8, ptr %r7982, i64 160
-  %r7984 = load ptr, ptr %r7983
-  %r7985 = load ptr, ptr %r7899
-  %r7986 = call ptr @bs_map_get(ptr %r7984, ptr %r7985)
-  %r7987 = getelementptr inbounds i8, ptr %r7986, i64 16
-  %r7988 = load i64, ptr %r7987
-  %r7989 = icmp eq i64 %r7988, 0
-  br i1 %r7989, label %coal_fb_1474, label %coal_ok_1475
-coal_fb_1474:
-  store ptr @.str_3, ptr %r7990
-  br label %coal_end_1476
-coal_ok_1475:
-  %r7991 = getelementptr inbounds i8, ptr %r7986, i64 24
-  %r7992 = load i64, ptr %r7991
-  %r7993 = inttoptr i64 %r7992 to ptr
-  store ptr %r7993, ptr %r7990
-  br label %coal_end_1476
-coal_end_1476:
-  %r7994 = load ptr, ptr %r7990
-  store ptr %r7994, ptr %r7995
-  call void @bs_inc_rc(ptr %r7994)
-  %r7996 = load ptr, ptr %r5
-  %r7997 = getelementptr inbounds i8, ptr %r7996, i64 168
-  %r7998 = load ptr, ptr %r7997
-  %r7999 = load ptr, ptr %r7899
-  %r8000 = call ptr @bs_map_get(ptr %r7998, ptr %r7999)
-  %r8001 = getelementptr inbounds i8, ptr %r8000, i64 16
-  %r8002 = load i64, ptr %r8001
-  %r8003 = icmp eq i64 %r8002, 0
-  br i1 %r8003, label %coal_fb_1477, label %coal_ok_1478
-coal_fb_1477:
-  store ptr @.str_57, ptr %r8004
-  br label %coal_end_1479
-coal_ok_1478:
-  %r8005 = getelementptr inbounds i8, ptr %r8000, i64 24
-  %r8006 = load i64, ptr %r8005
-  %r8007 = inttoptr i64 %r8006 to ptr
-  store ptr %r8007, ptr %r8004
-  br label %coal_end_1479
-coal_end_1479:
-  %r8008 = load ptr, ptr %r8004
-  store ptr %r8008, ptr %r8009
-  call void @bs_inc_rc(ptr %r8008)
-  %r8010 = load ptr, ptr %r8009
-  %r8011 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8010)
-  store ptr %r8011, ptr %r8012
-  %r8013 = load ptr, ptr %r5
-  %r8014 = getelementptr inbounds i8, ptr %r8013, i64 176
-  %r8015 = load ptr, ptr %r8014
-  %r8016 = load ptr, ptr %r7899
-  %r8017 = call ptr @bs_map_get(ptr %r8015, ptr %r8016)
-  %r8018 = getelementptr inbounds i8, ptr %r8017, i64 16
-  %r8019 = load i64, ptr %r8018
-  %r8020 = icmp eq i64 %r8019, 0
-  br i1 %r8020, label %coal_fb_1480, label %coal_ok_1481
-coal_fb_1480:
-  %r8022 = call ptr @bs_list_alloc(i64 0)
-  store ptr %r8022, ptr %r8021
-  br label %coal_end_1482
-coal_ok_1481:
-  %r8023 = getelementptr inbounds i8, ptr %r8017, i64 24
-  %r8024 = load i64, ptr %r8023
-  %r8025 = inttoptr i64 %r8024 to ptr
-  store ptr %r8025, ptr %r8021
-  br label %coal_end_1482
-coal_end_1482:
-  %r8026 = load ptr, ptr %r8021
-  store ptr %r8026, ptr %r8027
-  call void @bs_inc_rc(ptr %r8026)
-  %r8028 = load ptr, ptr %r5
-  %r8029 = getelementptr inbounds i8, ptr %r8028, i64 184
-  %r8030 = load ptr, ptr %r8029
-  %r8031 = load ptr, ptr %r7899
-  %r8032 = call i8 @bs_map_has(ptr %r8030, ptr %r8031)
-  %r8033 = icmp ne i8 %r8032, 0
-  %r8035 = xor i1 %r8033, true
-  store i64 0, ptr %r8036
-  br i1 %r8035, label %if_t_1483, label %if_e_1484
-if_t_1483:
-  %r8037 = call ptr @bs_list_alloc(i64 0)
-  store ptr %r8037, ptr %r8038
-  store i64 0, ptr %r8039
-  br label %w_c_1486
-w_c_1486:
-  %r8040 = load i64, ptr %r8039
-  %r8041 = load ptr, ptr %r3
-  %r8042 = getelementptr inbounds i8, ptr %r8041, i64 12
-  %r8043 = load i32, ptr %r8042
-  %r8044 = zext i32 %r8043 to i64
-  %r8045 = icmp slt i64 %r8040, %r8044
-  br i1 %r8045, label %w_b_1487, label %w_e_1488
-w_b_1487:
-  %r8046 = load ptr, ptr %r5
-  %r8047 = load ptr, ptr %r3
-  %r8048 = load i64, ptr %r8039
-  %r8049 = getelementptr inbounds i8, ptr %r8047, i64 24
-  %r8050 = load ptr, ptr %r8049
-  %r8051 = getelementptr inbounds i64, ptr %r8050, i64 %r8048
-  %r8052 = load i64, ptr %r8051
-  %r8053 = inttoptr i64 %r8052 to ptr
-  %r8054 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8046, ptr %r8053)
-  store ptr %r8054, ptr %r8055
-  %r8056 = load i64, ptr %r8039
-  %r8057 = load ptr, ptr %r8027
-  %r8058 = getelementptr inbounds i8, ptr %r8057, i64 12
-  %r8059 = load i32, ptr %r8058
-  %r8060 = zext i32 %r8059 to i64
-  %r8061 = icmp slt i64 %r8056, %r8060
-  store i64 0, ptr %r8062
-  br i1 %r8061, label %if_t_1489, label %if_e_1490
-if_t_1489:
-  %r8063 = load ptr, ptr %r8027
-  %r8064 = load i64, ptr %r8039
-  %r8065 = getelementptr inbounds i8, ptr %r8063, i64 24
-  %r8066 = load ptr, ptr %r8065
-  %r8067 = getelementptr inbounds i64, ptr %r8066, i64 %r8064
-  %r8068 = load i64, ptr %r8067
-  %r8069 = inttoptr i64 %r8068 to ptr
-  %r8070 = getelementptr inbounds i8, ptr %r8069, i64 24
-  %r8071 = load ptr, ptr %r8070
-  %r8072 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8071)
-  %r8073 = ptrtoint ptr %r8072 to i64
-  store i64 %r8073, ptr %r8062
-  br label %if_x_1491
-if_e_1490:
-  %r8074 = load ptr, ptr %r8055
-  %r8075 = getelementptr inbounds i8, ptr %r8074, i64 32
-  %r8076 = load ptr, ptr %r8075
-  call void @bs_inc_rc(ptr %r8076)
-  %r8077 = ptrtoint ptr %r8076 to i64
-  store i64 %r8077, ptr %r8062
-  br label %if_x_1491
-if_x_1491:
-  %r8078 = load i64, ptr %r8062
-  %r8079 = inttoptr i64 %r8078 to ptr
-  store ptr %r8079, ptr %r8080
-  call void @bs_inc_rc(ptr %r8079)
-  %r8081 = load ptr, ptr %r8055
-  %r8082 = getelementptr inbounds i8, ptr %r8081, i64 16
-  %r8083 = load ptr, ptr %r8082
-  %r8084 = load ptr, ptr %r8055
-  %r8085 = getelementptr inbounds i8, ptr %r8084, i64 24
-  %r8086 = load ptr, ptr %r8085
-  %r8087 = load ptr, ptr %r8055
-  %r8088 = getelementptr inbounds i8, ptr %r8087, i64 32
-  %r8089 = load ptr, ptr %r8088
-  %r8090 = load ptr, ptr %r8080
-  %r8091 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8083, ptr %r8086, ptr %r8089, ptr %r8090)
-  store ptr %r8091, ptr %r8092
-  %r8093 = load ptr, ptr %r8092
-  %r8094 = getelementptr inbounds i8, ptr %r8093, i64 16
-  %r8095 = load ptr, ptr %r8094
-  call void @bs_inc_rc(ptr %r8095)
-  store ptr %r8095, ptr %r5
-  %r8096 = load ptr, ptr %r8038
-  %r8097 = load ptr, ptr %r8080
-  %r8098 = call ptr @bs_str_concat(ptr %r8097, ptr @.str_40)
-  %r8099 = load ptr, ptr %r8092
-  %r8100 = getelementptr inbounds i8, ptr %r8099, i64 24
-  %r8101 = load ptr, ptr %r8100
-  %r8102 = call ptr @bs_str_concat(ptr %r8098, ptr %r8101)
-  call void @bs_inc_rc(ptr %r8102)
-  %r8103 = ptrtoint ptr %r8102 to i64
-  %r8104 = call ptr @bs_list_push(ptr %r8096, i64 %r8103)
-  store ptr %r8104, ptr %r8038
-  %r8105 = load i64, ptr %r8039
-  %r8106 = add i64 %r8105, 1
-  store i64 %r8106, ptr %r8039
-  %r8107 = load ptr, ptr %r8092
-  call void @bs_dec_rc(ptr %r8107)
-  %r8108 = load ptr, ptr %r8080
-  call void @bs_dec_rc(ptr %r8108)
-  %r8109 = load ptr, ptr %r8055
-  call void @bs_dec_rc(ptr %r8109)
-  br label %w_c_1486
-w_e_1488:
-  %r8110 = load ptr, ptr %r8038
-  %r8111 = call ptr @bs_list_join(ptr %r8110, ptr @.str_7)
-  store ptr %r8111, ptr %r8112
-  %r8113 = load ptr, ptr %r5
-  %r8114 = getelementptr inbounds i8, ptr %r8113, i64 192
-  %r8115 = load ptr, ptr %r8114
-  %r8116 = load ptr, ptr %r7899
-  %r8117 = call i8 @bs_map_has(ptr %r8115, ptr %r8116)
-  %r8118 = icmp ne i8 %r8117, 0
-  store i64 0, ptr %r8119
-  br i1 %r8118, label %if_t_1492, label %if_e_1493
-if_t_1492:
-  %r8120 = load ptr, ptr %r5
-  %r8121 = load ptr, ptr %r7995
-  %r8122 = call ptr @bs_str_concat(ptr @.str_446, ptr %r8121)
-  %r8123 = call ptr @bs_str_concat(ptr %r8122, ptr @.str_43)
-  %r8124 = load ptr, ptr %r8112
-  %r8125 = call ptr @bs_str_concat(ptr %r8123, ptr %r8124)
-  %r8126 = call ptr @bs_str_concat(ptr %r8125, ptr @.str_12)
-  %r8127 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8120, ptr %r8126)
-  store ptr %r8127, ptr %r5
-  %r8128 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8129 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r8129)
-  %r8130 = getelementptr inbounds i8, ptr %r8128, i64 16
-  store ptr %r8129, ptr %r8130
-  call void @bs_inc_rc(ptr @.str_157)
-  %r8131 = getelementptr inbounds i8, ptr %r8128, i64 24
-  store ptr @.str_157, ptr %r8131
-  call void @bs_inc_rc(ptr @.str_37)
-  %r8132 = getelementptr inbounds i8, ptr %r8128, i64 32
-  store ptr @.str_37, ptr %r8132
-  call void @bs_inc_rc(ptr @.str_158)
-  %r8133 = getelementptr inbounds i8, ptr %r8128, i64 40
-  store ptr @.str_158, ptr %r8133
-  %r8134 = load ptr, ptr %r8112
-  %r8135 = icmp ne ptr %r8134, %r8128
-  br i1 %r8135, label %arc_d_1495, label %arc_s_1496
-arc_d_1495:
-  call void @bs_dec_rc(ptr %r8134)
-  br label %arc_s_1496
-arc_s_1496:
-  %r8136 = load ptr, ptr %r8038
-  %r8137 = icmp ne ptr %r8136, %r8128
-  br i1 %r8137, label %arc_d_1497, label %arc_s_1498
-arc_d_1497:
-  call void @bs_dec_rc(ptr %r8136)
-  br label %arc_s_1498
-arc_s_1498:
-  %r8138 = load ptr, ptr %r8027
-  %r8139 = icmp ne ptr %r8138, %r8128
-  br i1 %r8139, label %arc_d_1499, label %arc_s_1500
-arc_d_1499:
-  call void @bs_dec_rc(ptr %r8138)
-  br label %arc_s_1500
-arc_s_1500:
-  %r8140 = load ptr, ptr %r8012
-  %r8141 = icmp ne ptr %r8140, %r8128
-  br i1 %r8141, label %arc_d_1501, label %arc_s_1502
-arc_d_1501:
-  call void @bs_dec_rc(ptr %r8140)
-  br label %arc_s_1502
-arc_s_1502:
-  %r8142 = load ptr, ptr %r8009
-  %r8143 = icmp ne ptr %r8142, %r8128
-  br i1 %r8143, label %arc_d_1503, label %arc_s_1504
-arc_d_1503:
-  call void @bs_dec_rc(ptr %r8142)
-  br label %arc_s_1504
-arc_s_1504:
-  %r8144 = load ptr, ptr %r7995
-  %r8145 = icmp ne ptr %r8144, %r8128
-  br i1 %r8145, label %arc_d_1505, label %arc_s_1506
-arc_d_1505:
-  call void @bs_dec_rc(ptr %r8144)
-  br label %arc_s_1506
-arc_s_1506:
-  %r8146 = load ptr, ptr %r5
-  %r8147 = icmp ne ptr %r8146, %r8128
-  br i1 %r8147, label %arc_d_1507, label %arc_s_1508
-arc_d_1507:
-  call void @bs_dec_rc(ptr %r8146)
-  br label %arc_s_1508
-arc_s_1508:
-  ret ptr %r8128
-if_e_1493:
-  br label %if_x_1494
-if_x_1494:
-  %r8148 = load i64, ptr %r8119
-  %r8149 = inttoptr i64 %r8148 to ptr
-  %r8150 = load ptr, ptr %r5
-  %r8151 = getelementptr inbounds i8, ptr %r8150, i64 16
-  %r8152 = load i64, ptr %r8151
-  %r8153 = add i64 %r8152, 1
-  store i64 %r8153, ptr %r8154
-  %r8155 = load ptr, ptr %r5
-  %r8156 = call ptr @bs_record_reuse(ptr %r8155, i64 23)
-  %r8157 = load i64, ptr %r8154
-  %r8158 = getelementptr inbounds i8, ptr %r8156, i64 16
-  store i64 %r8157, ptr %r8158
-  %r8159 = load i64, ptr %r8154
-  %r8160 = call ptr @bs_int_to_str(i64 %r8159)
-  %r8161 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8160)
-  %r8162 = call ptr @bs_str_concat(ptr %r8161, ptr @.str_41)
-  %r8163 = load ptr, ptr %r8012
-  %r8164 = call ptr @bs_str_concat(ptr %r8162, ptr %r8163)
-  %r8165 = call ptr @bs_str_concat(ptr %r8164, ptr @.str_42)
-  %r8166 = load ptr, ptr %r7995
-  %r8167 = call ptr @bs_str_concat(ptr %r8165, ptr %r8166)
-  %r8168 = call ptr @bs_str_concat(ptr %r8167, ptr @.str_43)
-  %r8169 = load ptr, ptr %r8112
-  %r8170 = call ptr @bs_str_concat(ptr %r8168, ptr %r8169)
-  %r8171 = call ptr @bs_str_concat(ptr %r8170, ptr @.str_12)
-  %r8172 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8156, ptr %r8171)
-  store ptr %r8172, ptr %r5
-  %r8173 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8174 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r8174)
-  %r8175 = getelementptr inbounds i8, ptr %r8173, i64 16
-  store ptr %r8174, ptr %r8175
-  %r8176 = load i64, ptr %r8154
-  %r8177 = call ptr @bs_int_to_str(i64 %r8176)
-  %r8178 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8177)
-  call void @bs_inc_rc(ptr %r8178)
-  %r8179 = getelementptr inbounds i8, ptr %r8173, i64 24
-  store ptr %r8178, ptr %r8179
-  %r8180 = load ptr, ptr %r8012
-  call void @bs_inc_rc(ptr %r8180)
-  %r8181 = getelementptr inbounds i8, ptr %r8173, i64 32
-  store ptr %r8180, ptr %r8181
-  %r8182 = load ptr, ptr %r8009
-  call void @bs_inc_rc(ptr %r8182)
-  %r8183 = getelementptr inbounds i8, ptr %r8173, i64 40
-  store ptr %r8182, ptr %r8183
-  %r8184 = load ptr, ptr %r8112
-  %r8185 = icmp ne ptr %r8184, %r8173
-  br i1 %r8185, label %arc_d_1509, label %arc_s_1510
-arc_d_1509:
-  call void @bs_dec_rc(ptr %r8184)
-  br label %arc_s_1510
-arc_s_1510:
-  %r8186 = load ptr, ptr %r8038
-  %r8187 = icmp ne ptr %r8186, %r8173
-  br i1 %r8187, label %arc_d_1511, label %arc_s_1512
-arc_d_1511:
-  call void @bs_dec_rc(ptr %r8186)
-  br label %arc_s_1512
-arc_s_1512:
-  %r8188 = load ptr, ptr %r8027
-  %r8189 = icmp ne ptr %r8188, %r8173
-  br i1 %r8189, label %arc_d_1513, label %arc_s_1514
-arc_d_1513:
-  call void @bs_dec_rc(ptr %r8188)
-  br label %arc_s_1514
-arc_s_1514:
-  %r8190 = load ptr, ptr %r8012
-  %r8191 = icmp ne ptr %r8190, %r8173
-  br i1 %r8191, label %arc_d_1515, label %arc_s_1516
-arc_d_1515:
-  call void @bs_dec_rc(ptr %r8190)
-  br label %arc_s_1516
-arc_s_1516:
-  %r8192 = load ptr, ptr %r8009
-  %r8193 = icmp ne ptr %r8192, %r8173
-  br i1 %r8193, label %arc_d_1517, label %arc_s_1518
-arc_d_1517:
-  call void @bs_dec_rc(ptr %r8192)
-  br label %arc_s_1518
-arc_s_1518:
-  %r8194 = load ptr, ptr %r7995
-  %r8195 = icmp ne ptr %r8194, %r8173
-  br i1 %r8195, label %arc_d_1519, label %arc_s_1520
-arc_d_1519:
-  call void @bs_dec_rc(ptr %r8194)
-  br label %arc_s_1520
-arc_s_1520:
-  %r8196 = load ptr, ptr %r5
-  %r8197 = icmp ne ptr %r8196, %r8173
-  br i1 %r8197, label %arc_d_1521, label %arc_s_1522
-arc_d_1521:
-  call void @bs_dec_rc(ptr %r8196)
-  br label %arc_s_1522
-arc_s_1522:
-  ret ptr %r8173
-if_e_1484:
-  br label %if_x_1485
-if_x_1485:
-  %r8198 = load i64, ptr %r8036
-  %r8199 = inttoptr i64 %r8198 to ptr
-  %r8200 = call ptr @bs_map_new()
-  store ptr %r8200, ptr %r8201
-  %r8202 = call ptr @bs_list_alloc(i64 0)
-  store ptr %r8202, ptr %r8203
-  store i64 0, ptr %r8204
-  br label %w_c_1523
-w_c_1523:
-  %r8205 = load i64, ptr %r8204
-  %r8206 = load ptr, ptr %r3
-  %r8207 = getelementptr inbounds i8, ptr %r8206, i64 12
-  %r8208 = load i32, ptr %r8207
-  %r8209 = zext i32 %r8208 to i64
-  %r8210 = icmp slt i64 %r8205, %r8209
-  br i1 %r8210, label %w_b_1524, label %w_e_1525
-w_b_1524:
-  %r8211 = load ptr, ptr %r5
-  %r8212 = load ptr, ptr %r3
-  %r8213 = load i64, ptr %r8204
-  %r8214 = getelementptr inbounds i8, ptr %r8212, i64 24
-  %r8215 = load ptr, ptr %r8214
-  %r8216 = getelementptr inbounds i64, ptr %r8215, i64 %r8213
-  %r8217 = load i64, ptr %r8216
-  %r8218 = inttoptr i64 %r8217 to ptr
-  %r8219 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8211, ptr %r8218)
-  store ptr %r8219, ptr %r8220
-  %r8221 = load i64, ptr %r8204
-  %r8222 = load ptr, ptr %r8027
-  %r8223 = getelementptr inbounds i8, ptr %r8222, i64 12
-  %r8224 = load i32, ptr %r8223
-  %r8225 = zext i32 %r8224 to i64
-  %r8226 = icmp slt i64 %r8221, %r8225
-  store i64 0, ptr %r8227
-  br i1 %r8226, label %if_t_1526, label %if_e_1527
-if_t_1526:
-  %r8228 = load ptr, ptr %r8027
-  %r8229 = load i64, ptr %r8204
-  %r8230 = getelementptr inbounds i8, ptr %r8228, i64 24
-  %r8231 = load ptr, ptr %r8230
-  %r8232 = getelementptr inbounds i64, ptr %r8231, i64 %r8229
-  %r8233 = load i64, ptr %r8232
-  %r8234 = inttoptr i64 %r8233 to ptr
-  %r8235 = getelementptr inbounds i8, ptr %r8234, i64 24
-  %r8236 = load ptr, ptr %r8235
-  call void @bs_inc_rc(ptr %r8236)
-  %r8237 = ptrtoint ptr %r8236 to i64
-  store i64 %r8237, ptr %r8227
-  br label %if_x_1528
-if_e_1527:
-  %r8238 = load ptr, ptr %r8220
-  %r8239 = getelementptr inbounds i8, ptr %r8238, i64 40
-  %r8240 = load ptr, ptr %r8239
-  call void @bs_inc_rc(ptr %r8240)
-  %r8241 = ptrtoint ptr %r8240 to i64
-  store i64 %r8241, ptr %r8227
-  br label %if_x_1528
-if_x_1528:
-  %r8242 = load i64, ptr %r8227
-  %r8243 = inttoptr i64 %r8242 to ptr
-  store ptr %r8243, ptr %r8244
-  call void @bs_inc_rc(ptr %r8243)
-  %r8245 = load ptr, ptr %r8244
-  %r8246 = load ptr, ptr %r8220
-  %r8247 = getelementptr inbounds i8, ptr %r8246, i64 40
-  %r8248 = load ptr, ptr %r8247
-  %r8249 = load ptr, ptr %r8201
-  %r8250 = call ptr @bs_fn_core_llvm_ir_bs_infer_tmap(ptr %r8245, ptr %r8248, ptr %r8249)
-  store ptr %r8250, ptr %r8201
-  %r8251 = load ptr, ptr %r8244
-  %r8252 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8251)
-  store ptr %r8252, ptr %r8253
-  %r8254 = load ptr, ptr %r8244
-  %r8255 = call i1 @bs_fn_core_llvm_ir_bs_is_generic_param(ptr %r8254)
-  store i64 0, ptr %r8256
-  br i1 %r8255, label %if_t_1529, label %if_e_1530
+  %r8270 = getelementptr inbounds i8, ptr %r8265, i64 40
+  store ptr @.str_158, ptr %r8270
+  %r8271 = load ptr, ptr %r8255
+  %r8272 = icmp ne ptr %r8271, %r8265
+  br i1 %r8272, label %arc_d_1525, label %arc_s_1526
+arc_d_1525:
+  call void @bs_dec_rc(ptr %r8271)
+  br label %arc_s_1526
+arc_s_1526:
+  %r8273 = load ptr, ptr %r5
+  %r8274 = icmp ne ptr %r8273, %r8265
+  br i1 %r8274, label %arc_d_1527, label %arc_s_1528
+arc_d_1527:
+  call void @bs_dec_rc(ptr %r8273)
+  br label %arc_s_1528
+arc_s_1528:
+  ret ptr %r8265
+if_e_1523:
+  br label %if_x_1524
+if_x_1524:
+  %r8275 = load i64, ptr %r8252
+  %r8276 = inttoptr i64 %r8275 to ptr
+  %r8277 = load ptr, ptr %r5
+  %r8278 = getelementptr inbounds i8, ptr %r8277, i64 144
+  %r8279 = load ptr, ptr %r8278
+  %r8280 = load ptr, ptr %r8246
+  %r8281 = call i8 @bs_map_has(ptr %r8279, ptr %r8280)
+  %r8282 = icmp ne i8 %r8281, 0
+  store i64 0, ptr %r8283
+  br i1 %r8282, label %if_t_1529, label %if_e_1530
 if_t_1529:
-  %r8257 = load ptr, ptr %r8220
-  %r8258 = getelementptr inbounds i8, ptr %r8257, i64 16
-  %r8259 = load ptr, ptr %r8258
-  %r8260 = load ptr, ptr %r8220
-  %r8261 = getelementptr inbounds i8, ptr %r8260, i64 24
-  %r8262 = load ptr, ptr %r8261
-  %r8263 = load ptr, ptr %r8220
-  %r8264 = getelementptr inbounds i8, ptr %r8263, i64 32
-  %r8265 = load ptr, ptr %r8264
-  %r8266 = call ptr @bs_fn_core_llvm_ir_bs_box_to_i64(ptr %r8259, ptr %r8262, ptr %r8265)
-  %r8267 = ptrtoint ptr %r8266 to i64
-  store i64 %r8267, ptr %r8256
-  br label %if_x_1531
-if_e_1530:
-  %r8268 = load ptr, ptr %r8220
-  %r8269 = getelementptr inbounds i8, ptr %r8268, i64 16
-  %r8270 = load ptr, ptr %r8269
-  %r8271 = load ptr, ptr %r8220
-  %r8272 = getelementptr inbounds i8, ptr %r8271, i64 24
-  %r8273 = load ptr, ptr %r8272
-  %r8274 = load ptr, ptr %r8220
-  %r8275 = getelementptr inbounds i8, ptr %r8274, i64 32
-  %r8276 = load ptr, ptr %r8275
-  %r8277 = load ptr, ptr %r8253
-  %r8278 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8270, ptr %r8273, ptr %r8276, ptr %r8277)
-  %r8279 = ptrtoint ptr %r8278 to i64
-  store i64 %r8279, ptr %r8256
-  br label %if_x_1531
-if_x_1531:
-  %r8280 = load i64, ptr %r8256
-  %r8281 = inttoptr i64 %r8280 to ptr
-  store ptr %r8281, ptr %r8282
-  call void @bs_inc_rc(ptr %r8281)
-  %r8283 = load ptr, ptr %r8282
-  %r8284 = getelementptr inbounds i8, ptr %r8283, i64 16
-  %r8285 = load ptr, ptr %r8284
-  call void @bs_inc_rc(ptr %r8285)
-  store ptr %r8285, ptr %r5
-  %r8286 = load ptr, ptr %r8203
-  %r8287 = load ptr, ptr %r8253
-  %r8288 = call ptr @bs_str_concat(ptr %r8287, ptr @.str_40)
-  %r8289 = load ptr, ptr %r8282
-  %r8290 = getelementptr inbounds i8, ptr %r8289, i64 24
-  %r8291 = load ptr, ptr %r8290
-  %r8292 = call ptr @bs_str_concat(ptr %r8288, ptr %r8291)
-  call void @bs_inc_rc(ptr %r8292)
-  %r8293 = ptrtoint ptr %r8292 to i64
-  %r8294 = call ptr @bs_list_push(ptr %r8286, i64 %r8293)
-  store ptr %r8294, ptr %r8203
-  %r8295 = load i64, ptr %r8204
-  %r8296 = add i64 %r8295, 1
-  store i64 %r8296, ptr %r8204
-  %r8297 = load ptr, ptr %r8282
-  call void @bs_dec_rc(ptr %r8297)
-  %r8298 = load ptr, ptr %r8253
-  call void @bs_dec_rc(ptr %r8298)
-  %r8299 = load ptr, ptr %r8244
-  call void @bs_dec_rc(ptr %r8299)
-  %r8300 = load ptr, ptr %r8220
-  call void @bs_dec_rc(ptr %r8300)
-  br label %w_c_1523
-w_e_1525:
-  %r8301 = load ptr, ptr %r5
+  %r8284 = load ptr, ptr %r5
+  %r8285 = getelementptr inbounds i8, ptr %r8284, i64 144
+  %r8286 = load ptr, ptr %r8285
+  %r8287 = load ptr, ptr %r8246
+  %r8288 = call ptr @bs_map_get(ptr %r8286, ptr %r8287)
+  %r8289 = getelementptr inbounds i8, ptr %r8288, i64 16
+  %r8290 = load i64, ptr %r8289
+  %r8291 = icmp eq i64 %r8290, 0
+  br i1 %r8291, label %coal_fb_1532, label %coal_ok_1533
+coal_fb_1532:
+  store i64 0, ptr %r8292
+  br label %coal_end_1534
+coal_ok_1533:
+  %r8293 = getelementptr inbounds i8, ptr %r8288, i64 24
+  %r8294 = load i64, ptr %r8293
+  store i64 %r8294, ptr %r8292
+  br label %coal_end_1534
+coal_end_1534:
+  %r8295 = load i64, ptr %r8292
+  store i64 %r8295, ptr %r8296
+  %r8297 = load ptr, ptr %r5
+  %r8298 = getelementptr inbounds i8, ptr %r8297, i64 152
+  %r8299 = load ptr, ptr %r8298
+  %r8300 = load ptr, ptr %r8246
+  %r8301 = call ptr @bs_map_get(ptr %r8299, ptr %r8300)
   %r8302 = getelementptr inbounds i8, ptr %r8301, i64 16
   %r8303 = load i64, ptr %r8302
-  %r8304 = add i64 %r8303, 1
-  store i64 %r8304, ptr %r8305
-  %r8306 = load ptr, ptr %r8203
-  %r8307 = call ptr @bs_list_join(ptr %r8306, ptr @.str_7)
-  store ptr %r8307, ptr %r8308
-  %r8309 = load ptr, ptr %r5
-  %r8310 = call ptr @bs_record_reuse(ptr %r8309, i64 23)
-  %r8311 = load i64, ptr %r8305
-  %r8312 = getelementptr inbounds i8, ptr %r8310, i64 16
-  store i64 %r8311, ptr %r8312
-  %r8313 = load i64, ptr %r8305
-  %r8314 = call ptr @bs_int_to_str(i64 %r8313)
-  %r8315 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8314)
-  %r8316 = call ptr @bs_str_concat(ptr %r8315, ptr @.str_41)
-  %r8317 = load ptr, ptr %r8012
-  %r8318 = call ptr @bs_str_concat(ptr %r8316, ptr %r8317)
-  %r8319 = call ptr @bs_str_concat(ptr %r8318, ptr @.str_42)
-  %r8320 = load ptr, ptr %r7995
-  %r8321 = call ptr @bs_str_concat(ptr %r8319, ptr %r8320)
-  %r8322 = call ptr @bs_str_concat(ptr %r8321, ptr @.str_43)
-  %r8323 = load ptr, ptr %r8308
-  %r8324 = call ptr @bs_str_concat(ptr %r8322, ptr %r8323)
-  %r8325 = call ptr @bs_str_concat(ptr %r8324, ptr @.str_12)
-  %r8326 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8310, ptr %r8325)
-  store ptr %r8326, ptr %r5
-  %r8327 = load ptr, ptr %r8009
-  %r8328 = load ptr, ptr %r8201
-  %r8329 = call ptr @bs_fn_core_llvm_ir_bs_subst_type(ptr %r8327, ptr %r8328)
-  store ptr %r8329, ptr %r8330
+  %r8304 = icmp eq i64 %r8303, 0
+  br i1 %r8304, label %coal_fb_1535, label %coal_ok_1536
+coal_fb_1535:
+  store ptr @.str_3, ptr %r8305
+  br label %coal_end_1537
+coal_ok_1536:
+  %r8306 = getelementptr inbounds i8, ptr %r8301, i64 24
+  %r8307 = load i64, ptr %r8306
+  %r8308 = inttoptr i64 %r8307 to ptr
+  store ptr %r8308, ptr %r8305
+  br label %coal_end_1537
+coal_end_1537:
+  %r8309 = load ptr, ptr %r8305
+  store ptr %r8309, ptr %r8310
+  call void @bs_inc_rc(ptr %r8309)
+  %r8311 = load ptr, ptr %r5
+  %r8312 = load i64, ptr %r8296
+  %r8313 = load ptr, ptr %r3
+  %r8314 = load ptr, ptr %r8310
+  %r8315 = call ptr @bs_fn_core_llvm_ir_bs_emit_alloc_enum(ptr %r8311, i64 %r8312, ptr %r8313, ptr %r8314)
+  %r8316 = load ptr, ptr %r8310
+  %r8317 = icmp ne ptr %r8316, %r8315
+  br i1 %r8317, label %arc_d_1538, label %arc_s_1539
+arc_d_1538:
+  call void @bs_dec_rc(ptr %r8316)
+  br label %arc_s_1539
+arc_s_1539:
+  %r8318 = load ptr, ptr %r5
+  %r8319 = icmp ne ptr %r8318, %r8315
+  br i1 %r8319, label %arc_d_1540, label %arc_s_1541
+arc_d_1540:
+  call void @bs_dec_rc(ptr %r8318)
+  br label %arc_s_1541
+arc_s_1541:
+  ret ptr %r8315
+if_e_1530:
+  br label %if_x_1531
+if_x_1531:
+  %r8320 = load i64, ptr %r8283
+  %r8321 = inttoptr i64 %r8320 to ptr
+  %r8322 = load ptr, ptr %r5
+  %r8323 = getelementptr inbounds i8, ptr %r8322, i64 160
+  %r8324 = load ptr, ptr %r8323
+  %r8325 = load ptr, ptr %r8246
+  %r8326 = call i8 @bs_map_has(ptr %r8324, ptr %r8325)
+  %r8327 = icmp ne i8 %r8326, 0
+  store i64 0, ptr %r8328
+  br i1 %r8327, label %if_t_1542, label %if_e_1543
+if_t_1542:
+  %r8329 = load ptr, ptr %r5
+  %r8330 = getelementptr inbounds i8, ptr %r8329, i64 160
   %r8331 = load ptr, ptr %r8330
-  %r8332 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8331)
-  store ptr %r8332, ptr %r8333
-  %r8335 = load ptr, ptr %r8009
-  %r8336 = call i1 @bs_fn_core_llvm_ir_bs_is_generic_param(ptr %r8335)
-  store i1 %r8336, ptr %r8334
-  br i1 %r8336, label %sc_rhs_1532, label %sc_end_1533
-sc_rhs_1532:
-  %r8337 = load ptr, ptr %r8333
-  %r8338 = load ptr, ptr %r8012
-  %r8339 = call i8 @bs_str_eq(ptr %r8337, ptr %r8338)
-  %r8340 = icmp ne i8 %r8339, 0
-  %r8341 = xor i1 %r8340, true
-  store i1 %r8341, ptr %r8334
-  br label %sc_end_1533
-sc_end_1533:
-  %r8342 = load i1, ptr %r8334
-  store i64 0, ptr %r8343
-  br i1 %r8342, label %if_t_1534, label %if_e_1535
-if_t_1534:
-  %r8344 = load ptr, ptr %r5
-  %r8345 = load i64, ptr %r8305
-  %r8346 = call ptr @bs_int_to_str(i64 %r8345)
-  %r8347 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8346)
-  %r8348 = load ptr, ptr %r8333
-  %r8349 = call ptr @bs_fn_core_llvm_ir_bs_unbox_from_i64(ptr %r8344, ptr %r8347, ptr %r8348)
-  store ptr %r8349, ptr %r8350
-  %r8351 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8352 = load ptr, ptr %r8350
-  %r8353 = getelementptr inbounds i8, ptr %r8352, i64 16
-  %r8354 = load ptr, ptr %r8353
-  call void @bs_inc_rc(ptr %r8354)
-  %r8355 = getelementptr inbounds i8, ptr %r8351, i64 16
-  store ptr %r8354, ptr %r8355
-  %r8356 = load ptr, ptr %r8350
-  %r8357 = getelementptr inbounds i8, ptr %r8356, i64 24
-  %r8358 = load ptr, ptr %r8357
-  call void @bs_inc_rc(ptr %r8358)
-  %r8359 = getelementptr inbounds i8, ptr %r8351, i64 24
+  %r8332 = load ptr, ptr %r8246
+  %r8333 = call ptr @bs_map_get(ptr %r8331, ptr %r8332)
+  %r8334 = getelementptr inbounds i8, ptr %r8333, i64 16
+  %r8335 = load i64, ptr %r8334
+  %r8336 = icmp eq i64 %r8335, 0
+  br i1 %r8336, label %coal_fb_1545, label %coal_ok_1546
+coal_fb_1545:
+  store ptr @.str_3, ptr %r8337
+  br label %coal_end_1547
+coal_ok_1546:
+  %r8338 = getelementptr inbounds i8, ptr %r8333, i64 24
+  %r8339 = load i64, ptr %r8338
+  %r8340 = inttoptr i64 %r8339 to ptr
+  store ptr %r8340, ptr %r8337
+  br label %coal_end_1547
+coal_end_1547:
+  %r8341 = load ptr, ptr %r8337
+  store ptr %r8341, ptr %r8342
+  call void @bs_inc_rc(ptr %r8341)
+  %r8343 = load ptr, ptr %r5
+  %r8344 = getelementptr inbounds i8, ptr %r8343, i64 168
+  %r8345 = load ptr, ptr %r8344
+  %r8346 = load ptr, ptr %r8246
+  %r8347 = call ptr @bs_map_get(ptr %r8345, ptr %r8346)
+  %r8348 = getelementptr inbounds i8, ptr %r8347, i64 16
+  %r8349 = load i64, ptr %r8348
+  %r8350 = icmp eq i64 %r8349, 0
+  br i1 %r8350, label %coal_fb_1548, label %coal_ok_1549
+coal_fb_1548:
+  store ptr @.str_57, ptr %r8351
+  br label %coal_end_1550
+coal_ok_1549:
+  %r8352 = getelementptr inbounds i8, ptr %r8347, i64 24
+  %r8353 = load i64, ptr %r8352
+  %r8354 = inttoptr i64 %r8353 to ptr
+  store ptr %r8354, ptr %r8351
+  br label %coal_end_1550
+coal_end_1550:
+  %r8355 = load ptr, ptr %r8351
+  store ptr %r8355, ptr %r8356
+  call void @bs_inc_rc(ptr %r8355)
+  %r8357 = load ptr, ptr %r8356
+  %r8358 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8357)
   store ptr %r8358, ptr %r8359
-  %r8360 = load ptr, ptr %r8333
-  call void @bs_inc_rc(ptr %r8360)
-  %r8361 = getelementptr inbounds i8, ptr %r8351, i64 32
-  store ptr %r8360, ptr %r8361
-  %r8362 = load ptr, ptr %r8330
-  call void @bs_inc_rc(ptr %r8362)
-  %r8363 = getelementptr inbounds i8, ptr %r8351, i64 40
-  store ptr %r8362, ptr %r8363
-  %r8364 = load ptr, ptr %r8350
-  %r8365 = icmp ne ptr %r8364, %r8351
-  br i1 %r8365, label %arc_d_1537, label %arc_s_1538
-arc_d_1537:
-  call void @bs_dec_rc(ptr %r8364)
-  br label %arc_s_1538
-arc_s_1538:
-  %r8366 = load ptr, ptr %r8333
-  %r8367 = icmp ne ptr %r8366, %r8351
-  br i1 %r8367, label %arc_d_1539, label %arc_s_1540
-arc_d_1539:
-  call void @bs_dec_rc(ptr %r8366)
-  br label %arc_s_1540
-arc_s_1540:
-  %r8368 = load ptr, ptr %r8330
-  %r8369 = icmp ne ptr %r8368, %r8351
-  br i1 %r8369, label %arc_d_1541, label %arc_s_1542
-arc_d_1541:
-  call void @bs_dec_rc(ptr %r8368)
-  br label %arc_s_1542
-arc_s_1542:
-  %r8370 = load ptr, ptr %r8308
-  %r8371 = icmp ne ptr %r8370, %r8351
-  br i1 %r8371, label %arc_d_1543, label %arc_s_1544
-arc_d_1543:
-  call void @bs_dec_rc(ptr %r8370)
-  br label %arc_s_1544
-arc_s_1544:
-  %r8372 = load ptr, ptr %r8203
-  %r8373 = icmp ne ptr %r8372, %r8351
-  br i1 %r8373, label %arc_d_1545, label %arc_s_1546
-arc_d_1545:
-  call void @bs_dec_rc(ptr %r8372)
-  br label %arc_s_1546
-arc_s_1546:
-  %r8374 = load ptr, ptr %r8201
-  %r8375 = icmp ne ptr %r8374, %r8351
-  br i1 %r8375, label %arc_d_1547, label %arc_s_1548
-arc_d_1547:
-  call void @bs_dec_rc(ptr %r8374)
-  br label %arc_s_1548
-arc_s_1548:
-  %r8376 = load ptr, ptr %r8027
-  %r8377 = icmp ne ptr %r8376, %r8351
-  br i1 %r8377, label %arc_d_1549, label %arc_s_1550
-arc_d_1549:
-  call void @bs_dec_rc(ptr %r8376)
-  br label %arc_s_1550
-arc_s_1550:
-  %r8378 = load ptr, ptr %r8012
-  %r8379 = icmp ne ptr %r8378, %r8351
-  br i1 %r8379, label %arc_d_1551, label %arc_s_1552
-arc_d_1551:
-  call void @bs_dec_rc(ptr %r8378)
-  br label %arc_s_1552
-arc_s_1552:
-  %r8380 = load ptr, ptr %r8009
-  %r8381 = icmp ne ptr %r8380, %r8351
-  br i1 %r8381, label %arc_d_1553, label %arc_s_1554
-arc_d_1553:
-  call void @bs_dec_rc(ptr %r8380)
-  br label %arc_s_1554
-arc_s_1554:
-  %r8382 = load ptr, ptr %r7995
-  %r8383 = icmp ne ptr %r8382, %r8351
-  br i1 %r8383, label %arc_d_1555, label %arc_s_1556
-arc_d_1555:
-  call void @bs_dec_rc(ptr %r8382)
-  br label %arc_s_1556
-arc_s_1556:
-  %r8384 = load ptr, ptr %r5
-  %r8385 = icmp ne ptr %r8384, %r8351
-  br i1 %r8385, label %arc_d_1557, label %arc_s_1558
-arc_d_1557:
-  call void @bs_dec_rc(ptr %r8384)
-  br label %arc_s_1558
-arc_s_1558:
-  ret ptr %r8351
-if_e_1535:
-  br label %if_x_1536
-if_x_1536:
-  %r8386 = load i64, ptr %r8343
-  %r8387 = inttoptr i64 %r8386 to ptr
-  %r8388 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8389 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r8389)
-  %r8390 = getelementptr inbounds i8, ptr %r8388, i64 16
-  store ptr %r8389, ptr %r8390
-  %r8391 = load i64, ptr %r8305
-  %r8392 = call ptr @bs_int_to_str(i64 %r8391)
-  %r8393 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8392)
-  call void @bs_inc_rc(ptr %r8393)
-  %r8394 = getelementptr inbounds i8, ptr %r8388, i64 24
-  store ptr %r8393, ptr %r8394
-  %r8395 = load ptr, ptr %r8012
-  call void @bs_inc_rc(ptr %r8395)
-  %r8396 = getelementptr inbounds i8, ptr %r8388, i64 32
-  store ptr %r8395, ptr %r8396
-  %r8397 = load ptr, ptr %r8330
-  call void @bs_inc_rc(ptr %r8397)
-  %r8398 = getelementptr inbounds i8, ptr %r8388, i64 40
-  store ptr %r8397, ptr %r8398
-  %r8399 = load ptr, ptr %r8333
-  %r8400 = icmp ne ptr %r8399, %r8388
-  br i1 %r8400, label %arc_d_1559, label %arc_s_1560
-arc_d_1559:
-  call void @bs_dec_rc(ptr %r8399)
-  br label %arc_s_1560
-arc_s_1560:
-  %r8401 = load ptr, ptr %r8330
-  %r8402 = icmp ne ptr %r8401, %r8388
-  br i1 %r8402, label %arc_d_1561, label %arc_s_1562
-arc_d_1561:
-  call void @bs_dec_rc(ptr %r8401)
-  br label %arc_s_1562
-arc_s_1562:
-  %r8403 = load ptr, ptr %r8308
-  %r8404 = icmp ne ptr %r8403, %r8388
-  br i1 %r8404, label %arc_d_1563, label %arc_s_1564
-arc_d_1563:
-  call void @bs_dec_rc(ptr %r8403)
-  br label %arc_s_1564
-arc_s_1564:
-  %r8405 = load ptr, ptr %r8203
-  %r8406 = icmp ne ptr %r8405, %r8388
-  br i1 %r8406, label %arc_d_1565, label %arc_s_1566
-arc_d_1565:
-  call void @bs_dec_rc(ptr %r8405)
-  br label %arc_s_1566
-arc_s_1566:
-  %r8407 = load ptr, ptr %r8201
-  %r8408 = icmp ne ptr %r8407, %r8388
-  br i1 %r8408, label %arc_d_1567, label %arc_s_1568
-arc_d_1567:
-  call void @bs_dec_rc(ptr %r8407)
-  br label %arc_s_1568
-arc_s_1568:
-  %r8409 = load ptr, ptr %r8027
-  %r8410 = icmp ne ptr %r8409, %r8388
-  br i1 %r8410, label %arc_d_1569, label %arc_s_1570
-arc_d_1569:
-  call void @bs_dec_rc(ptr %r8409)
-  br label %arc_s_1570
-arc_s_1570:
-  %r8411 = load ptr, ptr %r8012
-  %r8412 = icmp ne ptr %r8411, %r8388
-  br i1 %r8412, label %arc_d_1571, label %arc_s_1572
-arc_d_1571:
-  call void @bs_dec_rc(ptr %r8411)
-  br label %arc_s_1572
-arc_s_1572:
-  %r8413 = load ptr, ptr %r8009
-  %r8414 = icmp ne ptr %r8413, %r8388
-  br i1 %r8414, label %arc_d_1573, label %arc_s_1574
-arc_d_1573:
-  call void @bs_dec_rc(ptr %r8413)
-  br label %arc_s_1574
-arc_s_1574:
-  %r8415 = load ptr, ptr %r7995
-  %r8416 = icmp ne ptr %r8415, %r8388
-  br i1 %r8416, label %arc_d_1575, label %arc_s_1576
-arc_d_1575:
-  call void @bs_dec_rc(ptr %r8415)
-  br label %arc_s_1576
-arc_s_1576:
-  %r8417 = load ptr, ptr %r5
-  %r8418 = icmp ne ptr %r8417, %r8388
-  br i1 %r8418, label %arc_d_1577, label %arc_s_1578
-arc_d_1577:
-  call void @bs_dec_rc(ptr %r8417)
-  br label %arc_s_1578
-arc_s_1578:
-  ret ptr %r8388
-if_e_1472:
-  br label %if_x_1473
-if_x_1473:
-  %r8419 = load i64, ptr %r7981
-  %r8420 = inttoptr i64 %r8419 to ptr
-  %r8421 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8422 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r8422)
-  %r8423 = getelementptr inbounds i8, ptr %r8421, i64 16
-  store ptr %r8422, ptr %r8423
+  %r8360 = load ptr, ptr %r5
+  %r8361 = getelementptr inbounds i8, ptr %r8360, i64 176
+  %r8362 = load ptr, ptr %r8361
+  %r8363 = load ptr, ptr %r8246
+  %r8364 = call ptr @bs_map_get(ptr %r8362, ptr %r8363)
+  %r8365 = getelementptr inbounds i8, ptr %r8364, i64 16
+  %r8366 = load i64, ptr %r8365
+  %r8367 = icmp eq i64 %r8366, 0
+  br i1 %r8367, label %coal_fb_1551, label %coal_ok_1552
+coal_fb_1551:
+  %r8369 = call ptr @bs_list_alloc(i64 0)
+  store ptr %r8369, ptr %r8368
+  br label %coal_end_1553
+coal_ok_1552:
+  %r8370 = getelementptr inbounds i8, ptr %r8364, i64 24
+  %r8371 = load i64, ptr %r8370
+  %r8372 = inttoptr i64 %r8371 to ptr
+  store ptr %r8372, ptr %r8368
+  br label %coal_end_1553
+coal_end_1553:
+  %r8373 = load ptr, ptr %r8368
+  store ptr %r8373, ptr %r8374
+  call void @bs_inc_rc(ptr %r8373)
+  %r8375 = load ptr, ptr %r5
+  %r8376 = getelementptr inbounds i8, ptr %r8375, i64 184
+  %r8377 = load ptr, ptr %r8376
+  %r8378 = load ptr, ptr %r8246
+  %r8379 = call i8 @bs_map_has(ptr %r8377, ptr %r8378)
+  %r8380 = icmp ne i8 %r8379, 0
+  %r8382 = xor i1 %r8380, true
+  store i64 0, ptr %r8383
+  br i1 %r8382, label %if_t_1554, label %if_e_1555
+if_t_1554:
+  %r8384 = call ptr @bs_list_alloc(i64 0)
+  store ptr %r8384, ptr %r8385
+  store i64 0, ptr %r8386
+  br label %w_c_1557
+w_c_1557:
+  %r8387 = load i64, ptr %r8386
+  %r8388 = load ptr, ptr %r3
+  %r8389 = getelementptr inbounds i8, ptr %r8388, i64 12
+  %r8390 = load i32, ptr %r8389
+  %r8391 = zext i32 %r8390 to i64
+  %r8392 = icmp slt i64 %r8387, %r8391
+  br i1 %r8392, label %w_b_1558, label %w_e_1559
+w_b_1558:
+  %r8393 = load ptr, ptr %r5
+  %r8394 = load ptr, ptr %r3
+  %r8395 = load i64, ptr %r8386
+  %r8396 = getelementptr inbounds i8, ptr %r8394, i64 24
+  %r8397 = load ptr, ptr %r8396
+  %r8398 = getelementptr inbounds i64, ptr %r8397, i64 %r8395
+  %r8399 = load i64, ptr %r8398
+  %r8400 = inttoptr i64 %r8399 to ptr
+  %r8401 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8393, ptr %r8400)
+  store ptr %r8401, ptr %r8402
+  %r8403 = load i64, ptr %r8386
+  %r8404 = load ptr, ptr %r8374
+  %r8405 = getelementptr inbounds i8, ptr %r8404, i64 12
+  %r8406 = load i32, ptr %r8405
+  %r8407 = zext i32 %r8406 to i64
+  %r8408 = icmp slt i64 %r8403, %r8407
+  store i64 0, ptr %r8409
+  br i1 %r8408, label %if_t_1560, label %if_e_1561
+if_t_1560:
+  %r8410 = load ptr, ptr %r8374
+  %r8411 = load i64, ptr %r8386
+  %r8412 = getelementptr inbounds i8, ptr %r8410, i64 24
+  %r8413 = load ptr, ptr %r8412
+  %r8414 = getelementptr inbounds i64, ptr %r8413, i64 %r8411
+  %r8415 = load i64, ptr %r8414
+  %r8416 = inttoptr i64 %r8415 to ptr
+  %r8417 = getelementptr inbounds i8, ptr %r8416, i64 24
+  %r8418 = load ptr, ptr %r8417
+  %r8419 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8418)
+  %r8420 = ptrtoint ptr %r8419 to i64
+  store i64 %r8420, ptr %r8409
+  br label %if_x_1562
+if_e_1561:
+  %r8421 = load ptr, ptr %r8402
+  %r8422 = getelementptr inbounds i8, ptr %r8421, i64 32
+  %r8423 = load ptr, ptr %r8422
+  call void @bs_inc_rc(ptr %r8423)
+  %r8424 = ptrtoint ptr %r8423 to i64
+  store i64 %r8424, ptr %r8409
+  br label %if_x_1562
+if_x_1562:
+  %r8425 = load i64, ptr %r8409
+  %r8426 = inttoptr i64 %r8425 to ptr
+  store ptr %r8426, ptr %r8427
+  call void @bs_inc_rc(ptr %r8426)
+  %r8428 = load ptr, ptr %r8402
+  %r8429 = getelementptr inbounds i8, ptr %r8428, i64 16
+  %r8430 = load ptr, ptr %r8429
+  %r8431 = load ptr, ptr %r8402
+  %r8432 = getelementptr inbounds i8, ptr %r8431, i64 24
+  %r8433 = load ptr, ptr %r8432
+  %r8434 = load ptr, ptr %r8402
+  %r8435 = getelementptr inbounds i8, ptr %r8434, i64 32
+  %r8436 = load ptr, ptr %r8435
+  %r8437 = load ptr, ptr %r8427
+  %r8438 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8430, ptr %r8433, ptr %r8436, ptr %r8437)
+  store ptr %r8438, ptr %r8439
+  %r8440 = load ptr, ptr %r8439
+  %r8441 = getelementptr inbounds i8, ptr %r8440, i64 16
+  %r8442 = load ptr, ptr %r8441
+  call void @bs_inc_rc(ptr %r8442)
+  store ptr %r8442, ptr %r5
+  %r8443 = load ptr, ptr %r8385
+  %r8444 = load ptr, ptr %r8427
+  %r8445 = call ptr @bs_str_concat(ptr %r8444, ptr @.str_40)
+  %r8446 = load ptr, ptr %r8439
+  %r8447 = getelementptr inbounds i8, ptr %r8446, i64 24
+  %r8448 = load ptr, ptr %r8447
+  %r8449 = call ptr @bs_str_concat(ptr %r8445, ptr %r8448)
+  call void @bs_inc_rc(ptr %r8449)
+  %r8450 = ptrtoint ptr %r8449 to i64
+  %r8451 = call ptr @bs_list_push(ptr %r8443, i64 %r8450)
+  store ptr %r8451, ptr %r8385
+  %r8452 = load i64, ptr %r8386
+  %r8453 = add i64 %r8452, 1
+  store i64 %r8453, ptr %r8386
+  %r8454 = load ptr, ptr %r8439
+  call void @bs_dec_rc(ptr %r8454)
+  %r8455 = load ptr, ptr %r8427
+  call void @bs_dec_rc(ptr %r8455)
+  %r8456 = load ptr, ptr %r8402
+  call void @bs_dec_rc(ptr %r8456)
+  br label %w_c_1557
+w_e_1559:
+  %r8457 = load ptr, ptr %r8385
+  %r8458 = call ptr @bs_list_join(ptr %r8457, ptr @.str_7)
+  store ptr %r8458, ptr %r8459
+  %r8460 = load ptr, ptr %r5
+  %r8461 = getelementptr inbounds i8, ptr %r8460, i64 192
+  %r8462 = load ptr, ptr %r8461
+  %r8463 = load ptr, ptr %r8246
+  %r8464 = call i8 @bs_map_has(ptr %r8462, ptr %r8463)
+  %r8465 = icmp ne i8 %r8464, 0
+  store i64 0, ptr %r8466
+  br i1 %r8465, label %if_t_1563, label %if_e_1564
+if_t_1563:
+  %r8467 = load ptr, ptr %r5
+  %r8468 = load ptr, ptr %r8342
+  %r8469 = call ptr @bs_str_concat(ptr @.str_455, ptr %r8468)
+  %r8470 = call ptr @bs_str_concat(ptr %r8469, ptr @.str_43)
+  %r8471 = load ptr, ptr %r8459
+  %r8472 = call ptr @bs_str_concat(ptr %r8470, ptr %r8471)
+  %r8473 = call ptr @bs_str_concat(ptr %r8472, ptr @.str_12)
+  %r8474 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8467, ptr %r8473)
+  store ptr %r8474, ptr %r5
+  %r8475 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8476 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8476)
+  %r8477 = getelementptr inbounds i8, ptr %r8475, i64 16
+  store ptr %r8476, ptr %r8477
   call void @bs_inc_rc(ptr @.str_157)
-  %r8424 = getelementptr inbounds i8, ptr %r8421, i64 24
-  store ptr @.str_157, ptr %r8424
+  %r8478 = getelementptr inbounds i8, ptr %r8475, i64 24
+  store ptr @.str_157, ptr %r8478
   call void @bs_inc_rc(ptr @.str_37)
-  %r8425 = getelementptr inbounds i8, ptr %r8421, i64 32
-  store ptr @.str_37, ptr %r8425
+  %r8479 = getelementptr inbounds i8, ptr %r8475, i64 32
+  store ptr @.str_37, ptr %r8479
+  call void @bs_inc_rc(ptr @.str_158)
+  %r8480 = getelementptr inbounds i8, ptr %r8475, i64 40
+  store ptr @.str_158, ptr %r8480
+  %r8481 = load ptr, ptr %r8459
+  %r8482 = icmp ne ptr %r8481, %r8475
+  br i1 %r8482, label %arc_d_1566, label %arc_s_1567
+arc_d_1566:
+  call void @bs_dec_rc(ptr %r8481)
+  br label %arc_s_1567
+arc_s_1567:
+  %r8483 = load ptr, ptr %r8385
+  %r8484 = icmp ne ptr %r8483, %r8475
+  br i1 %r8484, label %arc_d_1568, label %arc_s_1569
+arc_d_1568:
+  call void @bs_dec_rc(ptr %r8483)
+  br label %arc_s_1569
+arc_s_1569:
+  %r8485 = load ptr, ptr %r8374
+  %r8486 = icmp ne ptr %r8485, %r8475
+  br i1 %r8486, label %arc_d_1570, label %arc_s_1571
+arc_d_1570:
+  call void @bs_dec_rc(ptr %r8485)
+  br label %arc_s_1571
+arc_s_1571:
+  %r8487 = load ptr, ptr %r8359
+  %r8488 = icmp ne ptr %r8487, %r8475
+  br i1 %r8488, label %arc_d_1572, label %arc_s_1573
+arc_d_1572:
+  call void @bs_dec_rc(ptr %r8487)
+  br label %arc_s_1573
+arc_s_1573:
+  %r8489 = load ptr, ptr %r8356
+  %r8490 = icmp ne ptr %r8489, %r8475
+  br i1 %r8490, label %arc_d_1574, label %arc_s_1575
+arc_d_1574:
+  call void @bs_dec_rc(ptr %r8489)
+  br label %arc_s_1575
+arc_s_1575:
+  %r8491 = load ptr, ptr %r8342
+  %r8492 = icmp ne ptr %r8491, %r8475
+  br i1 %r8492, label %arc_d_1576, label %arc_s_1577
+arc_d_1576:
+  call void @bs_dec_rc(ptr %r8491)
+  br label %arc_s_1577
+arc_s_1577:
+  %r8493 = load ptr, ptr %r5
+  %r8494 = icmp ne ptr %r8493, %r8475
+  br i1 %r8494, label %arc_d_1578, label %arc_s_1579
+arc_d_1578:
+  call void @bs_dec_rc(ptr %r8493)
+  br label %arc_s_1579
+arc_s_1579:
+  ret ptr %r8475
+if_e_1564:
+  br label %if_x_1565
+if_x_1565:
+  %r8495 = load i64, ptr %r8466
+  %r8496 = inttoptr i64 %r8495 to ptr
+  %r8497 = load ptr, ptr %r5
+  %r8498 = getelementptr inbounds i8, ptr %r8497, i64 16
+  %r8499 = load i64, ptr %r8498
+  %r8500 = add i64 %r8499, 1
+  store i64 %r8500, ptr %r8501
+  %r8502 = load ptr, ptr %r5
+  %r8503 = call ptr @bs_record_reuse(ptr %r8502, i64 23)
+  %r8504 = load i64, ptr %r8501
+  %r8505 = getelementptr inbounds i8, ptr %r8503, i64 16
+  store i64 %r8504, ptr %r8505
+  %r8506 = load i64, ptr %r8501
+  %r8507 = call ptr @bs_int_to_str(i64 %r8506)
+  %r8508 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8507)
+  %r8509 = call ptr @bs_str_concat(ptr %r8508, ptr @.str_41)
+  %r8510 = load ptr, ptr %r8359
+  %r8511 = call ptr @bs_str_concat(ptr %r8509, ptr %r8510)
+  %r8512 = call ptr @bs_str_concat(ptr %r8511, ptr @.str_42)
+  %r8513 = load ptr, ptr %r8342
+  %r8514 = call ptr @bs_str_concat(ptr %r8512, ptr %r8513)
+  %r8515 = call ptr @bs_str_concat(ptr %r8514, ptr @.str_43)
+  %r8516 = load ptr, ptr %r8459
+  %r8517 = call ptr @bs_str_concat(ptr %r8515, ptr %r8516)
+  %r8518 = call ptr @bs_str_concat(ptr %r8517, ptr @.str_12)
+  %r8519 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8503, ptr %r8518)
+  store ptr %r8519, ptr %r5
+  %r8520 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8521 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8521)
+  %r8522 = getelementptr inbounds i8, ptr %r8520, i64 16
+  store ptr %r8521, ptr %r8522
+  %r8523 = load i64, ptr %r8501
+  %r8524 = call ptr @bs_int_to_str(i64 %r8523)
+  %r8525 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8524)
+  call void @bs_inc_rc(ptr %r8525)
+  %r8526 = getelementptr inbounds i8, ptr %r8520, i64 24
+  store ptr %r8525, ptr %r8526
+  %r8527 = load ptr, ptr %r8359
+  call void @bs_inc_rc(ptr %r8527)
+  %r8528 = getelementptr inbounds i8, ptr %r8520, i64 32
+  store ptr %r8527, ptr %r8528
+  %r8529 = load ptr, ptr %r8356
+  call void @bs_inc_rc(ptr %r8529)
+  %r8530 = getelementptr inbounds i8, ptr %r8520, i64 40
+  store ptr %r8529, ptr %r8530
+  %r8531 = load ptr, ptr %r8459
+  %r8532 = icmp ne ptr %r8531, %r8520
+  br i1 %r8532, label %arc_d_1580, label %arc_s_1581
+arc_d_1580:
+  call void @bs_dec_rc(ptr %r8531)
+  br label %arc_s_1581
+arc_s_1581:
+  %r8533 = load ptr, ptr %r8385
+  %r8534 = icmp ne ptr %r8533, %r8520
+  br i1 %r8534, label %arc_d_1582, label %arc_s_1583
+arc_d_1582:
+  call void @bs_dec_rc(ptr %r8533)
+  br label %arc_s_1583
+arc_s_1583:
+  %r8535 = load ptr, ptr %r8374
+  %r8536 = icmp ne ptr %r8535, %r8520
+  br i1 %r8536, label %arc_d_1584, label %arc_s_1585
+arc_d_1584:
+  call void @bs_dec_rc(ptr %r8535)
+  br label %arc_s_1585
+arc_s_1585:
+  %r8537 = load ptr, ptr %r8359
+  %r8538 = icmp ne ptr %r8537, %r8520
+  br i1 %r8538, label %arc_d_1586, label %arc_s_1587
+arc_d_1586:
+  call void @bs_dec_rc(ptr %r8537)
+  br label %arc_s_1587
+arc_s_1587:
+  %r8539 = load ptr, ptr %r8356
+  %r8540 = icmp ne ptr %r8539, %r8520
+  br i1 %r8540, label %arc_d_1588, label %arc_s_1589
+arc_d_1588:
+  call void @bs_dec_rc(ptr %r8539)
+  br label %arc_s_1589
+arc_s_1589:
+  %r8541 = load ptr, ptr %r8342
+  %r8542 = icmp ne ptr %r8541, %r8520
+  br i1 %r8542, label %arc_d_1590, label %arc_s_1591
+arc_d_1590:
+  call void @bs_dec_rc(ptr %r8541)
+  br label %arc_s_1591
+arc_s_1591:
+  %r8543 = load ptr, ptr %r5
+  %r8544 = icmp ne ptr %r8543, %r8520
+  br i1 %r8544, label %arc_d_1592, label %arc_s_1593
+arc_d_1592:
+  call void @bs_dec_rc(ptr %r8543)
+  br label %arc_s_1593
+arc_s_1593:
+  ret ptr %r8520
+if_e_1555:
+  br label %if_x_1556
+if_x_1556:
+  %r8545 = load i64, ptr %r8383
+  %r8546 = inttoptr i64 %r8545 to ptr
+  %r8547 = call ptr @bs_map_new()
+  store ptr %r8547, ptr %r8548
+  %r8549 = call ptr @bs_list_alloc(i64 0)
+  store ptr %r8549, ptr %r8550
+  store i64 0, ptr %r8551
+  br label %w_c_1594
+w_c_1594:
+  %r8552 = load i64, ptr %r8551
+  %r8553 = load ptr, ptr %r3
+  %r8554 = getelementptr inbounds i8, ptr %r8553, i64 12
+  %r8555 = load i32, ptr %r8554
+  %r8556 = zext i32 %r8555 to i64
+  %r8557 = icmp slt i64 %r8552, %r8556
+  br i1 %r8557, label %w_b_1595, label %w_e_1596
+w_b_1595:
+  %r8558 = load ptr, ptr %r5
+  %r8559 = load ptr, ptr %r3
+  %r8560 = load i64, ptr %r8551
+  %r8561 = getelementptr inbounds i8, ptr %r8559, i64 24
+  %r8562 = load ptr, ptr %r8561
+  %r8563 = getelementptr inbounds i64, ptr %r8562, i64 %r8560
+  %r8564 = load i64, ptr %r8563
+  %r8565 = inttoptr i64 %r8564 to ptr
+  %r8566 = call ptr @bs_fn_core_llvm_ir_bs_emit_expr(ptr %r8558, ptr %r8565)
+  store ptr %r8566, ptr %r8567
+  %r8568 = load i64, ptr %r8551
+  %r8569 = load ptr, ptr %r8374
+  %r8570 = getelementptr inbounds i8, ptr %r8569, i64 12
+  %r8571 = load i32, ptr %r8570
+  %r8572 = zext i32 %r8571 to i64
+  %r8573 = icmp slt i64 %r8568, %r8572
+  store i64 0, ptr %r8574
+  br i1 %r8573, label %if_t_1597, label %if_e_1598
+if_t_1597:
+  %r8575 = load ptr, ptr %r8374
+  %r8576 = load i64, ptr %r8551
+  %r8577 = getelementptr inbounds i8, ptr %r8575, i64 24
+  %r8578 = load ptr, ptr %r8577
+  %r8579 = getelementptr inbounds i64, ptr %r8578, i64 %r8576
+  %r8580 = load i64, ptr %r8579
+  %r8581 = inttoptr i64 %r8580 to ptr
+  %r8582 = getelementptr inbounds i8, ptr %r8581, i64 24
+  %r8583 = load ptr, ptr %r8582
+  call void @bs_inc_rc(ptr %r8583)
+  %r8584 = ptrtoint ptr %r8583 to i64
+  store i64 %r8584, ptr %r8574
+  br label %if_x_1599
+if_e_1598:
+  %r8585 = load ptr, ptr %r8567
+  %r8586 = getelementptr inbounds i8, ptr %r8585, i64 40
+  %r8587 = load ptr, ptr %r8586
+  call void @bs_inc_rc(ptr %r8587)
+  %r8588 = ptrtoint ptr %r8587 to i64
+  store i64 %r8588, ptr %r8574
+  br label %if_x_1599
+if_x_1599:
+  %r8589 = load i64, ptr %r8574
+  %r8590 = inttoptr i64 %r8589 to ptr
+  store ptr %r8590, ptr %r8591
+  call void @bs_inc_rc(ptr %r8590)
+  %r8592 = load ptr, ptr %r8591
+  %r8593 = load ptr, ptr %r8567
+  %r8594 = getelementptr inbounds i8, ptr %r8593, i64 40
+  %r8595 = load ptr, ptr %r8594
+  %r8596 = load ptr, ptr %r8548
+  %r8597 = call ptr @bs_fn_core_llvm_ir_bs_infer_tmap(ptr %r8592, ptr %r8595, ptr %r8596)
+  store ptr %r8597, ptr %r8548
+  %r8598 = load ptr, ptr %r8591
+  %r8599 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8598)
+  store ptr %r8599, ptr %r8600
+  %r8601 = load ptr, ptr %r8591
+  %r8602 = call i1 @bs_fn_core_llvm_ir_bs_is_generic_param(ptr %r8601)
+  store i64 0, ptr %r8603
+  br i1 %r8602, label %if_t_1600, label %if_e_1601
+if_t_1600:
+  %r8604 = load ptr, ptr %r8567
+  %r8605 = getelementptr inbounds i8, ptr %r8604, i64 16
+  %r8606 = load ptr, ptr %r8605
+  %r8607 = load ptr, ptr %r8567
+  %r8608 = getelementptr inbounds i8, ptr %r8607, i64 24
+  %r8609 = load ptr, ptr %r8608
+  %r8610 = load ptr, ptr %r8567
+  %r8611 = getelementptr inbounds i8, ptr %r8610, i64 32
+  %r8612 = load ptr, ptr %r8611
+  %r8613 = call ptr @bs_fn_core_llvm_ir_bs_box_to_i64(ptr %r8606, ptr %r8609, ptr %r8612)
+  %r8614 = ptrtoint ptr %r8613 to i64
+  store i64 %r8614, ptr %r8603
+  br label %if_x_1602
+if_e_1601:
+  %r8615 = load ptr, ptr %r8567
+  %r8616 = getelementptr inbounds i8, ptr %r8615, i64 16
+  %r8617 = load ptr, ptr %r8616
+  %r8618 = load ptr, ptr %r8567
+  %r8619 = getelementptr inbounds i8, ptr %r8618, i64 24
+  %r8620 = load ptr, ptr %r8619
+  %r8621 = load ptr, ptr %r8567
+  %r8622 = getelementptr inbounds i8, ptr %r8621, i64 32
+  %r8623 = load ptr, ptr %r8622
+  %r8624 = load ptr, ptr %r8600
+  %r8625 = call ptr @bs_fn_core_llvm_ir_bs_coerce(ptr %r8617, ptr %r8620, ptr %r8623, ptr %r8624)
+  %r8626 = ptrtoint ptr %r8625 to i64
+  store i64 %r8626, ptr %r8603
+  br label %if_x_1602
+if_x_1602:
+  %r8627 = load i64, ptr %r8603
+  %r8628 = inttoptr i64 %r8627 to ptr
+  store ptr %r8628, ptr %r8629
+  call void @bs_inc_rc(ptr %r8628)
+  %r8630 = load ptr, ptr %r8629
+  %r8631 = getelementptr inbounds i8, ptr %r8630, i64 16
+  %r8632 = load ptr, ptr %r8631
+  call void @bs_inc_rc(ptr %r8632)
+  store ptr %r8632, ptr %r5
+  %r8633 = load ptr, ptr %r8550
+  %r8634 = load ptr, ptr %r8600
+  %r8635 = call ptr @bs_str_concat(ptr %r8634, ptr @.str_40)
+  %r8636 = load ptr, ptr %r8629
+  %r8637 = getelementptr inbounds i8, ptr %r8636, i64 24
+  %r8638 = load ptr, ptr %r8637
+  %r8639 = call ptr @bs_str_concat(ptr %r8635, ptr %r8638)
+  call void @bs_inc_rc(ptr %r8639)
+  %r8640 = ptrtoint ptr %r8639 to i64
+  %r8641 = call ptr @bs_list_push(ptr %r8633, i64 %r8640)
+  store ptr %r8641, ptr %r8550
+  %r8642 = load i64, ptr %r8551
+  %r8643 = add i64 %r8642, 1
+  store i64 %r8643, ptr %r8551
+  %r8644 = load ptr, ptr %r8629
+  call void @bs_dec_rc(ptr %r8644)
+  %r8645 = load ptr, ptr %r8600
+  call void @bs_dec_rc(ptr %r8645)
+  %r8646 = load ptr, ptr %r8591
+  call void @bs_dec_rc(ptr %r8646)
+  %r8647 = load ptr, ptr %r8567
+  call void @bs_dec_rc(ptr %r8647)
+  br label %w_c_1594
+w_e_1596:
+  %r8648 = load ptr, ptr %r5
+  %r8649 = getelementptr inbounds i8, ptr %r8648, i64 16
+  %r8650 = load i64, ptr %r8649
+  %r8651 = add i64 %r8650, 1
+  store i64 %r8651, ptr %r8652
+  %r8653 = load ptr, ptr %r8550
+  %r8654 = call ptr @bs_list_join(ptr %r8653, ptr @.str_7)
+  store ptr %r8654, ptr %r8655
+  %r8656 = load ptr, ptr %r5
+  %r8657 = call ptr @bs_record_reuse(ptr %r8656, i64 23)
+  %r8658 = load i64, ptr %r8652
+  %r8659 = getelementptr inbounds i8, ptr %r8657, i64 16
+  store i64 %r8658, ptr %r8659
+  %r8660 = load i64, ptr %r8652
+  %r8661 = call ptr @bs_int_to_str(i64 %r8660)
+  %r8662 = call ptr @bs_str_concat(ptr @.str_1, ptr %r8661)
+  %r8663 = call ptr @bs_str_concat(ptr %r8662, ptr @.str_41)
+  %r8664 = load ptr, ptr %r8359
+  %r8665 = call ptr @bs_str_concat(ptr %r8663, ptr %r8664)
+  %r8666 = call ptr @bs_str_concat(ptr %r8665, ptr @.str_42)
+  %r8667 = load ptr, ptr %r8342
+  %r8668 = call ptr @bs_str_concat(ptr %r8666, ptr %r8667)
+  %r8669 = call ptr @bs_str_concat(ptr %r8668, ptr @.str_43)
+  %r8670 = load ptr, ptr %r8655
+  %r8671 = call ptr @bs_str_concat(ptr %r8669, ptr %r8670)
+  %r8672 = call ptr @bs_str_concat(ptr %r8671, ptr @.str_12)
+  %r8673 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r8657, ptr %r8672)
+  store ptr %r8673, ptr %r5
+  %r8674 = load ptr, ptr %r8356
+  %r8675 = load ptr, ptr %r8548
+  %r8676 = call ptr @bs_fn_core_llvm_ir_bs_subst_type(ptr %r8674, ptr %r8675)
+  store ptr %r8676, ptr %r8677
+  %r8678 = load ptr, ptr %r8677
+  %r8679 = call ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr %r8678)
+  store ptr %r8679, ptr %r8680
+  %r8682 = load ptr, ptr %r8356
+  %r8683 = call i1 @bs_fn_core_llvm_ir_bs_is_generic_param(ptr %r8682)
+  store i1 %r8683, ptr %r8681
+  br i1 %r8683, label %sc_rhs_1603, label %sc_end_1604
+sc_rhs_1603:
+  %r8684 = load ptr, ptr %r8680
+  %r8685 = load ptr, ptr %r8359
+  %r8686 = call i8 @bs_str_eq(ptr %r8684, ptr %r8685)
+  %r8687 = icmp ne i8 %r8686, 0
+  %r8688 = xor i1 %r8687, true
+  store i1 %r8688, ptr %r8681
+  br label %sc_end_1604
+sc_end_1604:
+  %r8689 = load i1, ptr %r8681
+  store i64 0, ptr %r8690
+  br i1 %r8689, label %if_t_1605, label %if_e_1606
+if_t_1605:
+  %r8691 = load ptr, ptr %r5
+  %r8692 = load i64, ptr %r8652
+  %r8693 = call ptr @bs_int_to_str(i64 %r8692)
+  %r8694 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8693)
+  %r8695 = load ptr, ptr %r8680
+  %r8696 = call ptr @bs_fn_core_llvm_ir_bs_unbox_from_i64(ptr %r8691, ptr %r8694, ptr %r8695)
+  store ptr %r8696, ptr %r8697
+  %r8698 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8699 = load ptr, ptr %r8697
+  %r8700 = getelementptr inbounds i8, ptr %r8699, i64 16
+  %r8701 = load ptr, ptr %r8700
+  call void @bs_inc_rc(ptr %r8701)
+  %r8702 = getelementptr inbounds i8, ptr %r8698, i64 16
+  store ptr %r8701, ptr %r8702
+  %r8703 = load ptr, ptr %r8697
+  %r8704 = getelementptr inbounds i8, ptr %r8703, i64 24
+  %r8705 = load ptr, ptr %r8704
+  call void @bs_inc_rc(ptr %r8705)
+  %r8706 = getelementptr inbounds i8, ptr %r8698, i64 24
+  store ptr %r8705, ptr %r8706
+  %r8707 = load ptr, ptr %r8680
+  call void @bs_inc_rc(ptr %r8707)
+  %r8708 = getelementptr inbounds i8, ptr %r8698, i64 32
+  store ptr %r8707, ptr %r8708
+  %r8709 = load ptr, ptr %r8677
+  call void @bs_inc_rc(ptr %r8709)
+  %r8710 = getelementptr inbounds i8, ptr %r8698, i64 40
+  store ptr %r8709, ptr %r8710
+  %r8711 = load ptr, ptr %r8697
+  %r8712 = icmp ne ptr %r8711, %r8698
+  br i1 %r8712, label %arc_d_1608, label %arc_s_1609
+arc_d_1608:
+  call void @bs_dec_rc(ptr %r8711)
+  br label %arc_s_1609
+arc_s_1609:
+  %r8713 = load ptr, ptr %r8680
+  %r8714 = icmp ne ptr %r8713, %r8698
+  br i1 %r8714, label %arc_d_1610, label %arc_s_1611
+arc_d_1610:
+  call void @bs_dec_rc(ptr %r8713)
+  br label %arc_s_1611
+arc_s_1611:
+  %r8715 = load ptr, ptr %r8677
+  %r8716 = icmp ne ptr %r8715, %r8698
+  br i1 %r8716, label %arc_d_1612, label %arc_s_1613
+arc_d_1612:
+  call void @bs_dec_rc(ptr %r8715)
+  br label %arc_s_1613
+arc_s_1613:
+  %r8717 = load ptr, ptr %r8655
+  %r8718 = icmp ne ptr %r8717, %r8698
+  br i1 %r8718, label %arc_d_1614, label %arc_s_1615
+arc_d_1614:
+  call void @bs_dec_rc(ptr %r8717)
+  br label %arc_s_1615
+arc_s_1615:
+  %r8719 = load ptr, ptr %r8550
+  %r8720 = icmp ne ptr %r8719, %r8698
+  br i1 %r8720, label %arc_d_1616, label %arc_s_1617
+arc_d_1616:
+  call void @bs_dec_rc(ptr %r8719)
+  br label %arc_s_1617
+arc_s_1617:
+  %r8721 = load ptr, ptr %r8548
+  %r8722 = icmp ne ptr %r8721, %r8698
+  br i1 %r8722, label %arc_d_1618, label %arc_s_1619
+arc_d_1618:
+  call void @bs_dec_rc(ptr %r8721)
+  br label %arc_s_1619
+arc_s_1619:
+  %r8723 = load ptr, ptr %r8374
+  %r8724 = icmp ne ptr %r8723, %r8698
+  br i1 %r8724, label %arc_d_1620, label %arc_s_1621
+arc_d_1620:
+  call void @bs_dec_rc(ptr %r8723)
+  br label %arc_s_1621
+arc_s_1621:
+  %r8725 = load ptr, ptr %r8359
+  %r8726 = icmp ne ptr %r8725, %r8698
+  br i1 %r8726, label %arc_d_1622, label %arc_s_1623
+arc_d_1622:
+  call void @bs_dec_rc(ptr %r8725)
+  br label %arc_s_1623
+arc_s_1623:
+  %r8727 = load ptr, ptr %r8356
+  %r8728 = icmp ne ptr %r8727, %r8698
+  br i1 %r8728, label %arc_d_1624, label %arc_s_1625
+arc_d_1624:
+  call void @bs_dec_rc(ptr %r8727)
+  br label %arc_s_1625
+arc_s_1625:
+  %r8729 = load ptr, ptr %r8342
+  %r8730 = icmp ne ptr %r8729, %r8698
+  br i1 %r8730, label %arc_d_1626, label %arc_s_1627
+arc_d_1626:
+  call void @bs_dec_rc(ptr %r8729)
+  br label %arc_s_1627
+arc_s_1627:
+  %r8731 = load ptr, ptr %r5
+  %r8732 = icmp ne ptr %r8731, %r8698
+  br i1 %r8732, label %arc_d_1628, label %arc_s_1629
+arc_d_1628:
+  call void @bs_dec_rc(ptr %r8731)
+  br label %arc_s_1629
+arc_s_1629:
+  ret ptr %r8698
+if_e_1606:
+  br label %if_x_1607
+if_x_1607:
+  %r8733 = load i64, ptr %r8690
+  %r8734 = inttoptr i64 %r8733 to ptr
+  %r8735 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8736 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8736)
+  %r8737 = getelementptr inbounds i8, ptr %r8735, i64 16
+  store ptr %r8736, ptr %r8737
+  %r8738 = load i64, ptr %r8652
+  %r8739 = call ptr @bs_int_to_str(i64 %r8738)
+  %r8740 = call ptr @bs_str_concat(ptr @.str_36, ptr %r8739)
+  call void @bs_inc_rc(ptr %r8740)
+  %r8741 = getelementptr inbounds i8, ptr %r8735, i64 24
+  store ptr %r8740, ptr %r8741
+  %r8742 = load ptr, ptr %r8359
+  call void @bs_inc_rc(ptr %r8742)
+  %r8743 = getelementptr inbounds i8, ptr %r8735, i64 32
+  store ptr %r8742, ptr %r8743
+  %r8744 = load ptr, ptr %r8677
+  call void @bs_inc_rc(ptr %r8744)
+  %r8745 = getelementptr inbounds i8, ptr %r8735, i64 40
+  store ptr %r8744, ptr %r8745
+  %r8746 = load ptr, ptr %r8680
+  %r8747 = icmp ne ptr %r8746, %r8735
+  br i1 %r8747, label %arc_d_1630, label %arc_s_1631
+arc_d_1630:
+  call void @bs_dec_rc(ptr %r8746)
+  br label %arc_s_1631
+arc_s_1631:
+  %r8748 = load ptr, ptr %r8677
+  %r8749 = icmp ne ptr %r8748, %r8735
+  br i1 %r8749, label %arc_d_1632, label %arc_s_1633
+arc_d_1632:
+  call void @bs_dec_rc(ptr %r8748)
+  br label %arc_s_1633
+arc_s_1633:
+  %r8750 = load ptr, ptr %r8655
+  %r8751 = icmp ne ptr %r8750, %r8735
+  br i1 %r8751, label %arc_d_1634, label %arc_s_1635
+arc_d_1634:
+  call void @bs_dec_rc(ptr %r8750)
+  br label %arc_s_1635
+arc_s_1635:
+  %r8752 = load ptr, ptr %r8550
+  %r8753 = icmp ne ptr %r8752, %r8735
+  br i1 %r8753, label %arc_d_1636, label %arc_s_1637
+arc_d_1636:
+  call void @bs_dec_rc(ptr %r8752)
+  br label %arc_s_1637
+arc_s_1637:
+  %r8754 = load ptr, ptr %r8548
+  %r8755 = icmp ne ptr %r8754, %r8735
+  br i1 %r8755, label %arc_d_1638, label %arc_s_1639
+arc_d_1638:
+  call void @bs_dec_rc(ptr %r8754)
+  br label %arc_s_1639
+arc_s_1639:
+  %r8756 = load ptr, ptr %r8374
+  %r8757 = icmp ne ptr %r8756, %r8735
+  br i1 %r8757, label %arc_d_1640, label %arc_s_1641
+arc_d_1640:
+  call void @bs_dec_rc(ptr %r8756)
+  br label %arc_s_1641
+arc_s_1641:
+  %r8758 = load ptr, ptr %r8359
+  %r8759 = icmp ne ptr %r8758, %r8735
+  br i1 %r8759, label %arc_d_1642, label %arc_s_1643
+arc_d_1642:
+  call void @bs_dec_rc(ptr %r8758)
+  br label %arc_s_1643
+arc_s_1643:
+  %r8760 = load ptr, ptr %r8356
+  %r8761 = icmp ne ptr %r8760, %r8735
+  br i1 %r8761, label %arc_d_1644, label %arc_s_1645
+arc_d_1644:
+  call void @bs_dec_rc(ptr %r8760)
+  br label %arc_s_1645
+arc_s_1645:
+  %r8762 = load ptr, ptr %r8342
+  %r8763 = icmp ne ptr %r8762, %r8735
+  br i1 %r8763, label %arc_d_1646, label %arc_s_1647
+arc_d_1646:
+  call void @bs_dec_rc(ptr %r8762)
+  br label %arc_s_1647
+arc_s_1647:
+  %r8764 = load ptr, ptr %r5
+  %r8765 = icmp ne ptr %r8764, %r8735
+  br i1 %r8765, label %arc_d_1648, label %arc_s_1649
+arc_d_1648:
+  call void @bs_dec_rc(ptr %r8764)
+  br label %arc_s_1649
+arc_s_1649:
+  ret ptr %r8735
+if_e_1543:
+  br label %if_x_1544
+if_x_1544:
+  %r8766 = load i64, ptr %r8328
+  %r8767 = inttoptr i64 %r8766 to ptr
+  %r8768 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8769 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8769)
+  %r8770 = getelementptr inbounds i8, ptr %r8768, i64 16
+  store ptr %r8769, ptr %r8770
+  call void @bs_inc_rc(ptr @.str_157)
+  %r8771 = getelementptr inbounds i8, ptr %r8768, i64 24
+  store ptr @.str_157, ptr %r8771
+  call void @bs_inc_rc(ptr @.str_37)
+  %r8772 = getelementptr inbounds i8, ptr %r8768, i64 32
+  store ptr @.str_37, ptr %r8772
   call void @bs_inc_rc(ptr @.str_57)
-  %r8426 = getelementptr inbounds i8, ptr %r8421, i64 40
-  store ptr @.str_57, ptr %r8426
-  %r8427 = load ptr, ptr %r5
-  %r8428 = icmp ne ptr %r8427, %r8421
-  br i1 %r8428, label %arc_d_1579, label %arc_s_1580
-arc_d_1579:
-  call void @bs_dec_rc(ptr %r8427)
-  br label %arc_s_1580
-arc_s_1580:
-  ret ptr %r8421
-if_e_1449:
-  br label %if_x_1450
-if_x_1450:
-  %r8429 = load i64, ptr %r7901
-  %r8430 = inttoptr i64 %r8429 to ptr
-  %r8431 = ptrtoint ptr %r8430 to i64
-  store i64 %r8431, ptr %r7
+  %r8773 = getelementptr inbounds i8, ptr %r8768, i64 40
+  store ptr @.str_57, ptr %r8773
+  %r8774 = load ptr, ptr %r5
+  %r8775 = icmp ne ptr %r8774, %r8768
+  br i1 %r8775, label %arc_d_1650, label %arc_s_1651
+arc_d_1650:
+  call void @bs_dec_rc(ptr %r8774)
+  br label %arc_s_1651
+arc_s_1651:
+  ret ptr %r8768
+if_e_1520:
+  br label %if_x_1521
+if_x_1521:
+  %r8776 = load i64, ptr %r8248
+  %r8777 = inttoptr i64 %r8776 to ptr
+  %r8778 = ptrtoint ptr %r8777 to i64
+  store i64 %r8778, ptr %r7
   br label %m_end_1
-m_next_1447:
-  %r8432 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
-  %r8433 = load ptr, ptr %r5
-  call void @bs_inc_rc(ptr %r8433)
-  %r8434 = getelementptr inbounds i8, ptr %r8432, i64 16
-  store ptr %r8433, ptr %r8434
+m_next_1518:
+  %r8779 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
+  %r8780 = load ptr, ptr %r5
+  call void @bs_inc_rc(ptr %r8780)
+  %r8781 = getelementptr inbounds i8, ptr %r8779, i64 16
+  store ptr %r8780, ptr %r8781
   call void @bs_inc_rc(ptr @.str_157)
-  %r8435 = getelementptr inbounds i8, ptr %r8432, i64 24
-  store ptr @.str_157, ptr %r8435
+  %r8782 = getelementptr inbounds i8, ptr %r8779, i64 24
+  store ptr @.str_157, ptr %r8782
   call void @bs_inc_rc(ptr @.str_37)
-  %r8436 = getelementptr inbounds i8, ptr %r8432, i64 32
-  store ptr @.str_37, ptr %r8436
+  %r8783 = getelementptr inbounds i8, ptr %r8779, i64 32
+  store ptr @.str_37, ptr %r8783
   call void @bs_inc_rc(ptr @.str_57)
-  %r8437 = getelementptr inbounds i8, ptr %r8432, i64 40
-  store ptr @.str_57, ptr %r8437
-  %r8438 = ptrtoint ptr %r8432 to i64
-  store i64 %r8438, ptr %r7
+  %r8784 = getelementptr inbounds i8, ptr %r8779, i64 40
+  store ptr @.str_57, ptr %r8784
+  %r8785 = ptrtoint ptr %r8779 to i64
+  store i64 %r8785, ptr %r7
   br label %m_end_1
 m_end_1:
-  %r8439 = load i64, ptr %r7
-  %r8440 = inttoptr i64 %r8439 to ptr
-  call void @bs_inc_rc(ptr %r8440)
-  %r8441 = load ptr, ptr %r5
-  %r8442 = icmp ne ptr %r8441, %r8440
-  br i1 %r8442, label %arc_d_1581, label %arc_s_1582
-arc_d_1581:
-  call void @bs_dec_rc(ptr %r8441)
-  br label %arc_s_1582
-arc_s_1582:
-  ret ptr %r8440
+  %r8786 = load i64, ptr %r7
+  %r8787 = inttoptr i64 %r8786 to ptr
+  call void @bs_inc_rc(ptr %r8787)
+  %r8788 = load ptr, ptr %r5
+  %r8789 = icmp ne ptr %r8788, %r8787
+  br i1 %r8789, label %arc_d_1652, label %arc_s_1653
+arc_d_1652:
+  call void @bs_dec_rc(ptr %r8788)
+  br label %arc_s_1653
+arc_s_1653:
+  ret ptr %r8787
 }
 
 define internal ptr @bs_fn_core_llvm_ir_bs_emit_match_arms(ptr %arg_ctx, ptr %arg_sv, ptr %arg_sll, ptr %arg_sty, ptr %arg_pats, ptr %arg_arms, i64 %arg_idx, ptr %arg_res_slot, ptr %arg_l_end) {
@@ -27801,7 +28398,7 @@ if_x_3:
   store ptr %r48, ptr %r49
   call void @bs_inc_rc(ptr %r48)
   %r50 = load ptr, ptr %r39
-  %r51 = call i8 @bs_str_eq(ptr %r50, ptr @.str_447)
+  %r51 = call i8 @bs_str_eq(ptr %r50, ptr @.str_456)
   %r52 = icmp ne i8 %r51, 0
   store i64 0, ptr %r53
   br i1 %r52, label %if_t_6, label %if_e_7
@@ -27927,11 +28524,11 @@ if_x_8:
   store i64 %r124, ptr %r125
   %r126 = load i64, ptr %r120
   %r127 = call ptr @bs_int_to_str(i64 %r126)
-  %r128 = call ptr @bs_str_concat(ptr @.str_448, ptr %r127)
+  %r128 = call ptr @bs_str_concat(ptr @.str_457, ptr %r127)
   store ptr %r128, ptr %r129
   %r130 = load i64, ptr %r125
   %r131 = call ptr @bs_int_to_str(i64 %r130)
-  %r132 = call ptr @bs_str_concat(ptr @.str_449, ptr %r131)
+  %r132 = call ptr @bs_str_concat(ptr @.str_458, ptr %r131)
   store ptr %r132, ptr %r133
   %r134 = load ptr, ptr %r49
   %r135 = call ptr @bs_record_reuse(ptr %r134, i64 23)
@@ -27945,13 +28542,13 @@ if_x_8:
   %r140 = call ptr @bs_list_alloc(i64 0)
   store ptr %r140, ptr %r141
   %r143 = load ptr, ptr %r39
-  %r144 = call i8 @bs_str_starts_with(ptr %r143, ptr @.str_450)
+  %r144 = call i8 @bs_str_starts_with(ptr %r143, ptr @.str_459)
   %r145 = icmp ne i8 %r144, 0
   store i1 %r145, ptr %r142
   br i1 %r145, label %sc_rhs_22, label %sc_end_23
 sc_rhs_22:
   %r146 = load ptr, ptr %r39
-  %r147 = call i8 @bs_str_ends_with(ptr %r146, ptr @.str_450)
+  %r147 = call i8 @bs_str_ends_with(ptr %r146, ptr @.str_459)
   %r148 = icmp ne i8 %r147, 0
   store i1 %r148, ptr %r142
   br label %sc_end_23
@@ -28087,7 +28684,7 @@ if_t_31:
   %r251 = load i64, ptr %r246
   %r252 = call ptr @bs_int_to_str(i64 %r251)
   %r253 = call ptr @bs_str_concat(ptr @.str_1, ptr %r252)
-  %r254 = call ptr @bs_str_concat(ptr %r253, ptr @.str_451)
+  %r254 = call ptr @bs_str_concat(ptr %r253, ptr @.str_460)
   %r255 = load ptr, ptr %r2
   %r256 = call ptr @bs_str_concat(ptr %r254, ptr %r255)
   %r257 = call ptr @bs_str_concat(ptr %r256, ptr @.str_7)
@@ -28360,13 +28957,13 @@ if_t_53:
   br label %if_x_55
 if_e_54:
   %r461 = load ptr, ptr %r418
-  %r462 = call i8 @bs_str_eq(ptr %r461, ptr @.str_452)
+  %r462 = call i8 @bs_str_eq(ptr %r461, ptr @.str_461)
   %r463 = icmp ne i8 %r462, 0
   store i1 %r463, ptr %r460
   br i1 %r463, label %sc_end_57, label %sc_rhs_56
 sc_rhs_56:
   %r464 = load ptr, ptr %r418
-  %r465 = call i8 @bs_str_eq(ptr %r464, ptr @.str_453)
+  %r465 = call i8 @bs_str_eq(ptr %r464, ptr @.str_462)
   %r466 = icmp ne i8 %r465, 0
   store i1 %r466, ptr %r460
   br label %sc_end_57
@@ -28382,7 +28979,7 @@ if_t_58:
   br label %if_x_60
 if_e_59:
   %r472 = load ptr, ptr %r418
-  %r473 = call i8 @bs_str_eq(ptr %r472, ptr @.str_454)
+  %r473 = call i8 @bs_str_eq(ptr %r472, ptr @.str_463)
   %r474 = icmp ne i8 %r473, 0
   store i64 0, ptr %r475
   br i1 %r474, label %if_t_61, label %if_e_62
@@ -29347,7 +29944,7 @@ if_t_11:
   store i64 %r47, ptr %r46
   br label %if_x_13
 if_e_12:
-  %r48 = ptrtoint ptr @.str_455 to i64
+  %r48 = ptrtoint ptr @.str_464 to i64
   store i64 %r48, ptr %r46
   br label %if_x_13
 if_x_13:
@@ -29728,7 +30325,7 @@ if_t_60:
   call void @bs_inc_rc(ptr %r264)
   store ptr %r264, ptr %r4
   %r267 = load ptr, ptr %r243
-  %r268 = call i8 @bs_str_eq(ptr %r267, ptr @.str_456)
+  %r268 = call i8 @bs_str_eq(ptr %r267, ptr @.str_465)
   %r269 = icmp ne i8 %r268, 0
   store i64 0, ptr %r270
   br i1 %r269, label %if_t_63, label %if_e_64
@@ -29759,12 +30356,12 @@ if_t_63:
   %r293 = load i64, ptr %r286
   %r294 = call ptr @bs_int_to_str(i64 %r293)
   %r295 = call ptr @bs_str_concat(ptr @.str_1, ptr %r294)
-  %r296 = call ptr @bs_str_concat(ptr %r295, ptr @.str_457)
+  %r296 = call ptr @bs_str_concat(ptr %r295, ptr @.str_466)
   %r297 = load ptr, ptr %r279
   %r298 = getelementptr inbounds i8, ptr %r297, i64 24
   %r299 = load ptr, ptr %r298
   %r300 = call ptr @bs_str_concat(ptr %r296, ptr %r299)
-  %r301 = call ptr @bs_str_concat(ptr %r300, ptr @.str_458)
+  %r301 = call ptr @bs_str_concat(ptr %r300, ptr @.str_467)
   %r302 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r290, ptr %r301)
   store ptr %r302, ptr %r4
   %r303 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
@@ -29823,7 +30420,7 @@ if_t_72:
   %r327 = load i64, ptr %r260
   %r328 = call ptr @bs_int_to_str(i64 %r327)
   %r329 = call ptr @bs_str_concat(ptr @.str_1, ptr %r328)
-  %r330 = call ptr @bs_str_concat(ptr %r329, ptr @.str_459)
+  %r330 = call ptr @bs_str_concat(ptr %r329, ptr @.str_468)
   %r331 = load ptr, ptr %r253
   %r332 = getelementptr inbounds i8, ptr %r331, i64 24
   %r333 = load ptr, ptr %r332
@@ -29871,7 +30468,7 @@ if_x_74:
   %r352 = load i64, ptr %r260
   %r353 = call ptr @bs_int_to_str(i64 %r352)
   %r354 = call ptr @bs_str_concat(ptr @.str_1, ptr %r353)
-  %r355 = call ptr @bs_str_concat(ptr %r354, ptr @.str_460)
+  %r355 = call ptr @bs_str_concat(ptr %r354, ptr @.str_469)
   %r356 = load ptr, ptr %r253
   %r357 = getelementptr inbounds i8, ptr %r356, i64 24
   %r358 = load ptr, ptr %r357
@@ -29935,13 +30532,13 @@ m_arm_81:
   br i1 true, label %if_t_83, label %if_e_84
 if_t_83:
   %r393 = load ptr, ptr %r381
-  %r394 = call i8 @bs_str_eq(ptr %r393, ptr @.str_461)
+  %r394 = call i8 @bs_str_eq(ptr %r393, ptr @.str_470)
   %r395 = icmp ne i8 %r394, 0
   store i1 %r395, ptr %r392
   br i1 %r395, label %sc_end_87, label %sc_rhs_86
 sc_rhs_86:
   %r396 = load ptr, ptr %r381
-  %r397 = call i8 @bs_str_eq(ptr %r396, ptr @.str_462)
+  %r397 = call i8 @bs_str_eq(ptr %r396, ptr @.str_471)
   %r398 = icmp ne i8 %r397, 0
   store i1 %r398, ptr %r392
   br label %sc_end_87
@@ -30008,11 +30605,11 @@ if_t_88:
   store i64 %r452, ptr %r453
   %r454 = load i64, ptr %r448
   %r455 = call ptr @bs_int_to_str(i64 %r454)
-  %r456 = call ptr @bs_str_concat(ptr @.str_463, ptr %r455)
+  %r456 = call ptr @bs_str_concat(ptr @.str_472, ptr %r455)
   store ptr %r456, ptr %r457
   %r458 = load i64, ptr %r453
   %r459 = call ptr @bs_int_to_str(i64 %r458)
-  %r460 = call ptr @bs_str_concat(ptr @.str_464, ptr %r459)
+  %r460 = call ptr @bs_str_concat(ptr @.str_473, ptr %r459)
   store ptr %r460, ptr %r461
   %r462 = load ptr, ptr %r4
   %r463 = call ptr @bs_record_reuse(ptr %r462, i64 23)
@@ -30022,7 +30619,7 @@ if_t_88:
   call void @bs_inc_rc(ptr %r463)
   store ptr %r463, ptr %r4
   %r466 = load ptr, ptr %r381
-  %r467 = call i8 @bs_str_eq(ptr %r466, ptr @.str_461)
+  %r467 = call i8 @bs_str_eq(ptr %r466, ptr @.str_470)
   %r468 = icmp ne i8 %r467, 0
   store i64 0, ptr %r469
   br i1 %r468, label %if_t_91, label %if_e_92
@@ -30194,7 +30791,7 @@ if_x_90:
   call void @bs_inc_rc(ptr %r582)
   store ptr %r582, ptr %r4
   %r584 = load ptr, ptr %r381
-  %r585 = call i8 @bs_str_eq(ptr %r584, ptr @.str_465)
+  %r585 = call i8 @bs_str_eq(ptr %r584, ptr @.str_474)
   %r586 = icmp ne i8 %r585, 0
   store i1 %r586, ptr %r583
   br i1 %r586, label %sc_rhs_104, label %sc_end_105
@@ -30332,13 +30929,13 @@ if_x_110:
   %r668 = load i64, ptr %r600
   %r669 = inttoptr i64 %r668 to ptr
   %r672 = load ptr, ptr %r381
-  %r673 = call i8 @bs_str_eq(ptr %r672, ptr @.str_466)
+  %r673 = call i8 @bs_str_eq(ptr %r672, ptr @.str_475)
   %r674 = icmp ne i8 %r673, 0
   store i1 %r674, ptr %r671
   br i1 %r674, label %sc_end_122, label %sc_rhs_121
 sc_rhs_121:
   %r675 = load ptr, ptr %r381
-  %r676 = call i8 @bs_str_eq(ptr %r675, ptr @.str_467)
+  %r676 = call i8 @bs_str_eq(ptr %r675, ptr @.str_476)
   %r677 = icmp ne i8 %r676, 0
   store i1 %r677, ptr %r671
   br label %sc_end_122
@@ -30454,7 +31051,7 @@ if_x_138:
   %r747 = call ptr @bs_fn_core_llvm_ir_bs_emit_val_eq(ptr %r733, ptr %r736, ptr %r739, ptr %r742, ptr %r745, ptr %r746, i64 0)
   store ptr %r747, ptr %r748
   %r749 = load ptr, ptr %r381
-  %r750 = call i8 @bs_str_eq(ptr %r749, ptr @.str_466)
+  %r750 = call i8 @bs_str_eq(ptr %r749, ptr @.str_475)
   %r751 = icmp ne i8 %r750, 0
   store i64 0, ptr %r752
   br i1 %r751, label %if_t_139, label %if_e_140
@@ -30519,12 +31116,12 @@ if_x_141:
   %r779 = load i64, ptr %r772
   %r780 = call ptr @bs_int_to_str(i64 %r779)
   %r781 = call ptr @bs_str_concat(ptr @.str_1, ptr %r780)
-  %r782 = call ptr @bs_str_concat(ptr %r781, ptr @.str_457)
+  %r782 = call ptr @bs_str_concat(ptr %r781, ptr @.str_466)
   %r783 = load ptr, ptr %r748
   %r784 = getelementptr inbounds i8, ptr %r783, i64 24
   %r785 = load ptr, ptr %r784
   %r786 = call ptr @bs_str_concat(ptr %r782, ptr %r785)
-  %r787 = call ptr @bs_str_concat(ptr %r786, ptr @.str_458)
+  %r787 = call ptr @bs_str_concat(ptr %r786, ptr @.str_467)
   %r788 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r776, ptr %r787)
   store ptr %r788, ptr %r789
   %r790 = call ptr @bs_alloc(i32 6, i32 4, i64 32)
@@ -30621,13 +31218,13 @@ if_x_133:
   call void @bs_inc_rc(ptr %r835)
   store ptr %r835, ptr %r4
   %r843 = load ptr, ptr %r381
-  %r844 = call i8 @bs_str_eq(ptr %r843, ptr @.str_466)
+  %r844 = call i8 @bs_str_eq(ptr %r843, ptr @.str_475)
   %r845 = icmp ne i8 %r844, 0
   store i1 %r845, ptr %r842
   br i1 %r845, label %sc_end_165, label %sc_rhs_164
 sc_rhs_164:
   %r846 = load ptr, ptr %r381
-  %r847 = call i8 @bs_str_eq(ptr %r846, ptr @.str_467)
+  %r847 = call i8 @bs_str_eq(ptr %r846, ptr @.str_476)
   %r848 = icmp ne i8 %r847, 0
   store i1 %r848, ptr %r842
   br label %sc_end_165
@@ -30647,7 +31244,7 @@ sc_end_167:
   br i1 %r853, label %sc_end_169, label %sc_rhs_168
 sc_rhs_168:
   %r854 = load ptr, ptr %r381
-  %r855 = call i8 @bs_str_eq(ptr %r854, ptr @.str_468)
+  %r855 = call i8 @bs_str_eq(ptr %r854, ptr @.str_477)
   %r856 = icmp ne i8 %r855, 0
   store i1 %r856, ptr %r840
   br label %sc_end_169
@@ -30667,7 +31264,7 @@ sc_end_171:
   br i1 %r861, label %sc_end_173, label %sc_rhs_172
 sc_rhs_172:
   %r862 = load ptr, ptr %r381
-  %r863 = call i8 @bs_str_eq(ptr %r862, ptr @.str_469)
+  %r863 = call i8 @bs_str_eq(ptr %r862, ptr @.str_478)
   %r864 = icmp ne i8 %r863, 0
   store i1 %r864, ptr %r838
   br label %sc_end_173
@@ -30684,51 +31281,51 @@ sc_end_173:
 if_t_174:
   %r873 = load ptr, ptr %r381
   store i64 0, ptr %r874
-  %r875 = call i8 @bs_str_eq(ptr %r873, ptr @.str_465)
+  %r875 = call i8 @bs_str_eq(ptr %r873, ptr @.str_474)
   %r876 = icmp ne i8 %r875, 0
   br i1 %r876, label %m_arm_178, label %m_next_179
 m_arm_178:
-  %r877 = ptrtoint ptr @.str_470 to i64
+  %r877 = ptrtoint ptr @.str_479 to i64
   store i64 %r877, ptr %r874
   br label %m_end_177
 m_next_179:
-  %r878 = call i8 @bs_str_eq(ptr %r873, ptr @.str_471)
+  %r878 = call i8 @bs_str_eq(ptr %r873, ptr @.str_480)
   %r879 = icmp ne i8 %r878, 0
   br i1 %r879, label %m_arm_180, label %m_next_181
 m_arm_180:
-  %r880 = ptrtoint ptr @.str_472 to i64
+  %r880 = ptrtoint ptr @.str_481 to i64
   store i64 %r880, ptr %r874
   br label %m_end_177
 m_next_181:
-  %r881 = call i8 @bs_str_eq(ptr %r873, ptr @.str_473)
+  %r881 = call i8 @bs_str_eq(ptr %r873, ptr @.str_482)
   %r882 = icmp ne i8 %r881, 0
   br i1 %r882, label %m_arm_182, label %m_next_183
 m_arm_182:
-  %r883 = ptrtoint ptr @.str_474 to i64
+  %r883 = ptrtoint ptr @.str_483 to i64
   store i64 %r883, ptr %r874
   br label %m_end_177
 m_next_183:
-  %r884 = call i8 @bs_str_eq(ptr %r873, ptr @.str_475)
+  %r884 = call i8 @bs_str_eq(ptr %r873, ptr @.str_484)
   %r885 = icmp ne i8 %r884, 0
   br i1 %r885, label %m_arm_184, label %m_next_185
 m_arm_184:
-  %r886 = ptrtoint ptr @.str_476 to i64
+  %r886 = ptrtoint ptr @.str_485 to i64
   store i64 %r886, ptr %r874
   br label %m_end_177
 m_next_185:
-  %r887 = call i8 @bs_str_eq(ptr %r873, ptr @.str_466)
+  %r887 = call i8 @bs_str_eq(ptr %r873, ptr @.str_475)
   %r888 = icmp ne i8 %r887, 0
   br i1 %r888, label %m_arm_186, label %m_next_187
 m_arm_186:
-  %r889 = ptrtoint ptr @.str_477 to i64
+  %r889 = ptrtoint ptr @.str_486 to i64
   store i64 %r889, ptr %r874
   br label %m_end_177
 m_next_187:
-  %r890 = call i8 @bs_str_eq(ptr %r873, ptr @.str_467)
+  %r890 = call i8 @bs_str_eq(ptr %r873, ptr @.str_476)
   %r891 = icmp ne i8 %r890, 0
   br i1 %r891, label %m_arm_188, label %m_next_189
 m_arm_188:
-  %r892 = ptrtoint ptr @.str_478 to i64
+  %r892 = ptrtoint ptr @.str_487 to i64
   store i64 %r892, ptr %r874
   br label %m_end_177
 m_next_189:
@@ -30736,15 +31333,15 @@ m_next_189:
   %r894 = icmp ne i8 %r893, 0
   br i1 %r894, label %m_arm_190, label %m_next_191
 m_arm_190:
-  %r895 = ptrtoint ptr @.str_479 to i64
+  %r895 = ptrtoint ptr @.str_488 to i64
   store i64 %r895, ptr %r874
   br label %m_end_177
 m_next_191:
-  %r896 = call i8 @bs_str_eq(ptr %r873, ptr @.str_468)
+  %r896 = call i8 @bs_str_eq(ptr %r873, ptr @.str_477)
   %r897 = icmp ne i8 %r896, 0
   br i1 %r897, label %m_arm_192, label %m_next_193
 m_arm_192:
-  %r898 = ptrtoint ptr @.str_480 to i64
+  %r898 = ptrtoint ptr @.str_489 to i64
   store i64 %r898, ptr %r874
   br label %m_end_177
 m_next_193:
@@ -30752,11 +31349,11 @@ m_next_193:
   %r900 = icmp ne i8 %r899, 0
   br i1 %r900, label %m_arm_194, label %m_next_195
 m_arm_194:
-  %r901 = ptrtoint ptr @.str_481 to i64
+  %r901 = ptrtoint ptr @.str_490 to i64
   store i64 %r901, ptr %r874
   br label %m_end_177
 m_next_195:
-  %r902 = ptrtoint ptr @.str_482 to i64
+  %r902 = ptrtoint ptr @.str_491 to i64
   store i64 %r902, ptr %r874
   br label %m_end_177
 m_end_177:
@@ -30769,106 +31366,106 @@ m_end_177:
 if_e_175:
   %r906 = load ptr, ptr %r381
   store i64 0, ptr %r907
-  %r908 = call i8 @bs_str_eq(ptr %r906, ptr @.str_465)
+  %r908 = call i8 @bs_str_eq(ptr %r906, ptr @.str_474)
   %r909 = icmp ne i8 %r908, 0
   br i1 %r909, label %m_arm_197, label %m_next_198
 m_arm_197:
-  %r910 = ptrtoint ptr @.str_483 to i64
+  %r910 = ptrtoint ptr @.str_492 to i64
   store i64 %r910, ptr %r907
   br label %m_end_196
 m_next_198:
-  %r911 = call i8 @bs_str_eq(ptr %r906, ptr @.str_471)
+  %r911 = call i8 @bs_str_eq(ptr %r906, ptr @.str_480)
   %r912 = icmp ne i8 %r911, 0
   br i1 %r912, label %m_arm_199, label %m_next_200
 m_arm_199:
-  %r913 = ptrtoint ptr @.str_484 to i64
+  %r913 = ptrtoint ptr @.str_493 to i64
   store i64 %r913, ptr %r907
   br label %m_end_196
 m_next_200:
-  %r914 = call i8 @bs_str_eq(ptr %r906, ptr @.str_473)
+  %r914 = call i8 @bs_str_eq(ptr %r906, ptr @.str_482)
   %r915 = icmp ne i8 %r914, 0
   br i1 %r915, label %m_arm_201, label %m_next_202
 m_arm_201:
-  %r916 = ptrtoint ptr @.str_485 to i64
+  %r916 = ptrtoint ptr @.str_494 to i64
   store i64 %r916, ptr %r907
   br label %m_end_196
 m_next_202:
-  %r917 = call i8 @bs_str_eq(ptr %r906, ptr @.str_475)
+  %r917 = call i8 @bs_str_eq(ptr %r906, ptr @.str_484)
   %r918 = icmp ne i8 %r917, 0
   br i1 %r918, label %m_arm_203, label %m_next_204
 m_arm_203:
-  %r919 = ptrtoint ptr @.str_486 to i64
+  %r919 = ptrtoint ptr @.str_495 to i64
   store i64 %r919, ptr %r907
   br label %m_end_196
 m_next_204:
-  %r920 = call i8 @bs_str_eq(ptr %r906, ptr @.str_487)
+  %r920 = call i8 @bs_str_eq(ptr %r906, ptr @.str_496)
   %r921 = icmp ne i8 %r920, 0
   br i1 %r921, label %m_arm_205, label %m_next_206
 m_arm_205:
-  %r922 = ptrtoint ptr @.str_488 to i64
+  %r922 = ptrtoint ptr @.str_497 to i64
   store i64 %r922, ptr %r907
   br label %m_end_196
 m_next_206:
-  %r923 = call i8 @bs_str_eq(ptr %r906, ptr @.str_489)
+  %r923 = call i8 @bs_str_eq(ptr %r906, ptr @.str_498)
   %r924 = icmp ne i8 %r923, 0
   br i1 %r924, label %m_arm_207, label %m_next_208
 m_arm_207:
-  %r925 = ptrtoint ptr @.str_490 to i64
+  %r925 = ptrtoint ptr @.str_499 to i64
   store i64 %r925, ptr %r907
   br label %m_end_196
 m_next_208:
-  %r926 = call i8 @bs_str_eq(ptr %r906, ptr @.str_491)
+  %r926 = call i8 @bs_str_eq(ptr %r906, ptr @.str_500)
   %r927 = icmp ne i8 %r926, 0
   br i1 %r927, label %m_arm_209, label %m_next_210
 m_arm_209:
-  %r928 = ptrtoint ptr @.str_492 to i64
+  %r928 = ptrtoint ptr @.str_501 to i64
   store i64 %r928, ptr %r907
   br label %m_end_196
 m_next_210:
-  %r929 = call i8 @bs_str_eq(ptr %r906, ptr @.str_493)
+  %r929 = call i8 @bs_str_eq(ptr %r906, ptr @.str_502)
   %r930 = icmp ne i8 %r929, 0
   br i1 %r930, label %m_arm_211, label %m_next_212
 m_arm_211:
-  %r931 = ptrtoint ptr @.str_494 to i64
+  %r931 = ptrtoint ptr @.str_503 to i64
   store i64 %r931, ptr %r907
   br label %m_end_196
 m_next_212:
-  %r932 = call i8 @bs_str_eq(ptr %r906, ptr @.str_495)
+  %r932 = call i8 @bs_str_eq(ptr %r906, ptr @.str_504)
   %r933 = icmp ne i8 %r932, 0
   br i1 %r933, label %m_arm_213, label %m_next_214
 m_arm_213:
-  %r934 = ptrtoint ptr @.str_496 to i64
+  %r934 = ptrtoint ptr @.str_505 to i64
   store i64 %r934, ptr %r907
   br label %m_end_196
 m_next_214:
-  %r935 = call i8 @bs_str_eq(ptr %r906, ptr @.str_497)
+  %r935 = call i8 @bs_str_eq(ptr %r906, ptr @.str_506)
   %r936 = icmp ne i8 %r935, 0
   br i1 %r936, label %m_arm_215, label %m_next_216
 m_arm_215:
-  %r937 = ptrtoint ptr @.str_498 to i64
+  %r937 = ptrtoint ptr @.str_507 to i64
   store i64 %r937, ptr %r907
   br label %m_end_196
 m_next_216:
-  %r938 = call i8 @bs_str_eq(ptr %r906, ptr @.str_466)
+  %r938 = call i8 @bs_str_eq(ptr %r906, ptr @.str_475)
   %r939 = icmp ne i8 %r938, 0
   br i1 %r939, label %m_arm_217, label %m_next_218
 m_arm_217:
   %r940 = load ptr, ptr %r573
   %r941 = getelementptr inbounds i8, ptr %r940, i64 32
   %r942 = load ptr, ptr %r941
-  %r943 = call ptr @bs_str_concat(ptr @.str_499, ptr %r942)
+  %r943 = call ptr @bs_str_concat(ptr @.str_508, ptr %r942)
   %r944 = ptrtoint ptr %r943 to i64
   store i64 %r944, ptr %r907
   br label %m_end_196
 m_next_218:
-  %r945 = call i8 @bs_str_eq(ptr %r906, ptr @.str_467)
+  %r945 = call i8 @bs_str_eq(ptr %r906, ptr @.str_476)
   %r946 = icmp ne i8 %r945, 0
   br i1 %r946, label %m_arm_219, label %m_next_220
 m_arm_219:
   %r947 = load ptr, ptr %r573
   %r948 = getelementptr inbounds i8, ptr %r947, i64 32
   %r949 = load ptr, ptr %r948
-  %r950 = call ptr @bs_str_concat(ptr @.str_500, ptr %r949)
+  %r950 = call ptr @bs_str_concat(ptr @.str_509, ptr %r949)
   %r951 = ptrtoint ptr %r950 to i64
   store i64 %r951, ptr %r907
   br label %m_end_196
@@ -30877,15 +31474,15 @@ m_next_220:
   %r953 = icmp ne i8 %r952, 0
   br i1 %r953, label %m_arm_221, label %m_next_222
 m_arm_221:
-  %r954 = ptrtoint ptr @.str_501 to i64
+  %r954 = ptrtoint ptr @.str_510 to i64
   store i64 %r954, ptr %r907
   br label %m_end_196
 m_next_222:
-  %r955 = call i8 @bs_str_eq(ptr %r906, ptr @.str_468)
+  %r955 = call i8 @bs_str_eq(ptr %r906, ptr @.str_477)
   %r956 = icmp ne i8 %r955, 0
   br i1 %r956, label %m_arm_223, label %m_next_224
 m_arm_223:
-  %r957 = ptrtoint ptr @.str_502 to i64
+  %r957 = ptrtoint ptr @.str_511 to i64
   store i64 %r957, ptr %r907
   br label %m_end_196
 m_next_224:
@@ -30893,11 +31490,11 @@ m_next_224:
   %r959 = icmp ne i8 %r958, 0
   br i1 %r959, label %m_arm_225, label %m_next_226
 m_arm_225:
-  %r960 = ptrtoint ptr @.str_503 to i64
+  %r960 = ptrtoint ptr @.str_512 to i64
   store i64 %r960, ptr %r907
   br label %m_end_196
 m_next_226:
-  %r961 = ptrtoint ptr @.str_504 to i64
+  %r961 = ptrtoint ptr @.str_513 to i64
   store i64 %r961, ptr %r907
   br label %m_end_196
 m_end_196:
@@ -30916,7 +31513,7 @@ if_x_176:
   %r969 = load i64, ptr %r831
   %r970 = call ptr @bs_int_to_str(i64 %r969)
   %r971 = call ptr @bs_str_concat(ptr @.str_1, ptr %r970)
-  %r972 = call ptr @bs_str_concat(ptr %r971, ptr @.str_505)
+  %r972 = call ptr @bs_str_concat(ptr %r971, ptr @.str_514)
   %r973 = load ptr, ptr %r967
   %r974 = call ptr @bs_str_concat(ptr %r972, ptr %r973)
   %r975 = call ptr @bs_str_concat(ptr %r974, ptr @.str_40)
@@ -31568,7 +32165,7 @@ if_t_323:
   store i64 %r1340, ptr %r1341
   %r1342 = load ptr, ptr %r1337
   %r1343 = call ptr @bs_str_concat(ptr @.str_65, ptr %r1342)
-  %r1344 = call ptr @bs_str_concat(ptr %r1343, ptr @.str_506)
+  %r1344 = call ptr @bs_str_concat(ptr %r1343, ptr @.str_515)
   %r1345 = load i64, ptr %r1328
   %r1346 = call ptr @bs_int_to_str(i64 %r1345)
   %r1347 = call ptr @bs_str_concat(ptr %r1344, ptr %r1346)
@@ -31708,7 +32305,7 @@ if_x_337:
   %r1449 = load i64, ptr %r1442
   %r1450 = call ptr @bs_int_to_str(i64 %r1449)
   %r1451 = call ptr @bs_str_concat(ptr @.str_1, ptr %r1450)
-  %r1452 = call ptr @bs_str_concat(ptr %r1451, ptr @.str_507)
+  %r1452 = call ptr @bs_str_concat(ptr %r1451, ptr @.str_516)
   %r1453 = load ptr, ptr %r1367
   %r1454 = call ptr @bs_str_concat(ptr %r1452, ptr %r1453)
   %r1455 = call ptr @bs_str_concat(ptr %r1454, ptr @.str_47)
@@ -32064,7 +32661,7 @@ if_x_364:
   store i64 %r1701, ptr %r1702
   %r1703 = load ptr, ptr %r1698
   %r1704 = call ptr @bs_str_concat(ptr @.str_65, ptr %r1703)
-  %r1705 = call ptr @bs_str_concat(ptr %r1704, ptr @.str_508)
+  %r1705 = call ptr @bs_str_concat(ptr %r1704, ptr @.str_517)
   %r1706 = load i64, ptr %r1682
   %r1707 = call ptr @bs_int_to_str(i64 %r1706)
   %r1708 = call ptr @bs_str_concat(ptr %r1705, ptr %r1707)
@@ -32517,7 +33114,7 @@ if_t_408:
   store i64 %r2015, ptr %r2016
   %r2017 = load ptr, ptr %r2010
   %r2018 = call ptr @bs_str_concat(ptr @.str_65, ptr %r2017)
-  %r2019 = call ptr @bs_str_concat(ptr %r2018, ptr @.str_509)
+  %r2019 = call ptr @bs_str_concat(ptr %r2018, ptr @.str_518)
   %r2020 = load ptr, ptr %r1984
   %r2021 = getelementptr inbounds i8, ptr %r2020, i64 24
   %r2022 = load ptr, ptr %r2021
@@ -32818,15 +33415,15 @@ if_t_427:
   store i64 %r2249, ptr %r2250
   %r2251 = load i64, ptr %r2236
   %r2252 = call ptr @bs_int_to_str(i64 %r2251)
-  %r2253 = call ptr @bs_str_concat(ptr @.str_510, ptr %r2252)
+  %r2253 = call ptr @bs_str_concat(ptr @.str_519, ptr %r2252)
   store ptr %r2253, ptr %r2254
   %r2255 = load i64, ptr %r2243
   %r2256 = call ptr @bs_int_to_str(i64 %r2255)
-  %r2257 = call ptr @bs_str_concat(ptr @.str_511, ptr %r2256)
+  %r2257 = call ptr @bs_str_concat(ptr @.str_520, ptr %r2256)
   store ptr %r2257, ptr %r2258
   %r2259 = load i64, ptr %r2250
   %r2260 = call ptr @bs_int_to_str(i64 %r2259)
-  %r2261 = call ptr @bs_str_concat(ptr @.str_512, ptr %r2260)
+  %r2261 = call ptr @bs_str_concat(ptr @.str_521, ptr %r2260)
   store ptr %r2261, ptr %r2262
   %r2263 = load ptr, ptr %r2189
   %r2264 = getelementptr inbounds i8, ptr %r2263, i64 16
@@ -33183,11 +33780,11 @@ if_t_446:
   store i64 %r2536, ptr %r2537
   %r2538 = load i64, ptr %r2530
   %r2539 = call ptr @bs_int_to_str(i64 %r2538)
-  %r2540 = call ptr @bs_str_concat(ptr @.str_513, ptr %r2539)
+  %r2540 = call ptr @bs_str_concat(ptr @.str_522, ptr %r2539)
   store ptr %r2540, ptr %r2541
   %r2542 = load i64, ptr %r2537
   %r2543 = call ptr @bs_int_to_str(i64 %r2542)
-  %r2544 = call ptr @bs_str_concat(ptr @.str_514, ptr %r2543)
+  %r2544 = call ptr @bs_str_concat(ptr @.str_523, ptr %r2543)
   store ptr %r2544, ptr %r2545
   %r2546 = load ptr, ptr %r2494
   %r2547 = getelementptr inbounds i8, ptr %r2546, i64 16
@@ -33280,7 +33877,7 @@ if_t_446:
   %r2623 = load ptr, ptr %r4
   %r2624 = getelementptr inbounds i8, ptr %r2623, i64 88
   %r2625 = load ptr, ptr %r2624
-  %r2626 = call ptr @bs_str_concat(ptr @.str_515, ptr %r2625)
+  %r2626 = call ptr @bs_str_concat(ptr @.str_524, ptr %r2625)
   %r2627 = call ptr @bs_str_concat(ptr %r2626, ptr @.str_40)
   %r2628 = load ptr, ptr %r2619
   %r2629 = getelementptr inbounds i8, ptr %r2628, i64 24
@@ -33493,7 +34090,7 @@ if_t_477:
   br i1 %r2764, label %sc_end_481, label %sc_rhs_480
 sc_rhs_480:
   %r2765 = load ptr, ptr %r2757
-  %r2766 = call i8 @bs_str_eq(ptr %r2765, ptr @.str_440)
+  %r2766 = call i8 @bs_str_eq(ptr %r2765, ptr @.str_449)
   %r2767 = icmp ne i8 %r2766, 0
   store i1 %r2767, ptr %r2761
   br label %sc_end_481
@@ -33757,15 +34354,15 @@ if_t_504:
   store i64 %r2927, ptr %r2928
   %r2929 = load i64, ptr %r2914
   %r2930 = call ptr @bs_int_to_str(i64 %r2929)
-  %r2931 = call ptr @bs_str_concat(ptr @.str_516, ptr %r2930)
+  %r2931 = call ptr @bs_str_concat(ptr @.str_525, ptr %r2930)
   store ptr %r2931, ptr %r2932
   %r2933 = load i64, ptr %r2921
   %r2934 = call ptr @bs_int_to_str(i64 %r2933)
-  %r2935 = call ptr @bs_str_concat(ptr @.str_517, ptr %r2934)
+  %r2935 = call ptr @bs_str_concat(ptr @.str_526, ptr %r2934)
   store ptr %r2935, ptr %r2936
   %r2937 = load i64, ptr %r2928
   %r2938 = call ptr @bs_int_to_str(i64 %r2937)
-  %r2939 = call ptr @bs_str_concat(ptr @.str_518, ptr %r2938)
+  %r2939 = call ptr @bs_str_concat(ptr @.str_527, ptr %r2938)
   store ptr %r2939, ptr %r2940
   %r2941 = load ptr, ptr %r2907
   %r2942 = getelementptr inbounds i8, ptr %r2941, i64 16
@@ -34155,7 +34752,7 @@ if_t_535:
   store i64 %r3204, ptr %r3205
   %r3206 = load i64, ptr %r3205
   %r3207 = call ptr @bs_int_to_str(i64 %r3206)
-  %r3208 = call ptr @bs_str_concat(ptr @.str_519, ptr %r3207)
+  %r3208 = call ptr @bs_str_concat(ptr @.str_528, ptr %r3207)
   store ptr %r3208, ptr %r3209
   %r3210 = load ptr, ptr %r3187
   %r3211 = getelementptr inbounds i8, ptr %r3210, i64 16
@@ -35036,7 +35633,7 @@ if_t_77:
   %r380 = load i64, ptr %r373
   %r381 = call ptr @bs_int_to_str(i64 %r380)
   %r382 = call ptr @bs_str_concat(ptr @.str_1, ptr %r381)
-  %r383 = call ptr @bs_str_concat(ptr %r382, ptr @.str_520)
+  %r383 = call ptr @bs_str_concat(ptr %r382, ptr @.str_529)
   %r384 = load i64, ptr %r309
   %r385 = call ptr @bs_int_to_str(i64 %r384)
   %r386 = call ptr @bs_str_concat(ptr %r383, ptr %r385)
@@ -35157,7 +35754,7 @@ if_x_82:
   %r481 = load i64, ptr %r474
   %r482 = call ptr @bs_int_to_str(i64 %r481)
   %r483 = call ptr @bs_str_concat(ptr @.str_1, ptr %r482)
-  %r484 = call ptr @bs_str_concat(ptr %r483, ptr @.str_521)
+  %r484 = call ptr @bs_str_concat(ptr %r483, ptr @.str_530)
   %r485 = load i64, ptr %r309
   %r486 = call ptr @bs_int_to_str(i64 %r485)
   %r487 = call ptr @bs_str_concat(ptr %r484, ptr %r486)
@@ -35533,7 +36130,7 @@ if_t_128:
   %r662 = load ptr, ptr %r4
   %r663 = getelementptr inbounds i8, ptr %r662, i64 88
   %r664 = load ptr, ptr %r663
-  %r665 = call i8 @bs_str_eq(ptr %r664, ptr @.str_522)
+  %r665 = call i8 @bs_str_eq(ptr %r664, ptr @.str_531)
   %r666 = icmp ne i8 %r665, 0
   store i64 0, ptr %r667
   br i1 %r666, label %if_t_131, label %if_e_132
@@ -35542,7 +36139,7 @@ if_t_131:
   %r669 = call ptr @bs_fn_core_llvm_ir_bs_emit_drops_from(ptr %r668, i64 0, ptr @.str_3)
   store ptr %r669, ptr %r4
   %r670 = load ptr, ptr %r4
-  %r671 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r670, ptr @.str_523)
+  %r671 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r670, ptr @.str_532)
   store ptr %r671, ptr %r4
   %r672 = load ptr, ptr %r4
   %r673 = call ptr @bs_record_reuse(ptr %r672, i64 23)
@@ -35678,7 +36275,7 @@ if_x_145:
   %r752 = load ptr, ptr %r4
   %r753 = getelementptr inbounds i8, ptr %r752, i64 88
   %r754 = load ptr, ptr %r753
-  %r755 = call ptr @bs_str_concat(ptr @.str_515, ptr %r754)
+  %r755 = call ptr @bs_str_concat(ptr @.str_524, ptr %r754)
   %r756 = call ptr @bs_str_concat(ptr %r755, ptr @.str_40)
   %r757 = load ptr, ptr %r704
   %r758 = getelementptr inbounds i8, ptr %r757, i64 24
@@ -35935,15 +36532,15 @@ if_t_170:
   store i64 %r903, ptr %r904
   %r905 = load i64, ptr %r894
   %r906 = call ptr @bs_int_to_str(i64 %r905)
-  %r907 = call ptr @bs_str_concat(ptr @.str_524, ptr %r906)
+  %r907 = call ptr @bs_str_concat(ptr @.str_533, ptr %r906)
   store ptr %r907, ptr %r908
   %r909 = load i64, ptr %r899
   %r910 = call ptr @bs_int_to_str(i64 %r909)
-  %r911 = call ptr @bs_str_concat(ptr @.str_525, ptr %r910)
+  %r911 = call ptr @bs_str_concat(ptr @.str_534, ptr %r910)
   store ptr %r911, ptr %r912
   %r913 = load i64, ptr %r904
   %r914 = call ptr @bs_int_to_str(i64 %r913)
-  %r915 = call ptr @bs_str_concat(ptr @.str_526, ptr %r914)
+  %r915 = call ptr @bs_str_concat(ptr @.str_535, ptr %r914)
   store ptr %r915, ptr %r916
   %r917 = load ptr, ptr %r4
   %r918 = call ptr @bs_record_reuse(ptr %r917, i64 23)
@@ -36177,7 +36774,7 @@ m_arm_192:
   br i1 true, label %if_t_194, label %if_e_195
 if_t_194:
   %r1066 = load ptr, ptr %r1055
-  %r1067 = call i8 @bs_str_eq(ptr %r1066, ptr @.str_527)
+  %r1067 = call i8 @bs_str_eq(ptr %r1066, ptr @.str_536)
   %r1068 = icmp ne i8 %r1067, 0
   store i64 0, ptr %r1069
   br i1 %r1068, label %if_t_197, label %if_e_198
@@ -36251,19 +36848,19 @@ if_t_197:
   store i64 %r1135, ptr %r1136
   %r1137 = load i64, ptr %r1115
   %r1138 = call ptr @bs_int_to_str(i64 %r1137)
-  %r1139 = call ptr @bs_str_concat(ptr @.str_528, ptr %r1138)
+  %r1139 = call ptr @bs_str_concat(ptr @.str_537, ptr %r1138)
   store ptr %r1139, ptr %r1140
   %r1141 = load i64, ptr %r1122
   %r1142 = call ptr @bs_int_to_str(i64 %r1141)
-  %r1143 = call ptr @bs_str_concat(ptr @.str_529, ptr %r1142)
+  %r1143 = call ptr @bs_str_concat(ptr @.str_538, ptr %r1142)
   store ptr %r1143, ptr %r1144
   %r1145 = load i64, ptr %r1129
   %r1146 = call ptr @bs_int_to_str(i64 %r1145)
-  %r1147 = call ptr @bs_str_concat(ptr @.str_530, ptr %r1146)
+  %r1147 = call ptr @bs_str_concat(ptr @.str_539, ptr %r1146)
   store ptr %r1147, ptr %r1148
   %r1149 = load i64, ptr %r1136
   %r1150 = call ptr @bs_int_to_str(i64 %r1149)
-  %r1151 = call ptr @bs_str_concat(ptr @.str_531, ptr %r1150)
+  %r1151 = call ptr @bs_str_concat(ptr @.str_540, ptr %r1150)
   store ptr %r1151, ptr %r1152
   %r1153 = load ptr, ptr %r1101
   %r1154 = getelementptr inbounds i8, ptr %r1153, i64 16
@@ -36792,19 +37389,19 @@ m_end_191:
   store i64 %r1519, ptr %r1520
   %r1521 = load i64, ptr %r1499
   %r1522 = call ptr @bs_int_to_str(i64 %r1521)
-  %r1523 = call ptr @bs_str_concat(ptr @.str_532, ptr %r1522)
+  %r1523 = call ptr @bs_str_concat(ptr @.str_541, ptr %r1522)
   store ptr %r1523, ptr %r1524
   %r1525 = load i64, ptr %r1506
   %r1526 = call ptr @bs_int_to_str(i64 %r1525)
-  %r1527 = call ptr @bs_str_concat(ptr @.str_533, ptr %r1526)
+  %r1527 = call ptr @bs_str_concat(ptr @.str_542, ptr %r1526)
   store ptr %r1527, ptr %r1528
   %r1529 = load i64, ptr %r1513
   %r1530 = call ptr @bs_int_to_str(i64 %r1529)
-  %r1531 = call ptr @bs_str_concat(ptr @.str_534, ptr %r1530)
+  %r1531 = call ptr @bs_str_concat(ptr @.str_543, ptr %r1530)
   store ptr %r1531, ptr %r1532
   %r1533 = load i64, ptr %r1520
   %r1534 = call ptr @bs_int_to_str(i64 %r1533)
-  %r1535 = call ptr @bs_str_concat(ptr @.str_535, ptr %r1534)
+  %r1535 = call ptr @bs_str_concat(ptr @.str_544, ptr %r1534)
   store ptr %r1535, ptr %r1536
   %r1537 = load ptr, ptr %r1435
   %r1538 = getelementptr inbounds i8, ptr %r1537, i64 16
@@ -37734,40 +38331,40 @@ entry:
   %r6 = call ptr @bs_list_alloc(i64 0)
   store ptr %r6, ptr %r7
   %r8 = call ptr @bs_map_new()
-  %r9 = call ptr @bs_map_set(ptr %r8, ptr @.str_536, i64 0)
-  %r10 = call ptr @bs_map_set(ptr %r9, ptr @.str_453, i64 1)
-  %r11 = call ptr @bs_map_set(ptr %r10, ptr @.str_454, i64 0)
-  %r12 = call ptr @bs_map_set(ptr %r11, ptr @.str_452, i64 1)
-  %r13 = call ptr @bs_map_set(ptr %r12, ptr @.str_537, i64 0)
-  %r14 = call ptr @bs_map_set(ptr %r13, ptr @.str_538, i64 1)
-  %r15 = call ptr @bs_map_set(ptr %r14, ptr @.str_539, i64 0)
-  %r16 = call ptr @bs_map_set(ptr %r15, ptr @.str_540, i64 1)
+  %r9 = call ptr @bs_map_set(ptr %r8, ptr @.str_545, i64 0)
+  %r10 = call ptr @bs_map_set(ptr %r9, ptr @.str_462, i64 1)
+  %r11 = call ptr @bs_map_set(ptr %r10, ptr @.str_463, i64 0)
+  %r12 = call ptr @bs_map_set(ptr %r11, ptr @.str_461, i64 1)
+  %r13 = call ptr @bs_map_set(ptr %r12, ptr @.str_546, i64 0)
+  %r14 = call ptr @bs_map_set(ptr %r13, ptr @.str_547, i64 1)
+  %r15 = call ptr @bs_map_set(ptr %r14, ptr @.str_548, i64 0)
+  %r16 = call ptr @bs_map_set(ptr %r15, ptr @.str_549, i64 1)
   store ptr %r16, ptr %r17
   %r18 = call ptr @bs_map_new()
-  call void @bs_inc_rc(ptr @.str_541)
-  %r19 = ptrtoint ptr @.str_541 to i64
-  %r20 = call ptr @bs_map_set(ptr %r18, ptr @.str_536, i64 %r19)
-  call void @bs_inc_rc(ptr @.str_541)
-  %r21 = ptrtoint ptr @.str_541 to i64
-  %r22 = call ptr @bs_map_set(ptr %r20, ptr @.str_453, i64 %r21)
-  call void @bs_inc_rc(ptr @.str_542)
-  %r23 = ptrtoint ptr @.str_542 to i64
-  %r24 = call ptr @bs_map_set(ptr %r22, ptr @.str_454, i64 %r23)
-  call void @bs_inc_rc(ptr @.str_542)
-  %r25 = ptrtoint ptr @.str_542 to i64
-  %r26 = call ptr @bs_map_set(ptr %r24, ptr @.str_452, i64 %r25)
-  call void @bs_inc_rc(ptr @.str_541)
-  %r27 = ptrtoint ptr @.str_541 to i64
-  %r28 = call ptr @bs_map_set(ptr %r26, ptr @.str_537, i64 %r27)
-  call void @bs_inc_rc(ptr @.str_541)
-  %r29 = ptrtoint ptr @.str_541 to i64
-  %r30 = call ptr @bs_map_set(ptr %r28, ptr @.str_538, i64 %r29)
-  call void @bs_inc_rc(ptr @.str_542)
-  %r31 = ptrtoint ptr @.str_542 to i64
-  %r32 = call ptr @bs_map_set(ptr %r30, ptr @.str_539, i64 %r31)
-  call void @bs_inc_rc(ptr @.str_542)
-  %r33 = ptrtoint ptr @.str_542 to i64
-  %r34 = call ptr @bs_map_set(ptr %r32, ptr @.str_540, i64 %r33)
+  call void @bs_inc_rc(ptr @.str_550)
+  %r19 = ptrtoint ptr @.str_550 to i64
+  %r20 = call ptr @bs_map_set(ptr %r18, ptr @.str_545, i64 %r19)
+  call void @bs_inc_rc(ptr @.str_550)
+  %r21 = ptrtoint ptr @.str_550 to i64
+  %r22 = call ptr @bs_map_set(ptr %r20, ptr @.str_462, i64 %r21)
+  call void @bs_inc_rc(ptr @.str_551)
+  %r23 = ptrtoint ptr @.str_551 to i64
+  %r24 = call ptr @bs_map_set(ptr %r22, ptr @.str_463, i64 %r23)
+  call void @bs_inc_rc(ptr @.str_551)
+  %r25 = ptrtoint ptr @.str_551 to i64
+  %r26 = call ptr @bs_map_set(ptr %r24, ptr @.str_461, i64 %r25)
+  call void @bs_inc_rc(ptr @.str_550)
+  %r27 = ptrtoint ptr @.str_550 to i64
+  %r28 = call ptr @bs_map_set(ptr %r26, ptr @.str_546, i64 %r27)
+  call void @bs_inc_rc(ptr @.str_550)
+  %r29 = ptrtoint ptr @.str_550 to i64
+  %r30 = call ptr @bs_map_set(ptr %r28, ptr @.str_547, i64 %r29)
+  call void @bs_inc_rc(ptr @.str_551)
+  %r31 = ptrtoint ptr @.str_551 to i64
+  %r32 = call ptr @bs_map_set(ptr %r30, ptr @.str_548, i64 %r31)
+  call void @bs_inc_rc(ptr @.str_551)
+  %r33 = ptrtoint ptr @.str_551 to i64
+  %r34 = call ptr @bs_map_set(ptr %r32, ptr @.str_549, i64 %r33)
   store ptr %r34, ptr %r35
   %r36 = call ptr @bs_map_new()
   store ptr %r36, ptr %r37
@@ -38005,7 +38602,7 @@ sc_rhs_31:
   %r205 = load ptr, ptr %r165
   %r206 = getelementptr inbounds i8, ptr %r205, i64 32
   %r207 = load ptr, ptr %r206
-  %r208 = call i8 @bs_str_eq(ptr %r207, ptr @.str_543)
+  %r208 = call i8 @bs_str_eq(ptr %r207, ptr @.str_552)
   %r209 = icmp ne i8 %r208, 0
   store i1 %r209, ptr %r198
   br label %sc_end_32
@@ -38014,13 +38611,13 @@ sc_end_32:
   store i64 0, ptr %r211
   br i1 %r210, label %if_t_33, label %if_e_34
 if_t_33:
-  %r212 = ptrtoint ptr @.str_544 to i64
+  %r212 = ptrtoint ptr @.str_553 to i64
   store i64 %r212, ptr %r211
   br label %if_x_35
 if_e_34:
   %r213 = load ptr, ptr %r64
-  %r214 = call ptr @bs_str_concat(ptr @.str_545, ptr %r213)
-  %r215 = call ptr @bs_str_concat(ptr %r214, ptr @.str_447)
+  %r214 = call ptr @bs_str_concat(ptr @.str_554, ptr %r213)
+  %r215 = call ptr @bs_str_concat(ptr %r214, ptr @.str_456)
   %r216 = load ptr, ptr %r165
   %r217 = getelementptr inbounds i8, ptr %r216, i64 32
   %r218 = load ptr, ptr %r217
@@ -38093,8 +38690,8 @@ if_t_38:
   %r264 = load ptr, ptr %r165
   %r265 = getelementptr inbounds i8, ptr %r264, i64 32
   %r266 = load ptr, ptr %r265
-  call void @bs_inc_rc(ptr @.str_546)
-  %r267 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r267 = ptrtoint ptr @.str_555 to i64
   %r268 = call ptr @bs_map_set_mut(ptr %r263, ptr %r266, i64 %r267)
   store ptr %r268, ptr %r45
   store i64 0, ptr %r262
@@ -38229,8 +38826,8 @@ if_t_53:
   %r354 = load ptr, ptr %r300
   %r355 = getelementptr inbounds i8, ptr %r354, i64 32
   %r356 = load ptr, ptr %r355
-  call void @bs_inc_rc(ptr @.str_546)
-  %r357 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r357 = ptrtoint ptr @.str_555 to i64
   %r358 = call ptr @bs_map_set_mut(ptr %r353, ptr %r356, i64 %r357)
   store ptr %r358, ptr %r45
   store i64 0, ptr %r352
@@ -38313,7 +38910,7 @@ sc_rhs_63:
   %r403 = load ptr, ptr %r382
   %r404 = getelementptr inbounds i8, ptr %r403, i64 32
   %r405 = load ptr, ptr %r404
-  %r406 = call i8 @bs_str_eq(ptr %r405, ptr @.str_543)
+  %r406 = call i8 @bs_str_eq(ptr %r405, ptr @.str_552)
   %r407 = icmp ne i8 %r406, 0
   store i1 %r407, ptr %r396
   br label %sc_end_64
@@ -38322,13 +38919,13 @@ sc_end_64:
   store i64 0, ptr %r409
   br i1 %r408, label %if_t_65, label %if_e_66
 if_t_65:
-  %r410 = ptrtoint ptr @.str_544 to i64
+  %r410 = ptrtoint ptr @.str_553 to i64
   store i64 %r410, ptr %r409
   br label %if_x_67
 if_e_66:
   %r411 = load ptr, ptr %r368
-  %r412 = call ptr @bs_str_concat(ptr @.str_545, ptr %r411)
-  %r413 = call ptr @bs_str_concat(ptr %r412, ptr @.str_447)
+  %r412 = call ptr @bs_str_concat(ptr @.str_554, ptr %r411)
+  %r413 = call ptr @bs_str_concat(ptr %r412, ptr @.str_456)
   %r414 = load ptr, ptr %r382
   %r415 = getelementptr inbounds i8, ptr %r414, i64 32
   %r416 = load ptr, ptr %r415
@@ -38352,14 +38949,14 @@ if_x_62:
   %r426 = load ptr, ptr %r382
   %r427 = getelementptr inbounds i8, ptr %r426, i64 32
   %r428 = load ptr, ptr %r427
-  call void @bs_inc_rc(ptr @.str_546)
-  %r429 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r429 = ptrtoint ptr @.str_555 to i64
   %r430 = call ptr @bs_map_set_mut(ptr %r425, ptr %r428, i64 %r429)
   store ptr %r430, ptr %r370
   %r431 = load ptr, ptr %r372
   %r432 = load ptr, ptr %r424
-  call void @bs_inc_rc(ptr @.str_546)
-  %r433 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r433 = ptrtoint ptr @.str_555 to i64
   %r434 = call ptr @bs_map_set_mut(ptr %r431, ptr %r432, i64 %r433)
   store ptr %r434, ptr %r372
   %r435 = load ptr, ptr %r37
@@ -38415,8 +39012,8 @@ if_t_70:
   %r472 = load ptr, ptr %r382
   %r473 = getelementptr inbounds i8, ptr %r472, i64 32
   %r474 = load ptr, ptr %r473
-  call void @bs_inc_rc(ptr @.str_546)
-  %r475 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r475 = ptrtoint ptr @.str_555 to i64
   %r476 = call ptr @bs_map_set_mut(ptr %r471, ptr %r474, i64 %r475)
   store ptr %r476, ptr %r45
   store i64 0, ptr %r470
@@ -38527,8 +39124,8 @@ if_t_85:
   store ptr %r548, ptr %r501
   %r549 = load ptr, ptr %r503
   %r550 = load ptr, ptr %r537
-  call void @bs_inc_rc(ptr @.str_546)
-  %r551 = ptrtoint ptr @.str_546 to i64
+  call void @bs_inc_rc(ptr @.str_555)
+  %r551 = ptrtoint ptr @.str_555 to i64
   %r552 = call ptr @bs_map_set_mut(ptr %r549, ptr %r550, i64 %r551)
   store ptr %r552, ptr %r503
   store i64 0, ptr %r544
@@ -38562,7 +39159,7 @@ f_e_79:
   %r562 = getelementptr inbounds i8, ptr %r561, i64 24
   %r563 = load ptr, ptr %r562
   %r564 = load ptr, ptr %r501
-  %r565 = call ptr @bs_list_join(ptr %r564, ptr @.str_547)
+  %r565 = call ptr @bs_list_join(ptr %r564, ptr @.str_556)
   call void @bs_inc_rc(ptr %r565)
   %r566 = ptrtoint ptr %r565 to i64
   %r567 = getelementptr inbounds i64, ptr %r563, i64 0
@@ -38629,7 +39226,7 @@ if_t_98:
   store i64 0, ptr %r613
   br i1 %r612, label %if_t_101, label %if_e_102
 if_t_101:
-  %r614 = ptrtoint ptr @.str_522 to i64
+  %r614 = ptrtoint ptr @.str_531 to i64
   store i64 %r614, ptr %r613
   br label %if_x_103
 if_e_102:
@@ -38720,7 +39317,7 @@ f_e_113:
   store ptr %r668, ptr %r669
   %r670 = load ptr, ptr %r568
   %r671 = load ptr, ptr %r630
-  %r672 = call ptr @bs_str_concat(ptr @.str_548, ptr %r671)
+  %r672 = call ptr @bs_str_concat(ptr @.str_557, ptr %r671)
   %r673 = call ptr @bs_str_concat(ptr %r672, ptr @.str_42)
   %r674 = load ptr, ptr %r601
   %r675 = call ptr @bs_str_concat(ptr %r673, ptr %r674)
@@ -38796,7 +39393,7 @@ f_b_115:
   %r719 = icmp eq i64 %r718, 0
   br i1 %r719, label %coal_fb_118, label %coal_ok_119
 coal_fb_118:
-  store ptr @.str_544, ptr %r720
+  store ptr @.str_553, ptr %r720
   br label %coal_end_120
 coal_ok_119:
   %r721 = getelementptr inbounds i8, ptr %r716, i64 24
@@ -38826,7 +39423,7 @@ sc_end_122:
   store i64 0, ptr %r736
   br i1 %r735, label %if_t_123, label %if_e_124
 if_t_123:
-  %r737 = ptrtoint ptr @.str_522 to i64
+  %r737 = ptrtoint ptr @.str_531 to i64
   store i64 %r737, ptr %r736
   br label %if_x_125
 if_e_124:
@@ -38958,7 +39555,7 @@ f_b_127:
   %r813 = load ptr, ptr %r802
   %r814 = getelementptr inbounds i8, ptr %r813, i64 16
   %r815 = load ptr, ptr %r814
-  %r816 = call ptr @bs_str_concat(ptr @.str_549, ptr %r815)
+  %r816 = call ptr @bs_str_concat(ptr @.str_558, ptr %r815)
   store ptr %r816, ptr %r817
   %r818 = load ptr, ptr %r792
   %r819 = load ptr, ptr %r812
@@ -39073,13 +39670,13 @@ f_e_129:
   br i1 %r903, label %if_t_130, label %if_e_131
 if_t_130:
   %r905 = load ptr, ptr %r745
-  %r906 = call i8 @bs_str_eq(ptr %r905, ptr @.str_522)
+  %r906 = call i8 @bs_str_eq(ptr %r905, ptr @.str_531)
   %r907 = icmp ne i8 %r906, 0
   store i64 0, ptr %r908
   br i1 %r907, label %if_t_133, label %if_e_134
 if_t_133:
   %r909 = load ptr, ptr %r790
-  %r910 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r909, ptr @.str_523)
+  %r910 = call ptr @bs_fn_core_llvm_ir_bs_push_line(ptr %r909, ptr @.str_532)
   store ptr %r910, ptr %r790
   store i64 0, ptr %r908
   br label %if_x_135
@@ -39098,7 +39695,7 @@ if_e_134:
   %r922 = getelementptr inbounds i8, ptr %r921, i64 16
   %r923 = load ptr, ptr %r922
   %r924 = load ptr, ptr %r745
-  %r925 = call ptr @bs_str_concat(ptr @.str_515, ptr %r924)
+  %r925 = call ptr @bs_str_concat(ptr @.str_524, ptr %r924)
   %r926 = call ptr @bs_str_concat(ptr %r925, ptr @.str_40)
   %r927 = load ptr, ptr %r920
   %r928 = getelementptr inbounds i8, ptr %r927, i64 24
@@ -39250,7 +39847,7 @@ f_s_149:
   br label %f_c_147
 f_e_150:
   %r1018 = load ptr, ptr %r981
-  %r1019 = call ptr @bs_list_join(ptr %r1018, ptr @.str_547)
+  %r1019 = call ptr @bs_list_join(ptr %r1018, ptr @.str_556)
   store ptr %r1019, ptr %r1020
   %r1023 = load ptr, ptr %r706
   %r1024 = getelementptr inbounds i8, ptr %r1023, i64 16
@@ -39271,7 +39868,7 @@ sc_end_152:
   br i1 %r1033, label %sc_rhs_153, label %sc_end_154
 sc_rhs_153:
   %r1034 = load ptr, ptr %r725
-  %r1035 = call i8 @bs_str_eq(ptr %r1034, ptr @.str_544)
+  %r1035 = call i8 @bs_str_eq(ptr %r1034, ptr @.str_553)
   %r1036 = icmp ne i8 %r1035, 0
   %r1037 = xor i1 %r1036, true
   store i1 %r1037, ptr %r1021
@@ -39281,7 +39878,7 @@ sc_end_154:
   store i64 0, ptr %r1039
   br i1 %r1038, label %if_t_155, label %if_e_156
 if_t_155:
-  %r1040 = ptrtoint ptr @.str_550 to i64
+  %r1040 = ptrtoint ptr @.str_559 to i64
   store i64 %r1040, ptr %r1039
   br label %if_x_157
 if_e_156:
@@ -39295,7 +39892,7 @@ if_x_157:
   call void @bs_inc_rc(ptr %r1043)
   %r1045 = load ptr, ptr %r696
   %r1046 = load ptr, ptr %r1044
-  %r1047 = call ptr @bs_str_concat(ptr @.str_551, ptr %r1046)
+  %r1047 = call ptr @bs_str_concat(ptr @.str_560, ptr %r1046)
   %r1048 = load ptr, ptr %r745
   %r1049 = call ptr @bs_str_concat(ptr %r1047, ptr %r1048)
   %r1050 = call ptr @bs_str_concat(ptr %r1049, ptr @.str_42)
@@ -39304,10 +39901,10 @@ if_x_157:
   %r1053 = call ptr @bs_str_concat(ptr %r1052, ptr @.str_43)
   %r1054 = load ptr, ptr %r946
   %r1055 = call ptr @bs_str_concat(ptr %r1053, ptr %r1054)
-  %r1056 = call ptr @bs_str_concat(ptr %r1055, ptr @.str_552)
+  %r1056 = call ptr @bs_str_concat(ptr %r1055, ptr @.str_561)
   %r1057 = load ptr, ptr %r1020
   %r1058 = call ptr @bs_str_concat(ptr %r1056, ptr %r1057)
-  %r1059 = call ptr @bs_str_concat(ptr %r1058, ptr @.str_553)
+  %r1059 = call ptr @bs_str_concat(ptr %r1058, ptr @.str_562)
   call void @bs_inc_rc(ptr %r1059)
   %r1060 = ptrtoint ptr %r1059 to i64
   %r1061 = call ptr @bs_list_push(ptr %r1045, i64 %r1060)
@@ -39341,22 +39938,22 @@ f_s_116:
   br label %f_c_114
 f_e_117:
   %r1074 = load ptr, ptr %r568
-  %r1075 = call ptr @bs_list_join(ptr %r1074, ptr @.str_547)
+  %r1075 = call ptr @bs_list_join(ptr %r1074, ptr @.str_556)
   store ptr %r1075, ptr %r1076
   %r1077 = load ptr, ptr %r691
-  %r1078 = call ptr @bs_list_join(ptr %r1077, ptr @.str_547)
+  %r1078 = call ptr @bs_list_join(ptr %r1077, ptr @.str_556)
   store ptr %r1078, ptr %r1079
   %r1080 = load ptr, ptr %r696
-  %r1081 = call ptr @bs_list_join(ptr %r1080, ptr @.str_554)
+  %r1081 = call ptr @bs_list_join(ptr %r1080, ptr @.str_563)
   store ptr %r1081, ptr %r1082
   %r1083 = load ptr, ptr %r1076
-  %r1084 = call ptr @bs_str_concat(ptr %r1083, ptr @.str_554)
+  %r1084 = call ptr @bs_str_concat(ptr %r1083, ptr @.str_563)
   %r1085 = load ptr, ptr %r1079
   %r1086 = call ptr @bs_str_concat(ptr %r1084, ptr %r1085)
-  %r1087 = call ptr @bs_str_concat(ptr %r1086, ptr @.str_554)
+  %r1087 = call ptr @bs_str_concat(ptr %r1086, ptr @.str_563)
   %r1088 = load ptr, ptr %r1082
   %r1089 = call ptr @bs_str_concat(ptr %r1087, ptr %r1088)
-  %r1090 = call ptr @bs_str_concat(ptr %r1089, ptr @.str_547)
+  %r1090 = call ptr @bs_str_concat(ptr %r1089, ptr @.str_556)
   %r1091 = load ptr, ptr %r1082
   %r1092 = icmp ne ptr %r1091, %r1090
   br i1 %r1092, label %arc_d_158, label %arc_s_159

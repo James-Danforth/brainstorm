@@ -122,8 +122,6 @@ declare ptr @bs_sha256(ptr)
 declare ptr @bs_crypto_hmac_sha256(ptr, ptr)
 declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)
 declare ptr @bs_crypto_random_hex(i64)
-declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)
-declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)
 declare ptr @bs_net_listen(i64)
 declare ptr @bs_net_listen_addr(ptr, i64)
 declare ptr @bs_net_accept(i64)
@@ -861,4 +859,357 @@ if_x_29:
 w_e_23:
   %r110 = load i64, ptr %r70
   ret i64 %r110
+}
+
+define double @bs_simd_dot_f64(ptr %arg_a_fb, ptr %arg_b_fb, i64 %arg_a_off, i64 %arg_b_off, i64 %arg_n) {
+entry:
+  %r1 = alloca ptr
+  %r2 = alloca ptr
+  %r3 = alloca i64
+  %r4 = alloca i64
+  %r5 = alloca i64
+  %r6 = alloca i1
+  %r7 = alloca i1
+  %r8 = alloca i1
+  %r9 = alloca i1
+  %r24 = alloca i64
+  %r31 = alloca i64
+  %r36 = alloca i64
+  %r37 = alloca i1
+  %r38 = alloca i1
+  %r39 = alloca i1
+  %r59 = alloca i64
+  %r67 = alloca ptr
+  %r73 = alloca ptr
+  %r74 = alloca double
+  %r75 = alloca i64
+  store ptr %arg_a_fb, ptr %r1
+  store ptr %arg_b_fb, ptr %r2
+  store i64 %arg_a_off, ptr %r3
+  store i64 %arg_b_off, ptr %r4
+  store i64 %arg_n, ptr %r5
+  %r10 = load ptr, ptr %r1
+  %r11 = icmp eq ptr %r10, null
+  store i1 %r11, ptr %r9
+  br i1 %r11, label %sc_end_2, label %sc_rhs_1
+sc_rhs_1:
+  %r12 = load ptr, ptr %r2
+  %r13 = icmp eq ptr %r12, null
+  store i1 %r13, ptr %r9
+  br label %sc_end_2
+sc_end_2:
+  %r14 = load i1, ptr %r9
+  store i1 %r14, ptr %r8
+  br i1 %r14, label %sc_end_4, label %sc_rhs_3
+sc_rhs_3:
+  %r15 = load i64, ptr %r5
+  %r16 = icmp sle i64 %r15, 0
+  store i1 %r16, ptr %r8
+  br label %sc_end_4
+sc_end_4:
+  %r17 = load i1, ptr %r8
+  store i1 %r17, ptr %r7
+  br i1 %r17, label %sc_end_6, label %sc_rhs_5
+sc_rhs_5:
+  %r18 = load i64, ptr %r3
+  %r19 = icmp slt i64 %r18, 0
+  store i1 %r19, ptr %r7
+  br label %sc_end_6
+sc_end_6:
+  %r20 = load i1, ptr %r7
+  store i1 %r20, ptr %r6
+  br i1 %r20, label %sc_end_8, label %sc_rhs_7
+sc_rhs_7:
+  %r21 = load i64, ptr %r4
+  %r22 = icmp slt i64 %r21, 0
+  store i1 %r22, ptr %r6
+  br label %sc_end_8
+sc_end_8:
+  %r23 = load i1, ptr %r6
+  store i64 0, ptr %r24
+  br i1 %r23, label %if_t_9, label %if_e_10
+if_t_9:
+  ret double 0.0
+if_e_10:
+  br label %if_x_11
+if_x_11:
+  %r25 = load i64, ptr %r24
+  %r26 = sitofp i64 %r25 to double
+  %r27 = load ptr, ptr %r1
+  %r28 = getelementptr inbounds i8, ptr %r27, i64 12
+  %r29 = load i32, ptr %r28
+  %r30 = sext i32 %r29 to i64
+  store i64 %r30, ptr %r31
+  %r32 = load ptr, ptr %r2
+  %r33 = getelementptr inbounds i8, ptr %r32, i64 12
+  %r34 = load i32, ptr %r33
+  %r35 = sext i32 %r34 to i64
+  store i64 %r35, ptr %r36
+  %r40 = load i64, ptr %r3
+  %r41 = load i64, ptr %r31
+  %r42 = icmp sgt i64 %r40, %r41
+  store i1 %r42, ptr %r39
+  br i1 %r42, label %sc_end_13, label %sc_rhs_12
+sc_rhs_12:
+  %r43 = load i64, ptr %r5
+  %r44 = load i64, ptr %r31
+  %r45 = load i64, ptr %r3
+  %r46 = sub i64 %r44, %r45
+  %r47 = icmp sgt i64 %r43, %r46
+  store i1 %r47, ptr %r39
+  br label %sc_end_13
+sc_end_13:
+  %r48 = load i1, ptr %r39
+  store i1 %r48, ptr %r38
+  br i1 %r48, label %sc_end_15, label %sc_rhs_14
+sc_rhs_14:
+  %r49 = load i64, ptr %r4
+  %r50 = load i64, ptr %r36
+  %r51 = icmp sgt i64 %r49, %r50
+  store i1 %r51, ptr %r38
+  br label %sc_end_15
+sc_end_15:
+  %r52 = load i1, ptr %r38
+  store i1 %r52, ptr %r37
+  br i1 %r52, label %sc_end_17, label %sc_rhs_16
+sc_rhs_16:
+  %r53 = load i64, ptr %r5
+  %r54 = load i64, ptr %r36
+  %r55 = load i64, ptr %r4
+  %r56 = sub i64 %r54, %r55
+  %r57 = icmp sgt i64 %r53, %r56
+  store i1 %r57, ptr %r37
+  br label %sc_end_17
+sc_end_17:
+  %r58 = load i1, ptr %r37
+  store i64 0, ptr %r59
+  br i1 %r58, label %if_t_18, label %if_e_19
+if_t_18:
+  ret double 0.0
+if_e_19:
+  br label %if_x_20
+if_x_20:
+  %r60 = load i64, ptr %r59
+  %r61 = sitofp i64 %r60 to double
+  %r62 = load ptr, ptr %r1
+  %r63 = load i64, ptr %r3
+  %r64 = mul i64 %r63, 8
+  %r65 = add i64 16, %r64
+  %r66 = getelementptr inbounds i8, ptr %r62, i64 %r65
+  store ptr %r66, ptr %r67
+  %r68 = load ptr, ptr %r2
+  %r69 = load i64, ptr %r4
+  %r70 = mul i64 %r69, 8
+  %r71 = add i64 16, %r70
+  %r72 = getelementptr inbounds i8, ptr %r68, i64 %r71
+  store ptr %r72, ptr %r73
+  store double 0.0, ptr %r74
+  store i64 0, ptr %r75
+  br label %w_c_21
+w_c_21:
+  %r76 = load i64, ptr %r75
+  %r77 = load i64, ptr %r5
+  %r78 = icmp slt i64 %r76, %r77
+  br i1 %r78, label %w_b_22, label %w_e_23
+w_b_22:
+  %r79 = load double, ptr %r74
+  %r80 = load ptr, ptr %r67
+  %r81 = load i64, ptr %r75
+  %r82 = mul i64 %r81, 8
+  %r83 = getelementptr inbounds i8, ptr %r80, i64 %r82
+  %r84 = load double, ptr %r83
+  %r85 = load ptr, ptr %r73
+  %r86 = load i64, ptr %r75
+  %r87 = mul i64 %r86, 8
+  %r88 = getelementptr inbounds i8, ptr %r85, i64 %r87
+  %r89 = load double, ptr %r88
+  %r90 = fmul double %r84, %r89
+  %r91 = fadd double %r79, %r90
+  store double %r91, ptr %r74
+  %r92 = load i64, ptr %r75
+  %r93 = add i64 %r92, 1
+  store i64 %r93, ptr %r75
+  br label %w_c_21
+w_e_23:
+  %r94 = load double, ptr %r74
+  ret double %r94
+}
+
+define double @bs_simd_l2_f64(ptr %arg_a_fb, ptr %arg_b_fb, i64 %arg_a_off, i64 %arg_b_off, i64 %arg_n) {
+entry:
+  %r1 = alloca ptr
+  %r2 = alloca ptr
+  %r3 = alloca i64
+  %r4 = alloca i64
+  %r5 = alloca i64
+  %r6 = alloca i1
+  %r7 = alloca i1
+  %r8 = alloca i1
+  %r9 = alloca i1
+  %r24 = alloca i64
+  %r31 = alloca i64
+  %r36 = alloca i64
+  %r37 = alloca i1
+  %r38 = alloca i1
+  %r39 = alloca i1
+  %r59 = alloca i64
+  %r67 = alloca ptr
+  %r73 = alloca ptr
+  %r74 = alloca double
+  %r75 = alloca i64
+  %r90 = alloca double
+  store ptr %arg_a_fb, ptr %r1
+  store ptr %arg_b_fb, ptr %r2
+  store i64 %arg_a_off, ptr %r3
+  store i64 %arg_b_off, ptr %r4
+  store i64 %arg_n, ptr %r5
+  %r10 = load ptr, ptr %r1
+  %r11 = icmp eq ptr %r10, null
+  store i1 %r11, ptr %r9
+  br i1 %r11, label %sc_end_2, label %sc_rhs_1
+sc_rhs_1:
+  %r12 = load ptr, ptr %r2
+  %r13 = icmp eq ptr %r12, null
+  store i1 %r13, ptr %r9
+  br label %sc_end_2
+sc_end_2:
+  %r14 = load i1, ptr %r9
+  store i1 %r14, ptr %r8
+  br i1 %r14, label %sc_end_4, label %sc_rhs_3
+sc_rhs_3:
+  %r15 = load i64, ptr %r5
+  %r16 = icmp sle i64 %r15, 0
+  store i1 %r16, ptr %r8
+  br label %sc_end_4
+sc_end_4:
+  %r17 = load i1, ptr %r8
+  store i1 %r17, ptr %r7
+  br i1 %r17, label %sc_end_6, label %sc_rhs_5
+sc_rhs_5:
+  %r18 = load i64, ptr %r3
+  %r19 = icmp slt i64 %r18, 0
+  store i1 %r19, ptr %r7
+  br label %sc_end_6
+sc_end_6:
+  %r20 = load i1, ptr %r7
+  store i1 %r20, ptr %r6
+  br i1 %r20, label %sc_end_8, label %sc_rhs_7
+sc_rhs_7:
+  %r21 = load i64, ptr %r4
+  %r22 = icmp slt i64 %r21, 0
+  store i1 %r22, ptr %r6
+  br label %sc_end_8
+sc_end_8:
+  %r23 = load i1, ptr %r6
+  store i64 0, ptr %r24
+  br i1 %r23, label %if_t_9, label %if_e_10
+if_t_9:
+  ret double 0.0
+if_e_10:
+  br label %if_x_11
+if_x_11:
+  %r25 = load i64, ptr %r24
+  %r26 = sitofp i64 %r25 to double
+  %r27 = load ptr, ptr %r1
+  %r28 = getelementptr inbounds i8, ptr %r27, i64 12
+  %r29 = load i32, ptr %r28
+  %r30 = sext i32 %r29 to i64
+  store i64 %r30, ptr %r31
+  %r32 = load ptr, ptr %r2
+  %r33 = getelementptr inbounds i8, ptr %r32, i64 12
+  %r34 = load i32, ptr %r33
+  %r35 = sext i32 %r34 to i64
+  store i64 %r35, ptr %r36
+  %r40 = load i64, ptr %r3
+  %r41 = load i64, ptr %r31
+  %r42 = icmp sgt i64 %r40, %r41
+  store i1 %r42, ptr %r39
+  br i1 %r42, label %sc_end_13, label %sc_rhs_12
+sc_rhs_12:
+  %r43 = load i64, ptr %r5
+  %r44 = load i64, ptr %r31
+  %r45 = load i64, ptr %r3
+  %r46 = sub i64 %r44, %r45
+  %r47 = icmp sgt i64 %r43, %r46
+  store i1 %r47, ptr %r39
+  br label %sc_end_13
+sc_end_13:
+  %r48 = load i1, ptr %r39
+  store i1 %r48, ptr %r38
+  br i1 %r48, label %sc_end_15, label %sc_rhs_14
+sc_rhs_14:
+  %r49 = load i64, ptr %r4
+  %r50 = load i64, ptr %r36
+  %r51 = icmp sgt i64 %r49, %r50
+  store i1 %r51, ptr %r38
+  br label %sc_end_15
+sc_end_15:
+  %r52 = load i1, ptr %r38
+  store i1 %r52, ptr %r37
+  br i1 %r52, label %sc_end_17, label %sc_rhs_16
+sc_rhs_16:
+  %r53 = load i64, ptr %r5
+  %r54 = load i64, ptr %r36
+  %r55 = load i64, ptr %r4
+  %r56 = sub i64 %r54, %r55
+  %r57 = icmp sgt i64 %r53, %r56
+  store i1 %r57, ptr %r37
+  br label %sc_end_17
+sc_end_17:
+  %r58 = load i1, ptr %r37
+  store i64 0, ptr %r59
+  br i1 %r58, label %if_t_18, label %if_e_19
+if_t_18:
+  ret double 0.0
+if_e_19:
+  br label %if_x_20
+if_x_20:
+  %r60 = load i64, ptr %r59
+  %r61 = sitofp i64 %r60 to double
+  %r62 = load ptr, ptr %r1
+  %r63 = load i64, ptr %r3
+  %r64 = mul i64 %r63, 8
+  %r65 = add i64 16, %r64
+  %r66 = getelementptr inbounds i8, ptr %r62, i64 %r65
+  store ptr %r66, ptr %r67
+  %r68 = load ptr, ptr %r2
+  %r69 = load i64, ptr %r4
+  %r70 = mul i64 %r69, 8
+  %r71 = add i64 16, %r70
+  %r72 = getelementptr inbounds i8, ptr %r68, i64 %r71
+  store ptr %r72, ptr %r73
+  store double 0.0, ptr %r74
+  store i64 0, ptr %r75
+  br label %w_c_21
+w_c_21:
+  %r76 = load i64, ptr %r75
+  %r77 = load i64, ptr %r5
+  %r78 = icmp slt i64 %r76, %r77
+  br i1 %r78, label %w_b_22, label %w_e_23
+w_b_22:
+  %r79 = load ptr, ptr %r67
+  %r80 = load i64, ptr %r75
+  %r81 = mul i64 %r80, 8
+  %r82 = getelementptr inbounds i8, ptr %r79, i64 %r81
+  %r83 = load double, ptr %r82
+  %r84 = load ptr, ptr %r73
+  %r85 = load i64, ptr %r75
+  %r86 = mul i64 %r85, 8
+  %r87 = getelementptr inbounds i8, ptr %r84, i64 %r86
+  %r88 = load double, ptr %r87
+  %r89 = fsub double %r83, %r88
+  store double %r89, ptr %r90
+  %r91 = load double, ptr %r74
+  %r92 = load double, ptr %r90
+  %r93 = load double, ptr %r90
+  %r94 = fmul double %r92, %r93
+  %r95 = fadd double %r91, %r94
+  store double %r95, ptr %r74
+  %r96 = load i64, ptr %r75
+  %r97 = add i64 %r96, 1
+  store i64 %r97, ptr %r75
+  br label %w_c_21
+w_e_23:
+  %r98 = load double, ptr %r74
+  ret double %r98
 }
