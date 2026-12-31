@@ -1,0 +1,148 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+fn hex_nib_char(n: int) -> int {
+  if n < 10 { 48 + n } else { 87 + n }
+}
+
+fn hex_nib_val(c: int) -> int {
+  if c >= 48 && c <= 57 {
+    return c - 48
+  }
+  if c >= 97 && c <= 102 {
+    return c - 87
+  }
+  if c >= 65 && c <= 70 {
+    return c - 55
+  }
+  0
+}
+
+export "C" fn bs_bytes_to_hex(b_ptr: RawPtr) -> RawPtr {
+  let mut n = 0
+  if !b_ptr.is_null() {
+    n = b_ptr.offset(12).read_i32()
+  }
+  if n <= 0 {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  if n > 1073741822 {
+    exit(1)
+  }
+  let p = bs_alloc(1, n * 2, n * 2 + 1)
+  let src = b_ptr.offset(16)
+  let dst = p.offset(16)
+  let mut i = 0
+  while i < n {
+    let v = src.offset(i).read_u8()
+    dst.offset(i * 2).write_u8(hex_nib_char(v >> 4))
+    dst.offset(i * 2 + 1).write_u8(hex_nib_char(v & 15))
+    i = i + 1
+  }
+  dst.offset(n * 2).write_u8(0)
+  p
+}
+
+export "C" fn bs_bytes_from_hex(hex_s: RawPtr) -> RawPtr {
+  let mut hlen = 0
+  if !hex_s.is_null() {
+    hlen = hex_s.offset(12).read_i32()
+  }
+  let n = hlen / 2
+  let p = bs_alloc(2, n, n)
+  if n > 0 {
+    let s = hex_s.offset(16)
+    let dst = p.offset(16)
+    let mut i = 0
+    while i < n {
+      let hi = hex_nib_val(s.offset(i * 2).read_u8())
+      let lo = hex_nib_val(s.offset(i * 2 + 1).read_u8())
+      dst.offset(i).write_u8((hi << 4) | lo)
+      i = i + 1
+    }
+  }
+  p
+}
+
+export "C" fn bs_bytes_from_str(s: RawPtr) -> RawPtr {
+  let mut len = 0
+  if !s.is_null() {
+    len = s.offset(12).read_i32()
+  }
+  let p = bs_alloc(2, len, len)
+  if len > 0 {
+    let _ = memcpy(p.offset(16), s.offset(16), len)
+  }
+  p
+}
+
+export "C" fn bs_bytes_slice(b: RawPtr, start_in: int, end_in: int) -> RawPtr {
+  if b.is_null() {
+    return bs_alloc(2, 0, 0)
+  }
+  let len = b.offset(12).read_i32()
+  let start = if start_in < 0 { 0 } else { start_in }
+  let mut end = if end_in > len { len } else { end_in }
+  if end < start {
+    end = start
+  }
+  let n = end - start
+  let out = bs_alloc(2, n, n)
+  if n > 0 {
+    let _ = memcpy(out.offset(16), b.offset(16 + start), n)
+  }
+  out
+}
+
+export "C" fn bs_bytes_append(a: RawPtr, b: RawPtr) -> RawPtr {
+  let mut la = 0
+  if !a.is_null() {
+    la = a.offset(12).read_i32()
+  }
+  let mut lb = 0
+  if !b.is_null() {
+    lb = b.offset(12).read_i32()
+  }
+  let total = la + lb
+  let out = bs_alloc(2, total, total)
+  let dst = out.offset(16)
+  if la > 0 {
+    let _ = memcpy(dst, a.offset(16), la)
+  }
+  if lb > 0 {
+    let _ = memcpy(dst.offset(la), b.offset(16), lb)
+  }
+  out
+}
+
+export "C" fn bs_bytes_read_i32(b: RawPtr, off: int) -> int {
+  if b.is_null() {
+    return 0
+  }
+  let len = b.offset(12).read_i32()
+  if off < 0 || off + 4 > len {
+    return 0
+  }
+  let p = b.offset(16 + off)
+  let u = p.read_u8() | (p.offset(1).read_u8() << 8) | (p.offset(2).read_u8() << 16) | (p.offset(3).read_u8() << 24)
+  if u >= 2147483648 { u - 4294967296 } else { u }
+}
+
+export "C" fn bs_bytes_write_i32(b: RawPtr, off: int, val: int) {
+  if b.is_null() {
+    return
+  }
+  let len = b.offset(12).read_i32()
+  if off < 0 || off + 4 > len {
+    return
+  }
+  let p = b.offset(16 + off)
+  p.write_u8(val & 255)
+  p.offset(1).write_u8((val >> 8) & 255)
+  p.offset(2).write_u8((val >> 16) & 255)
+  p.offset(3).write_u8((val >> 24) & 255)
+}
