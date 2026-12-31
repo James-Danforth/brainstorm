@@ -502,7 +502,8 @@ fn run_clang_obj(clang: str, src_path: str, obj_path: str, opt_flag: str, extra_
 fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
   let mut parts: List<str> = [entry_rel]
   for m in mods {
-    parts = parts.push(m.rel_path)
+    let pure_tag = if m.is_pure { "P" } else { "B" }
+    parts = parts.push("{m.rel_path}:{pure_tag}")
     for td in m.types {
       let nf = td.fields.len()
       parts = parts.push("T:{td.name}:{nf}")
@@ -520,8 +521,12 @@ fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
     }
     for fd in m.fns {
       if fd.is_pub {
-        let np = fd.params.len()
-        parts = parts.push("F:{fd.name}:{np}:{fd.ret_ty}")
+        let mut ptys: List<str> = []
+        for p in fd.params {
+          ptys = ptys.push(p.ty)
+        }
+        let pstr = ptys.join(",")
+        parts = parts.push("F:{fd.name}({pstr}):{fd.ret_ty}")
       }
     }
   }
@@ -915,6 +920,9 @@ fn load_kv_cache(path: str) -> Map<str, str> {
 
 fn save_test_hashes(root: str, files: List<str>) {
   let mut lines: List<str> = []
+  let toml_raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  lines = lines.push("__manifest__=" + Crypto.sha256("{toml_raw}|{lock_raw}").slice(0, 16))
   for f in sort_strs(files) {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     let h = Crypto.sha256(src).slice(0, 16)
@@ -926,11 +934,16 @@ fn save_test_hashes(root: str, files: List<str>) {
 
 fn compute_affected_modules(root: str, files: List<str>) -> Map<str, str> {
   let prev = load_kv_cache(join_path(root, ".brainstorm/test.hashes"))
-  if prev.len() == 0 {
+  let toml_raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  let cur_mh = Crypto.sha256("{toml_raw}|{lock_raw}").slice(0, 16)
+  if prev.len() == 0 || (prev.get("__manifest__") ?? "") != cur_mh {
     let mut all_m: Map<str, str> = Map.new()
     for f in files { all_m = all_m.set(f, "1") }
     return all_m
   }
+  let mut file_set: Map<str, str> = Map.new()
+  for f in files { file_set = file_set.set(f, "1") }
   let mut changed: List<str> = []
   let mut rev_deps: Map<str, List<str>> = Map.new()
   for f in files {
@@ -944,13 +957,18 @@ fn compute_affected_modules(root: str, files: List<str>) -> Map<str, str> {
       if t.starts_with("use ") {
         let rest = t.slice(4, t.len()).trim()
         let brace = rest.index_of(".{")
-        let mod_dot = if brace > 0 {
-          rest.slice(0, brace)
+        let dep_rel = if brace > 0 {
+          rest.slice(0, brace).replace(".", "/") + ".bs"
         } else {
-          let ldot = rest.last_index_of(".")
-          if ldot > 0 { rest.slice(0, ldot) } else { rest }
+          let full_cand = rest.replace(".", "/") + ".bs"
+          if file_set.has(full_cand) {
+            full_cand
+          } else {
+            let ldot = rest.last_index_of(".")
+            let md = if ldot > 0 { rest.slice(0, ldot) } else { rest }
+            md.replace(".", "/") + ".bs"
+          }
         }
-        let dep_rel = mod_dot.replace(".", "/") + ".bs"
         let cur_importers: List<str> = rev_deps.get(dep_rel) ?? []
         rev_deps = rev_deps.set(dep_rel, cur_importers.push(f))
       }
