@@ -2,7 +2,7 @@ boundary allow { Fs, Cli, Proc, Env }
 
 use core.ast.{ModuleAst, ModuleSummary}
 use core.bsc_index.{build_index_bsc, generate_embed_bs, pack_project_bspkg, search_index_bsc, unpack_project_bspkg}
-use core.check.check_modules
+use core.check.{check_modules, check_modules_incremental}
 use core.editor.{ApplyOp, MapFileSpec, auto_imports_for, count_callers, format_bs_source, impact_symbol_report, materialize_map_file, parse_apply_ops, parse_map_sketch, rename_in_source, scaffold_core_bs, scaffold_main_bs, scaffold_toml, show_symbol_report, splice_put, splice_rm}
 use core.full_parser.parse_module_ast
 use core.graph.render_project_map
@@ -502,7 +502,8 @@ fn run_clang_obj(clang: str, src_path: str, obj_path: str, opt_flag: str, extra_
 fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
   let mut parts: List<str> = [entry_rel]
   for m in mods {
-    parts = parts.push(m.rel_path)
+    let pure_tag = if m.is_pure { "P" } else { "B" }
+    parts = parts.push("{m.rel_path}:{pure_tag}")
     for td in m.types {
       let nf = td.fields.len()
       parts = parts.push("T:{td.name}:{nf}")
@@ -520,8 +521,12 @@ fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
     }
     for fd in m.fns {
       if fd.is_pub {
-        let np = fd.params.len()
-        parts = parts.push("F:{fd.name}:{np}:{fd.ret_ty}")
+        let mut ptys: List<str> = []
+        for p in fd.params {
+          ptys = ptys.push(p.ty)
+        }
+        let pstr = ptys.join(",")
+        parts = parts.push("F:{fd.name}({pstr}):{fd.ret_ty}")
       }
     }
   }
@@ -547,6 +552,16 @@ fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_li
   let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
   if lock_raw != "" {
     parts = parts.push(Crypto.sha256(lock_raw).slice(0, 16))
+  }
+  if raw_toml.contains("[dependencies]") {
+    let dm = parse_manifest(raw_toml)
+    for dname in sort_strs(dm.deps.keys()) {
+      let spec = dm.deps.get(dname) ?? ""
+      if spec.starts_with("path:") {
+        let pdir = join_path(root, spec.slice(5, spec.len()))
+        parts = parts.push("pdep:{dname}:" + hash_dep_core(pdir))
+      }
+    }
   }
   let rt_c_path = find_rt_c(root)
   let rt_src = Fs.read_text(rt_c_path) ?? ""
@@ -579,7 +594,7 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   }
   let fp_path = join_path(root, ".brainstorm/{ir_subdir}/build.fp")
   let mut cur_fp = ""
-  if extra_entry_path == "" && !raw_toml.contains("[dependencies]") && Fs.exists(out_bin) {
+  if extra_entry_path == "" && Fs.exists(out_bin) {
     cur_fp = compute_build_fp(root, raw_toml, out_bin, release, is_lib)
     if (Fs.read_text(fp_path) ?? "") == cur_fp {
       let opt_flag = if release { "-O3" } else { "-O0" }
@@ -594,7 +609,7 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   let manifest = parse_manifest(raw_toml)
   let mods = load_asts(root)
   let rc = build_project_with_mods(root, manifest, mods, out_bin, ir_subdir, release, is_lib, as_json, extra_entry_path, extra_entry_src)
-  if rc == 0 && extra_entry_path == "" && !raw_toml.contains("[dependencies]") {
+  if rc == 0 && extra_entry_path == "" {
     if cur_fp == "" {
       cur_fp = compute_build_fp(root, raw_toml, out_bin, release, is_lib)
     }
@@ -873,13 +888,137 @@ fn expr_calls_ident(src: str, name: str) -> bool {
   false
 }
 
-fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
+fn compute_check_fp(root: str, raw_toml: str) -> str {
+  let files = sort_strs(discover_bs_files_in(root, ""))
+  let mut parts: List<str> = [Crypto.sha256(raw_toml).slice(0, 16)]
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  if lock_raw != "" {
+    parts = parts.push(Crypto.sha256(lock_raw).slice(0, 16))
+  }
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    parts = parts.push("{f}:" + Crypto.sha256(src).slice(0, 16))
+  }
+  Crypto.sha256(parts.join("|")).slice(0, 24)
+}
+
+fn load_kv_cache(path: str) -> Map<str, str> {
+  let mut out: Map<str, str> = Map.new()
+  let raw = Fs.read_text(path) ?? ""
+  if raw == "" {
+    return out
+  }
+  for ln in raw.lines() {
+    let t = ln.trim()
+    let sep = t.index_of("=")
+    if sep > 0 {
+      out = out.set(t.slice(0, sep), t.slice(sep + 1, t.len()))
+    }
+  }
+  out
+}
+
+fn save_test_hashes(root: str, files: List<str>) {
+  let mut lines: List<str> = []
+  let toml_raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  lines = lines.push("__manifest__=" + Crypto.sha256("{toml_raw}|{lock_raw}").slice(0, 16))
+  for f in sort_strs(files) {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    let h = Crypto.sha256(src).slice(0, 16)
+    lines = lines.push("{f}={h}")
+  }
+  let _ = Fs.mkdir(join_path(root, ".brainstorm"))
+  let _ = Fs.write_text(join_path(root, ".brainstorm/test.hashes"), lines.join("\n") + "\n")
+}
+
+fn compute_affected_modules(root: str, files: List<str>) -> Map<str, str> {
+  let prev = load_kv_cache(join_path(root, ".brainstorm/test.hashes"))
+  let toml_raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
+  let cur_mh = Crypto.sha256("{toml_raw}|{lock_raw}").slice(0, 16)
+  if prev.len() == 0 || (prev.get("__manifest__") ?? "") != cur_mh {
+    let mut all_m: Map<str, str> = Map.new()
+    for f in files { all_m = all_m.set(f, "1") }
+    return all_m
+  }
+  let mut file_set: Map<str, str> = Map.new()
+  for f in files { file_set = file_set.set(f, "1") }
+  let mut changed: List<str> = []
+  let mut rev_deps: Map<str, List<str>> = Map.new()
+  for f in files {
+    let src = Fs.read_text(join_path(root, f)) ?? ""
+    let h = Crypto.sha256(src).slice(0, 16)
+    if (prev.get(f) ?? "") != h {
+      changed = changed.push(f)
+    }
+    for ln in src.lines() {
+      let t = ln.trim()
+      if t.starts_with("use ") {
+        let rest = t.slice(4, t.len()).trim()
+        let brace = rest.index_of(".{")
+        let dep_rel = if brace > 0 {
+          rest.slice(0, brace).replace(".", "/") + ".bs"
+        } else {
+          let full_cand = rest.replace(".", "/") + ".bs"
+          if file_set.has(full_cand) {
+            full_cand
+          } else {
+            let ldot = rest.last_index_of(".")
+            let md = if ldot > 0 { rest.slice(0, ldot) } else { rest }
+            md.replace(".", "/") + ".bs"
+          }
+        }
+        let cur_importers: List<str> = rev_deps.get(dep_rel) ?? []
+        rev_deps = rev_deps.set(dep_rel, cur_importers.push(f))
+      }
+    }
+  }
+  let mut affected: Map<str, str> = Map.new()
+  let mut queue: List<str> = []
+  for cf in changed {
+    if !affected.has(cf) {
+      affected = affected.set(cf, "1")
+      queue = queue.push(cf)
+    }
+  }
+  let mut qi = 0
+  while qi < queue.len() {
+    let cur = queue[qi]
+    qi = qi + 1
+    let imps: List<str> = rev_deps.get(cur) ?? []
+    for imp in imps {
+      if !affected.has(imp) {
+        affected = affected.set(imp, "1")
+        queue = queue.push(imp)
+      }
+    }
+  }
+  affected
+}
+
+fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: bool) -> int {
   let files = discover_bs_files_in(root, "")
+  let mut affected: Map<str, str> = Map.new()
+  if only_changed {
+    affected = compute_affected_modules(root, files)
+    if affected.len() == 0 {
+      if as_json {
+        Cli.print("{\"ok\":true,\"passed\":0,\"failed\":0,\"cached\":true}")
+      } else {
+        Cli.print("Tests: 0 affected (all cached, 0 failed)")
+      }
+      return 0
+    }
+  }
   let mut all_cases: List<ExampleCase> = []
   let mut all_verifies: List<VerifyBlock> = []
   let mut mod_exports: Map<str, List<str>> = Map.new()
   let mut priv_errs: List<str> = []
   for f in files {
+    if only_changed && !affected.has(f) {
+      continue
+    }
     let src = Fs.read_text(join_path(root, f)) ?? ""
     let cs = extract_examples(f, src)
     let vs = extract_verifies(f, src)
@@ -951,6 +1090,9 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool) -> int {
       let t = out.trim()
       if t != "" {
         Cli.print(t)
+      }
+      if filter_sym == "" {
+        save_test_hashes(root, files)
       }
       return 0
     }
@@ -1037,7 +1179,7 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
     }
     return 1
   }
-  let test_rc = run_native_tests(root, "", as_json)
+  let test_rc = run_native_tests(root, "", as_json, false)
   if test_rc != 0 {
     return test_rc
   }
@@ -1098,7 +1240,7 @@ fn print_help() {
   Cli.print("")
   Cli.print("BUILD, TEST & RUN:")
   Cli.print("  check [--json]         Type, purity, and capability check")
-  Cli.print("  test [--strict]        Run co-located example tests")
+  Cli.print("  test [--strict|--changed] Run co-located example tests (or only affected modules)")
   Cli.print("  build [--release|--lib] Compile native binary (-O3) or C-ABI library")
   Cli.print("  run [--release|--dry-run] Build and execute project")
   Cli.print("")
@@ -1201,6 +1343,7 @@ pub fn main() -> int {
   let mut is_lib = false
   let mut do_apply = false
   let mut strict = false
+  let mut only_changed = false
   let mut do_run = false
   let mut check_only = false
   let mut dry_run = false
@@ -1267,6 +1410,11 @@ pub fn main() -> int {
     }
     if a == "--strict" {
       strict = true
+      i = i + 1
+      continue
+    }
+    if a == "--changed" {
+      only_changed = true
       i = i + 1
       continue
     }
@@ -1495,9 +1643,30 @@ pub fn main() -> int {
 
   if cmd == "check" {
     let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    let fp_path = join_path(root, ".brainstorm/check.fp")
+    let cache_path = join_path(root, ".brainstorm/check.cache")
+    let cur_fp = compute_check_fp(root, raw_toml)
+    if (Fs.read_text(fp_path) ?? "") == cur_fp {
+      let files_cnt = discover_bs_files_in(root, "").len()
+      if as_json {
+        Cli.print("{\"ok\":true,\"checked\":0,\"cached\":{files_cnt},\"diagnostics\":[]}")
+      } else {
+        Cli.print("CHECK OK: {files_cnt} modules (cached, 0 errors)")
+      }
+      return 0
+    }
     let manifest = parse_manifest(raw_toml)
     let asts = load_asts(root)
-    let diags = check_modules(manifest, asts)
+    let iface_h = compute_iface_hash(asts, manifest.entry)
+    let prev_cache = load_kv_cache(cache_path)
+    let mut skip_paths: Map<str, str> = Map.new()
+    for am in asts {
+      let expect_v = "{am.hash}|{iface_h}"
+      if (prev_cache.get(am.rel_path) ?? "") == expect_v {
+        skip_paths = skip_paths.set(am.rel_path, "1")
+      }
+    }
+    let diags = check_modules_incremental(manifest, asts, skip_paths)
     if diags.len() > 0 {
       if as_json {
         Cli.print("{\"ok\":false,\"errors\":{diags.len()}}")
@@ -1508,11 +1677,19 @@ pub fn main() -> int {
       }
       return 1
     }
+    let _ = Fs.mkdir(join_path(root, ".brainstorm"))
+    let _ = Fs.write_text(fp_path, cur_fp)
+    let mut clines: List<str> = []
+    for am in asts {
+      clines = clines.push("{am.rel_path}={am.hash}|{iface_h}")
+    }
+    let _ = Fs.write_text(cache_path, clines.join("\n") + "\n")
     let n = asts.len()
+    let checked_n = n - skip_paths.len()
     if as_json {
-      Cli.print("{\"ok\":true,\"checked\":{n},\"diagnostics\":[]}")
+      Cli.print("{\"ok\":true,\"checked\":{checked_n},\"cached\":{skip_paths.len()},\"diagnostics\":[]}")
     } else {
-      Cli.print("CHECK OK: {n} modules (0 errors)")
+      Cli.print("CHECK OK: {n} modules ({checked_n} checked, {skip_paths.len()} cached, 0 errors)")
     }
     return 0
   }
@@ -1598,7 +1775,7 @@ pub fn main() -> int {
 
   if cmd == "test" {
     let sym = if pos.len() > 1 { pos[1] } else { "" }
-    return run_native_tests(root, sym, as_json)
+    return run_native_tests(root, sym, as_json, only_changed)
   }
 
   if cmd == "build" {
