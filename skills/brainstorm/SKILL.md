@@ -1,39 +1,40 @@
 ---
 name: brainstorm
-description: Write, edit, test, or build Brainstorm (.bs) projects with the brainstorm CLI. Use for Brainstorm source files, brainstorm.toml, and Brainstorm project workflows.
+description: Use to write Brainstorm (.bs) code or run the brainstorm CLI. Activate when creating/editing .bs files, brainstorm.toml, or working in a Brainstorm project.
 ---
 
 # Brainstorm Agent Workflow
 
-Brainstorm is a pure-by-default native LLVM language. Keep `core/` statically pure and declare I/O capabilities in `boundaries/` with `boundary allow { ... }` and in `brainstorm.toml`. Use the `brainstorm` CLI for graph inspection and batch edits.
-
-Find the project directory containing `brainstorm.toml` and pass it explicitly with `--project`. For a new project, use the intended directory. Check `brainstorm --version` if CLI availability is uncertain. If the CLI is missing and the task includes setup, follow the [Brainstorm installation instructions](https://github.com/James-Danforth/brainstorm#install). Direct edits are available when the CLI is unavailable or the task calls for them. Report any checks you could not run.
+Brainstorm is a pure-by-default native LLVM language (`core/` is statically pure; `boundaries/` declares `boundary allow { ... }` capabilities). Always drive edits through the `brainstorm` CLI instead of reading/writing files one by one.
 
 ## Recommended Paths
 
-### 1. New project with a clear module layout
-1. Plan the module graph around shared types, pure `core/*.bs` modules with co-located `example` tests, and a thin `boundaries/main.bs`.
+### 1. Greenfield Project (clear spec, <=12 modules) — Plan & 1-Shot Batch Apply
+1. Plan your module graph: shared types, pure `core/*.bs` modules with co-located `example` tests, and a thin `boundaries/main.bs`.
 2. Omit `use` imports between project modules (`apply` auto-wires them).
-3. Save the `=== file brainstorm.toml ===` and source blocks as a UTF-8 batch file outside the project. Use `apply --file` to pass it to the CLI from any shell. Add `--run` when the task calls for building and executing the program.
+3. Pipe `=== file brainstorm.toml ===` + all `=== file ... ===` blocks into:
+   ```powershell
+   brainstorm --project <dir> apply --strict --run --json
+   ```
+   One command writes all files, auto-wires imports, formats, type-checks, runs `--strict` `example` tests, compiles natively, and executes the binary.
 
-### 2. Project that needs an architecture sketch
-1. Sketch modules, types, signatures, and capabilities with `brainstorm --project "<dir>" map --apply --file "<map-file>" --json`. This validates the graph before generating `todo()` stubs.
-2. Implement functions in batches with `=== put file::sym ===` blocks and `apply --file`. Use strict tests when the batch is ready for full verification.
+### 2. Large or Ambiguous Architecture (15+ modules) — Map-First, Then Put
+1. Sketch modules, types, signatures, and capabilities first with `brainstorm --project <dir> map --apply --json` (validates cycles, purity, capabilities, and types before generating `todo()` stubs).
+2. Implement functions in batches using `=== put file::sym ===` blocks piped to `brainstorm --project <dir> apply --strict --run --json`.
 
-### 3. Existing project
-1. Run `brainstorm --project "<dir>" brief` (returns the map, `[todo]` items, failing test traces, and failing sources) or `brainstorm --project "<dir>" search "<query>"`.
+### 3. Existing Repository — Brief, Target, Patch
+1. Run `brainstorm --project <dir> brief` (returns the map, `[todo]` items, failing test traces, and failing sources) or `brainstorm --project <dir> search <query>`.
 2. Read only the symbols you need via `show <sym>` and `impact <sym>`.
-3. Patch in one batch via `apply --file "<batch-file>" --strict --json` (`=== put file::sym ===`, `=== rename a b ===`, `=== rm sym ===`).
+3. Patch in one batch via `apply --strict --json` (`=== put file::sym ===`, `=== rename a b ===`, `=== rm sym ===`).
 
-### 4. Verify the requested outcome
-- Check the CLI exit status and diagnostics. A successful `apply --strict --run --json` already covers type checking, strict examples, and execution. Review the resulting diff and run any additional checks the task requires.
-- When the CLI reports errors, use its diagnostics to target the next batch.
+### 4. Trust the CLI
+- If `apply --strict --run --json` returns `"ok": true`, **stop and report**. Never re-read files or re-run `check`/`test`/`run` to double-check.
+- Fix all reported diagnostics in one `apply` batch. Never use `--code '...'` or `print()` debugging.
 
 ## Batch `apply` Format
 
-Save this as the batch file:
-
-```text
+```powershell
+@'
 === file brainstorm.toml ===
 [package]
 name = "app"
@@ -58,12 +59,7 @@ pub fn main() -> int {
   Cli.print("n={c.n} score={score(c)}")
   0
 }
-```
-
-Run from your shell with actual paths:
-
-```sh
-brainstorm --project "<dir>" apply --file "<batch-file>" --strict --run --json
+'@ | brainstorm --project <dir> apply --strict --run --json
 ```
 
 ## Syntax Gotchas (Write This | Not)
@@ -81,8 +77,9 @@ brainstorm --project "<dir>" apply --file "<batch-file>" --strict --run --json
 | `\|x\| e` or `x => e`; `a \|> f(b)`; `x?`; `x ?? fb` | `lambda`, `unwrap()` |
 | `Cli.arg(0)` = 1st user arg | `argv[0]` = exe name |
 
-## References
+## References (Skip Unless Needed)
 
-- Read the [API reference](references/api.md) for built-in types, host capabilities, and `std.*` packages.
-- Read the [CLI and manifest reference](references/cli.md) for packaging, dependencies, capabilities beyond `Cli`, and advanced verification.
-- Read the [worked examples](references/examples.md) for larger `map --apply` graphs, web/database servers, or C-ABI libraries.
+**Do NOT read these files for standard `core/` + `Cli` projects** — everything needed for pure modules, records, enums, `example` tests, `Cli.print`, and 1-shot `apply` is above. Only open a reference if your task specifically requires it:
+- **`references/api.md`** — Only when calling `std.*` packages (`std.bsc`, `std.db`, `std.web`, `std.vec`, `std.regex`, `std.crypto`), `Simd`/`Par`/`Json`/`Crypto`/`Math`, `Bytes`/`ByteBuf`/`IntBuf`/`FloatBuf`, or `Fs`/`Http`/`Net`/`Proc`/`Clock`/`Env`.
+- **`references/cli.md`** — Only when using `pack`, `unpack`, `embed`, `build --lib`, `run --dry-run`, or non-CLI `[capabilities]` in `brainstorm.toml`.
+- **`references/examples.md`** — Only when sketching 15+ module `map --apply` graphs, writing a live `std.web` + `std.db` server, or exporting a `--lib` C-ABI library.

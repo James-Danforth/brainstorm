@@ -127,34 +127,7 @@ Outputs `dist/my-lib.dll` (or `.so`) and `dist/my-lib.h`, ready to load via Pyth
 
 ## 6. AI Agent Integration (`skills/brainstorm/SKILL.md`)
 
-The [Brainstorm skill](../skills/brainstorm/SKILL.md) teaches coding agents to inspect project graphs, edit Brainstorm projects in batches, and find CLI and language references. The skill uses the same batch file format in PowerShell and POSIX shells.
-
-### Install the skill for all projects
-
-From a clone of this repository, copy the entire [`skills/brainstorm`](../skills/brainstorm) folder into the user skills directory for your agent. The installed folder should contain both `brainstorm/SKILL.md` and `brainstorm/references/`. Agents that share a directory use the same copy.
-
-| Agent | User skills directory |
-| --- | --- |
-| Codex, Cursor, fx, GitHub Copilot CLI, Muse Code, OpenCode, Kiro CLI 3.7.1+ | `~/.agents/skills/` |
-| Antigravity IDE and CLI | `~/.gemini/config/skills/` |
-| Claude Code | `~/.claude/skills/` |
-| Grok Build | `~/.grok/skills/` |
-| Kiro IDE | `~/.kiro/skills/` |
-| Pi | `~/.pi/agent/skills/` |
-
-Here is a Windows example for the shared user directory. Run it from the repository root:
-
-```powershell
-$skillsDir = Join-Path $env:USERPROFILE '.agents/skills'
-New-Item -ItemType Directory -Force -Path $skillsDir | Out-Null
-Copy-Item -LiteralPath 'skills/brainstorm' -Destination $skillsDir -Recurse -Force
-```
-
-On macOS or Linux, use the corresponding path under your home directory:
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-cp -R skills/brainstorm "$HOME/.agents/skills/"
-```
-
-If your agent uses a custom profile directory, use that profile's skills directory. Start a new agent session to pick up the change. In Codex, type `$` or use `/skills` to find `brainstorm`. Install the [Brainstorm CLI](../README.md#install) on the machine that runs the agent so it can execute the skill's commands.
+Brainstorm ships a token-dense agent skill at [`skills/brainstorm/SKILL.md`](../skills/brainstorm/SKILL.md). Copying it into your agent's skills directory (or prompting your agent with the repo URL) teaches the agent:
+- To use `--file` batch `apply --strict --run --json` instead of slow multi-turn file edits
+- Exact Brainstorm syntax rules (`with`, `+=`, `Enum.Variant`, `Cli.arg(0)`)
+- Every built-in stdlib and `use std.<pkg>.*` signature
