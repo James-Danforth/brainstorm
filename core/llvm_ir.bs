@@ -2069,7 +2069,7 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_json_escape(ptr {p0.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
           }
-          if ns == "Json" && (field == "get_str" || field == "get_int" || field == "get_bool" || field == "get_list") {
+          if ns == "Json" && (field == "get_str" || field == "get_int" || field == "get_bool" || field == "get_list" || field == "get_raw") {
             let a0 = emit_expr(c, args[0])
             let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
             let a1 = emit_expr(p0.ctx, args[1])
@@ -2078,10 +2078,12 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
               "get_str" => "bs_json_get_str"
               "get_int" => "bs_json_get_int"
               "get_bool" => "bs_json_get_bool"
+              "get_raw" => "bs_json_get_raw"
               _ => "bs_json_get_list"
             }
             let rty = match field {
               "get_str" => "Option<str>"
+              "get_raw" => "Option<str>"
               "get_int" => "Option<int>"
               "get_bool" => "Option<bool>"
               _ => "Option<List<str>>"

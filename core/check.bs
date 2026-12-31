@@ -442,6 +442,7 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }
           if ns == "Fs" && method == "read_bytes" { return ExprCheck { ctx: c, ty: "Result<Bytes, str>" } }
+          if ns == "Json" && method == "get_raw" { return ExprCheck { ctx: c, ty: "Option<str>" } }
           if ns == "Math" { return ExprCheck { ctx: c, ty: "float" } }
           let qual = "{ns}.{method}"
           if c.variants.has(qual) {

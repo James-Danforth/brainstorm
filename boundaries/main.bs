@@ -1114,15 +1114,57 @@ fn cmd_init(name: str) -> int {
   0
 }
 
+fn restore_apply(originals: Map<str, Option<Bytes>>) {
+  for path in originals.keys() {
+    let old = originals.get(path) ?? Option.None
+    let restored = match old {
+      Option.Some(bytes) => Fs.write_bytes(path, bytes),
+      Option.None => if Fs.exists(path) { Fs.remove(path) } else { Result.Ok(()) },
+    }
+    match restored {
+      Result.Ok(_) => {},
+      Result.Err(e) => { Cli.print("error restoring {path}: {e}") },
+    }
+  }
+}
+
+fn apply_write(originals: Map<str, Option<Bytes>>, path: str, content: str) -> Result<Map<str, Option<Bytes>>, str> {
+  let mut saved = originals
+  if !saved.has(path) {
+    if Fs.exists(path) {
+      match Fs.read_bytes(path) {
+        Result.Ok(bytes) => { saved = saved.set(path, Option.Some(bytes)) },
+        Result.Err(e) => {
+          restore_apply(saved)
+          return Result.Err("could not back up {path}: {e}")
+        },
+      }
+    } else {
+      saved = saved.set(path, Option.None)
+    }
+  }
+  match Fs.write_text(path, content) {
+    Result.Ok(_) => Result.Ok(saved),
+    Result.Err(e) => {
+      restore_apply(saved)
+      Result.Err("could not write {path}: {e}")
+    },
+  }
+}
+
 fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> int {
   let ops = parse_apply_ops(raw)
   let mut applied = 0
+  let mut originals: Map<str, Option<Bytes>> = Map.new()
   let mut mods = load_summaries(root)
   for op in ops {
     if op.kind == "file" {
       let full = join_path(root, op.target)
       let content = auto_imports_for(op.target, op.body.trim() + "\n", mods)
-      let _ = Fs.write_text(full, content)
+      match apply_write(originals, full, content) {
+        Result.Ok(saved) => { originals = saved },
+        Result.Err(e) => { Cli.print(e); return 1 },
+      }
       applied = applied + 1
       mods = load_summaries(root)
     } else if op.kind == "put" {
@@ -1133,7 +1175,10 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
         let full = join_path(root, fpath)
         let cur = Fs.read_text(full) ?? ""
         let updated = auto_imports_for(fpath, splice_put(cur, sym, op.body), mods)
-        let _ = Fs.write_text(full, updated)
+        match apply_write(originals, full, updated) {
+          Result.Ok(saved) => { originals = saved },
+          Result.Err(e) => { Cli.print(e); return 1 },
+        }
         applied = applied + 1
         mods = load_summaries(root)
       }
@@ -1147,7 +1192,10 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
         let cur = Fs.read_text(full) ?? ""
         let upd = rename_in_source(cur, old_nm, new_nm)
         if upd != cur {
-          let _ = Fs.write_text(full, upd)
+          match apply_write(originals, full, upd) {
+            Result.Ok(saved) => { originals = saved },
+            Result.Err(e) => { Cli.print(e); return 1 },
+          }
         }
       }
       applied = applied + 1
@@ -1159,7 +1207,10 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
         let sym = parts[1].trim()
         let full = join_path(root, fpath)
         let cur = Fs.read_text(full) ?? ""
-        let _ = Fs.write_text(full, splice_rm(cur, sym))
+        match apply_write(originals, full, splice_rm(cur, sym)) {
+          Result.Ok(saved) => { originals = saved },
+          Result.Err(e) => { Cli.print(e); return 1 },
+        }
         applied = applied + 1
         mods = load_summaries(root)
       }
@@ -1170,6 +1221,7 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
   let asts = load_asts(root)
   let diags = check_modules(manifest, asts)
   if diags.len() > 0 {
+    restore_apply(originals)
     if as_json {
       Cli.print("{\"ok\":false,\"applied\":{applied},\"errors\":{diags.len()}}")
     } else {
@@ -1181,12 +1233,14 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
   }
   let test_rc = run_native_tests(root, "", as_json, false)
   if test_rc != 0 {
+    restore_apply(originals)
     return test_rc
   }
   if do_run {
     let out_bin = join_path(root, "dist/{manifest.name}.exe")
     let brc = build_project_with_mods(root, manifest, asts, out_bin, "ir", false, false, false, "", "")
     if brc != 0 {
+      restore_apply(originals)
       return brc
     }
     match Proc.exec(out_bin, []) {
@@ -1200,6 +1254,7 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
         return 0
       }
       Err(e) => {
+        restore_apply(originals)
         Cli.print("run failed: {e}")
         return 1
       }

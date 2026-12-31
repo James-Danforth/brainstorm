@@ -140,7 +140,7 @@ pub fn splice_put(src: str, sym_name: str, new_code: str) -> str {
     out = out.push(new_code.trim())
   }
   let res = out.join("\n")
-  "{res}\n"
+  if res.ends_with("\n") || res == "" { res } else { "{res}\n" }
 }
 
 pub fn splice_rm(src: str, sym_name: str) -> str {
