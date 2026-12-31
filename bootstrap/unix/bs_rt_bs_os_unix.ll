@@ -97,7 +97,6 @@ declare ptr @bs_json_escape(ptr)
 declare void @bs_cli_print(ptr)
 declare ptr @bs_cli_arg(i64)
 declare ptr @bs_cli_args()
-declare ptr @bs_cli_read_stdin()
 declare i64 @bs_clock_now_unix()
 declare ptr @bs_fs_read(ptr)
 declare ptr @bs_fs_mmap(ptr)
@@ -123,7 +122,6 @@ declare ptr @bs_http_request_hdrs(ptr, ptr, ptr, ptr)
 declare ptr @bs_sha256(ptr)
 declare ptr @bs_crypto_hmac_sha256(ptr, ptr)
 declare ptr @bs_crypto_kdf_sha256(ptr, ptr, i64)
-declare ptr @bs_crypto_random_hex(i64)
 declare double @bs_simd_dot_f64(ptr, ptr, i64, i64, i64)
 declare double @bs_simd_l2_f64(ptr, ptr, i64, i64, i64)
 declare ptr @bs_net_listen(i64)
@@ -142,19 +140,29 @@ declare double @llvm.fabs.f64(double)
 declare double @llvm.log.f64(double)
 declare double @llvm.log2.f64(double)
 declare double @llvm.exp.f64(double)
+declare ptr @realloc(ptr, i64)
+declare i64 @read(i32, ptr, i64)
+declare ptr @fopen(ptr, ptr)
+declare i8 @bs_rt_is_dry_run()
+declare i64 @fread(ptr, i64, i64, ptr)
+declare void @free(ptr)
+declare i64 @bs_rt_policy_cli()
+declare void @exit(i32)
 declare i64 @bs_rt_policy_clock()
 declare i8 @bs_rt_policy_fs_write_ok(ptr)
 declare i32 @munmap(ptr, i64)
 declare ptr @malloc(i64)
-declare i8 @bs_rt_is_dry_run()
-declare void @bs_rt_note_denial(ptr, ptr)
 declare i32 @gettimeofday(ptr, ptr)
-declare void @free(ptr)
+declare void @bs_rt_note_denial(ptr, ptr)
+declare i32 @fclose(ptr)
 declare i32 @remove(ptr)
 
 @.str_1 = private constant { i64, i32, i32, [7 x i8] } { i64 -1, i32 1, i32 6, [7 x i8] c"denied\00" }, align 8
 @.str_2 = private constant { i64, i32, i32, [10 x i8] } { i64 -1, i32 1, i32 9, [10 x i8] c"Fs.remove\00" }, align 8
 @.str_3 = private constant { i64, i32, i32, [14 x i8] } { i64 -1, i32 1, i32 13, [14 x i8] c"remove failed\00" }, align 8
+@.str_4 = private constant { i64, i32, i32, [15 x i8] } { i64 -1, i32 1, i32 14, [15 x i8] c"Cli.read_stdin\00" }, align 8
+@.str_5 = private constant { i64, i32, i32, [13 x i8] } { i64 -1, i32 1, i32 12, [13 x i8] c"/dev/urandom\00" }, align 8
+@.str_6 = private constant { i64, i32, i32, [3 x i8] } { i64 -1, i32 1, i32 2, [3 x i8] c"rb\00" }, align 8
 
 define internal ptr @bs_fn_runtime_bs_os_unix_bs_make_err(ptr %arg_msg) {
 entry:
@@ -358,4 +366,307 @@ if_e_7:
 if_x_8:
   %r27 = load i64, ptr %r22
   ret void
+}
+
+define ptr @bs_cli_read_stdin() {
+entry:
+  %r3 = alloca i64
+  %r8 = alloca i64
+  %r9 = alloca i64
+  %r12 = alloca ptr
+  %r15 = alloca i64
+  %r27 = alloca i64
+  %r30 = alloca i64
+  %r38 = alloca i64
+  %r44 = alloca ptr
+  %r47 = alloca i64
+  %r54 = alloca ptr
+  %r1 = call i64 @bs_rt_policy_cli()
+  %r2 = icmp eq i64 %r1, 0
+  store i64 0, ptr %r3
+  br i1 %r2, label %if_t_1, label %if_e_2
+if_t_1:
+  %r4 = getelementptr inbounds i8, ptr @.str_4, i64 16
+  call void @bs_rt_note_denial(ptr %r4, ptr null)
+  %r5 = call ptr @bs_str_new(ptr null, i64 0)
+  ret ptr %r5
+if_e_2:
+  br label %if_x_3
+if_x_3:
+  %r6 = load i64, ptr %r3
+  %r7 = inttoptr i64 %r6 to ptr
+  store i64 4096, ptr %r8
+  store i64 0, ptr %r9
+  %r10 = load i64, ptr %r8
+  %r11 = call ptr @malloc(i64 %r10)
+  store ptr %r11, ptr %r12
+  %r13 = load ptr, ptr %r12
+  %r14 = icmp eq ptr %r13, null
+  store i64 0, ptr %r15
+  br i1 %r14, label %if_t_4, label %if_e_5
+if_t_4:
+  %r16 = call ptr @bs_str_new(ptr null, i64 0)
+  ret ptr %r16
+if_e_5:
+  br label %if_x_6
+if_x_6:
+  %r17 = load i64, ptr %r15
+  %r18 = inttoptr i64 %r17 to ptr
+  br label %w_c_7
+w_c_7:
+  br i1 true, label %w_b_8, label %w_e_9
+w_b_8:
+  %r19 = trunc i64 0 to i32
+  %r20 = load ptr, ptr %r12
+  %r21 = load i64, ptr %r9
+  %r22 = getelementptr inbounds i8, ptr %r20, i64 %r21
+  %r23 = load i64, ptr %r8
+  %r24 = load i64, ptr %r9
+  %r25 = sub i64 %r23, %r24
+  %r26 = call i64 @read(i32 %r19, ptr %r22, i64 %r25)
+  store i64 %r26, ptr %r27
+  %r28 = load i64, ptr %r27
+  %r29 = icmp sle i64 %r28, 0
+  store i64 0, ptr %r30
+  br i1 %r29, label %if_t_10, label %if_e_11
+if_t_10:
+  br label %w_e_9
+if_e_11:
+  br label %if_x_12
+if_x_12:
+  %r31 = load i64, ptr %r30
+  %r32 = load i64, ptr %r9
+  %r33 = load i64, ptr %r27
+  %r34 = add i64 %r32, %r33
+  store i64 %r34, ptr %r9
+  %r35 = load i64, ptr %r9
+  %r36 = load i64, ptr %r8
+  %r37 = icmp eq i64 %r35, %r36
+  store i64 0, ptr %r38
+  br i1 %r37, label %if_t_13, label %if_e_14
+if_t_13:
+  %r39 = load i64, ptr %r8
+  %r40 = mul i64 %r39, 2
+  store i64 %r40, ptr %r8
+  %r41 = load ptr, ptr %r12
+  %r42 = load i64, ptr %r8
+  %r43 = call ptr @realloc(ptr %r41, i64 %r42)
+  store ptr %r43, ptr %r44
+  %r45 = load ptr, ptr %r44
+  %r46 = icmp eq ptr %r45, null
+  store i64 0, ptr %r47
+  br i1 %r46, label %if_t_16, label %if_e_17
+if_t_16:
+  br label %w_e_9
+if_e_17:
+  br label %if_x_18
+if_x_18:
+  %r48 = load i64, ptr %r47
+  %r49 = load ptr, ptr %r44
+  store ptr %r49, ptr %r12
+  store i64 0, ptr %r38
+  br label %if_x_15
+if_e_14:
+  br label %if_x_15
+if_x_15:
+  %r50 = load i64, ptr %r38
+  br label %w_c_7
+w_e_9:
+  %r51 = load ptr, ptr %r12
+  %r52 = load i64, ptr %r9
+  %r53 = call ptr @bs_str_new(ptr %r51, i64 %r52)
+  store ptr %r53, ptr %r54
+  %r55 = load ptr, ptr %r12
+  call void @free(ptr %r55)
+  %r56 = load ptr, ptr %r54
+  ret ptr %r56
+}
+
+define internal i64 @bs_fn_runtime_bs_os_unix_bs_hex_nib(i64 %arg_n) {
+entry:
+  %r1 = alloca i64
+  %r4 = alloca i64
+  store i64 %arg_n, ptr %r1
+  %r2 = load i64, ptr %r1
+  %r3 = icmp slt i64 %r2, 10
+  store i64 0, ptr %r4
+  br i1 %r3, label %if_t_1, label %if_e_2
+if_t_1:
+  %r5 = load i64, ptr %r1
+  %r6 = add i64 48, %r5
+  store i64 %r6, ptr %r4
+  br label %if_x_3
+if_e_2:
+  %r7 = load i64, ptr %r1
+  %r8 = add i64 87, %r7
+  store i64 %r8, ptr %r4
+  br label %if_x_3
+if_x_3:
+  %r9 = load i64, ptr %r4
+  ret i64 %r9
+}
+
+define ptr @bs_crypto_random_hex(i64 %arg_n_in) {
+entry:
+  %r1 = alloca i64
+  %r4 = alloca i64
+  %r10 = alloca i64
+  %r13 = alloca i64
+  %r16 = alloca ptr
+  %r21 = alloca ptr
+  %r22 = alloca i1
+  %r28 = alloca i64
+  %r34 = alloca ptr
+  %r37 = alloca i64
+  %r44 = alloca i64
+  %r47 = alloca i32
+  %r51 = alloca i64
+  %r54 = alloca i64
+  %r63 = alloca i64
+  %r87 = alloca ptr
+  store i64 %arg_n_in, ptr %r1
+  %r2 = load i64, ptr %r1
+  %r3 = icmp sle i64 %r2, 0
+  store i64 0, ptr %r4
+  br i1 %r3, label %if_t_1, label %if_e_2
+if_t_1:
+  %r5 = call ptr @bs_str_new(ptr null, i64 0)
+  ret ptr %r5
+if_e_2:
+  br label %if_x_3
+if_x_3:
+  %r6 = load i64, ptr %r4
+  %r7 = inttoptr i64 %r6 to ptr
+  %r8 = load i64, ptr %r1
+  %r9 = icmp sgt i64 %r8, 1024
+  store i64 0, ptr %r10
+  br i1 %r9, label %if_t_4, label %if_e_5
+if_t_4:
+  store i64 1024, ptr %r10
+  br label %if_x_6
+if_e_5:
+  %r11 = load i64, ptr %r1
+  store i64 %r11, ptr %r10
+  br label %if_x_6
+if_x_6:
+  %r12 = load i64, ptr %r10
+  store i64 %r12, ptr %r13
+  %r14 = load i64, ptr %r13
+  %r15 = call ptr @malloc(i64 %r14)
+  store ptr %r15, ptr %r16
+  %r17 = load i64, ptr %r13
+  %r18 = mul i64 %r17, 2
+  %r19 = add i64 %r18, 1
+  %r20 = call ptr @malloc(i64 %r19)
+  store ptr %r20, ptr %r21
+  %r23 = load ptr, ptr %r16
+  %r24 = icmp eq ptr %r23, null
+  store i1 %r24, ptr %r22
+  br i1 %r24, label %sc_end_8, label %sc_rhs_7
+sc_rhs_7:
+  %r25 = load ptr, ptr %r21
+  %r26 = icmp eq ptr %r25, null
+  store i1 %r26, ptr %r22
+  br label %sc_end_8
+sc_end_8:
+  %r27 = load i1, ptr %r22
+  store i64 0, ptr %r28
+  br i1 %r27, label %if_t_9, label %if_e_10
+if_t_9:
+  %r29 = trunc i64 1 to i32
+  call void @exit(i32 %r29)
+  store i64 0, ptr %r28
+  br label %if_x_11
+if_e_10:
+  br label %if_x_11
+if_x_11:
+  %r30 = load i64, ptr %r28
+  %r31 = getelementptr inbounds i8, ptr @.str_5, i64 16
+  %r32 = getelementptr inbounds i8, ptr @.str_6, i64 16
+  %r33 = call ptr @fopen(ptr %r31, ptr %r32)
+  store ptr %r33, ptr %r34
+  %r35 = load ptr, ptr %r34
+  %r36 = icmp eq ptr %r35, null
+  store i64 0, ptr %r37
+  br i1 %r36, label %if_t_12, label %if_e_13
+if_t_12:
+  %r38 = trunc i64 1 to i32
+  call void @exit(i32 %r38)
+  store i64 0, ptr %r37
+  br label %if_x_14
+if_e_13:
+  br label %if_x_14
+if_x_14:
+  %r39 = load i64, ptr %r37
+  %r40 = load ptr, ptr %r16
+  %r41 = load i64, ptr %r13
+  %r42 = load ptr, ptr %r34
+  %r43 = call i64 @fread(ptr %r40, i64 1, i64 %r41, ptr %r42)
+  store i64 %r43, ptr %r44
+  %r45 = load ptr, ptr %r34
+  %r46 = call i32 @fclose(ptr %r45)
+  store i32 %r46, ptr %r47
+  %r48 = load i64, ptr %r44
+  %r49 = load i64, ptr %r13
+  %r50 = icmp ne i64 %r48, %r49
+  store i64 0, ptr %r51
+  br i1 %r50, label %if_t_15, label %if_e_16
+if_t_15:
+  %r52 = trunc i64 1 to i32
+  call void @exit(i32 %r52)
+  store i64 0, ptr %r51
+  br label %if_x_17
+if_e_16:
+  br label %if_x_17
+if_x_17:
+  %r53 = load i64, ptr %r51
+  store i64 0, ptr %r54
+  br label %w_c_18
+w_c_18:
+  %r55 = load i64, ptr %r54
+  %r56 = load i64, ptr %r13
+  %r57 = icmp slt i64 %r55, %r56
+  br i1 %r57, label %w_b_19, label %w_e_20
+w_b_19:
+  %r58 = load ptr, ptr %r16
+  %r59 = load i64, ptr %r54
+  %r60 = getelementptr inbounds i8, ptr %r58, i64 %r59
+  %r61 = load i8, ptr %r60
+  %r62 = zext i8 %r61 to i64
+  store i64 %r62, ptr %r63
+  %r64 = load ptr, ptr %r21
+  %r65 = load i64, ptr %r54
+  %r66 = mul i64 %r65, 2
+  %r67 = getelementptr inbounds i8, ptr %r64, i64 %r66
+  %r68 = load i64, ptr %r63
+  %r69 = ashr i64 %r68, 4
+  %r70 = call i64 @bs_fn_runtime_bs_os_unix_bs_hex_nib(i64 %r69)
+  %r71 = trunc i64 %r70 to i8
+  store i8 %r71, ptr %r67
+  %r72 = load ptr, ptr %r21
+  %r73 = load i64, ptr %r54
+  %r74 = mul i64 %r73, 2
+  %r75 = add i64 %r74, 1
+  %r76 = getelementptr inbounds i8, ptr %r72, i64 %r75
+  %r77 = load i64, ptr %r63
+  %r78 = and i64 %r77, 15
+  %r79 = call i64 @bs_fn_runtime_bs_os_unix_bs_hex_nib(i64 %r78)
+  %r80 = trunc i64 %r79 to i8
+  store i8 %r80, ptr %r76
+  %r81 = load i64, ptr %r54
+  %r82 = add i64 %r81, 1
+  store i64 %r82, ptr %r54
+  br label %w_c_18
+w_e_20:
+  %r83 = load ptr, ptr %r21
+  %r84 = load i64, ptr %r13
+  %r85 = mul i64 %r84, 2
+  %r86 = call ptr @bs_str_new(ptr %r83, i64 %r85)
+  store ptr %r86, ptr %r87
+  %r88 = load ptr, ptr %r16
+  call void @free(ptr %r88)
+  %r89 = load ptr, ptr %r21
+  call void @free(ptr %r89)
+  %r90 = load ptr, ptr %r87
+  ret ptr %r90
 }

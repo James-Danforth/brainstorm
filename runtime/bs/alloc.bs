@@ -1,0 +1,177 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_rt_tls_state() -> RawPtr
+extern "C" fn bs_rt_empty_str() -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn calloc(n: int, sz: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn memset(dst: RawPtr, v: i32, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+fn arena_new_chunk(min_bytes: int) -> RawPtr {
+  let mut cap = 65536
+  if min_bytes > cap {
+    cap = (min_bytes + 4095) & -4096
+  }
+  let c = malloc(24 + cap)
+  if c.is_null() {
+    exit(1)
+  }
+  c.offset(0).write_ptr(RawPtr.null())
+  c.offset(8).write_i64(cap)
+  c.offset(16).write_i64(0)
+  c
+}
+
+fn kind_arena_safe(kind: int) -> bool {
+  kind == 1 || kind == 2 || kind == 3 || kind == 4 || kind == 6 || kind == 7 || kind == 12 || kind == 13
+}
+
+fn arena_alloc_bytes(tls: RawPtr, total: int, zero_fill: bool) -> RawPtr {
+  let aligned = (total + 7) & -8
+  let mut cur = tls.offset(16).read_ptr()
+  if cur.is_null() || cur.offset(16).read_i64() + aligned > cur.offset(8).read_i64() {
+    let nc = arena_new_chunk(aligned)
+    if !cur.is_null() {
+      cur.offset(0).write_ptr(nc)
+    } else {
+      tls.offset(8).write_ptr(nc)
+    }
+    tls.offset(16).write_ptr(nc)
+    cur = nc
+  }
+  let used = cur.offset(16).read_i64()
+  let p = cur.offset(24 + used)
+  cur.offset(16).write_i64(used + aligned)
+  tls.offset(24).write_i64(tls.offset(24).read_i64() + aligned)
+  if zero_fill && total > 0 {
+    let _ = memset(p, 0, total)
+  }
+  p
+}
+
+export "C" fn bs_arena_begin() {
+  let tls = bs_rt_tls_state()
+  let depth = tls.offset(0).read_i64() + 1
+  tls.offset(0).write_i64(depth)
+  if depth == 1 && tls.offset(8).read_ptr().is_null() {
+    let c = arena_new_chunk(65536)
+    tls.offset(8).write_ptr(c)
+    tls.offset(16).write_ptr(c)
+  }
+}
+
+export "C" fn bs_arena_end() {
+  let tls = bs_rt_tls_state()
+  let depth = tls.offset(0).read_i64()
+  if depth <= 0 {
+    return
+  }
+  let ndepth = depth - 1
+  tls.offset(0).write_i64(ndepth)
+  let head = tls.offset(8).read_ptr()
+  if ndepth == 0 && !head.is_null() {
+    let mut extra = head.offset(0).read_ptr()
+    while !extra.is_null() {
+      let nxt = extra.offset(0).read_ptr()
+      free(extra)
+      extra = nxt
+    }
+    head.offset(0).write_ptr(RawPtr.null())
+    head.offset(16).write_i64(0)
+    tls.offset(16).write_ptr(head)
+    tls.offset(24).write_i64(0)
+  }
+}
+
+export "C" fn bs_arena_used() -> int {
+  bs_rt_tls_state().offset(24).read_i64()
+}
+
+export "C" fn bs_rt_alloc_raw(kind: i32, meta: i32, payload_bytes: int) -> RawPtr {
+  let k: int = kind
+  let pay = if payload_bytes > 0 { payload_bytes } else { 0 }
+  let total = 16 + pay
+  let tls = bs_rt_tls_state()
+  if tls.offset(0).read_i64() > 0 && kind_arena_safe(k) {
+    let hdr = arena_alloc_bytes(tls, total, false)
+    hdr.write_i64(-2)
+    hdr.offset(8).write_i32(k)
+    hdr.offset(12).write_i32(meta)
+    return hdr
+  }
+  let hdr = malloc(total)
+  if hdr.is_null() {
+    exit(1)
+  }
+  hdr.write_i64(1)
+  hdr.offset(8).write_i32(k)
+  hdr.offset(12).write_i32(meta)
+  hdr
+}
+
+export "C" fn bs_alloc(kind: i32, meta: i32, payload_bytes: int) -> RawPtr {
+  let k: int = kind
+  let pay = if payload_bytes > 0 { payload_bytes } else { 0 }
+  let total = 16 + pay
+  let tls = bs_rt_tls_state()
+  if tls.offset(0).read_i64() > 0 && kind_arena_safe(k) {
+    let hdr = arena_alloc_bytes(tls, total, true)
+    hdr.write_i64(-2)
+    hdr.offset(8).write_i32(k)
+    hdr.offset(12).write_i32(meta)
+    return hdr
+  }
+  let hdr = calloc(1, total)
+  if hdr.is_null() {
+    exit(1)
+  }
+  hdr.write_i64(1)
+  hdr.offset(8).write_i32(k)
+  hdr.offset(12).write_i32(meta)
+  hdr
+}
+
+export "C" fn bs_enum_pool_push(p: RawPtr) -> i8 {
+  let tls = bs_rt_tls_state()
+  let top = tls.offset(32).read_i64()
+  if top < 256 {
+    tls.offset(40 + top * 8).write_ptr(p)
+    tls.offset(32).write_i64(top + 1)
+    return 1
+  }
+  0
+}
+
+export "C" fn bs_enum_new(tag: int, payload0: int) -> RawPtr {
+  let tls = bs_rt_tls_state()
+  let top = tls.offset(32).read_i64()
+  let p = if top > 0 {
+    let ntop = top - 1
+    tls.offset(32).write_i64(ntop)
+    let slot = tls.offset(40 + ntop * 8).read_ptr()
+    slot.write_i64(1)
+    slot.offset(8).write_i32(12)
+    slot.offset(12).write_i32(tag)
+    slot
+  } else {
+    bs_rt_alloc_raw(12, tag, 16)
+  }
+  p.offset(16).write_i64(tag)
+  p.offset(24).write_i64(payload0)
+  p
+}
+
+export "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr {
+  if len <= 0 {
+    return bs_rt_empty_str()
+  }
+  let p = bs_rt_alloc_raw(1, len, len + 1)
+  let dst = p.offset(16)
+  if !data.is_null() {
+    let _ = memcpy(dst, data, len)
+  }
+  dst.offset(len).write_u8(0)
+  p
+}

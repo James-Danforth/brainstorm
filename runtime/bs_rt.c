@@ -81,84 +81,18 @@ extern char** environ;
 #define BS_TLS __thread
 #endif
 
-#define BS_ENUM_POOL_MAX 256
-static BS_TLS void* g_enum_pool[BS_ENUM_POOL_MAX];
-static BS_TLS int g_enum_pool_top = 0;
+// ---- Thread-Local State for runtime/bs/alloc.bs (arena + enum slab pool) ----
+typedef struct {
+    int64_t arena_depth;
+    void*   arena_head;
+    void*   arena_cur;
+    int64_t arena_total_used;
+    int64_t enum_pool_top;
+    void*   enum_pool[256];
+} BsTlsState;
 
-// ---- Thread-Local Scoped Bump-Pointer Arena (`Arena.begin` / `Arena.end`) ----
-#define BS_ARENA_SLAB_SIZE (64 * 1024)
-typedef struct BsArenaChunk {
-    struct BsArenaChunk* next;
-    size_t cap;
-    size_t used;
-    uint8_t data[1];
-} BsArenaChunk;
-
-static BS_TLS int g_arena_depth = 0;
-static BS_TLS BsArenaChunk* g_arena_head = NULL;
-static BS_TLS BsArenaChunk* g_arena_cur = NULL;
-static BS_TLS int64_t g_arena_total_used = 0;
-
-static BsArenaChunk* arena_new_chunk(size_t min_bytes) {
-    size_t cap = BS_ARENA_SLAB_SIZE;
-    if (min_bytes > cap) cap = (min_bytes + 4095) & ~(size_t)4095;
-    BsArenaChunk* c = (BsArenaChunk*)malloc(sizeof(BsArenaChunk) + cap);
-    if (!c) { fprintf(stderr, "[brainstorm] arena oom\n"); exit(1); }
-    c->next = NULL;
-    c->cap = cap;
-    c->used = 0;
-    return c;
-}
-
-static inline int bs_kind_arena_safe(uint32_t kind) {
-    return kind == BS_KIND_STR || kind == BS_KIND_BYTES || kind == BS_KIND_INTBUF ||
-           kind == BS_KIND_FLOATBUF || kind == BS_KIND_RECORD || kind == BS_KIND_ENUM ||
-           kind == BS_KIND_ENUM2 || kind == BS_KIND_BITSET;
-}
-
-static void* arena_alloc_bytes(size_t total, int zero_fill) {
-    size_t aligned = (total + 7) & ~(size_t)7;
-    if (!g_arena_cur || g_arena_cur->used + aligned > g_arena_cur->cap) {
-        BsArenaChunk* nc = arena_new_chunk(aligned);
-        if (g_arena_cur) g_arena_cur->next = nc;
-        else g_arena_head = nc;
-        g_arena_cur = nc;
-    }
-    void* p = (void*)(g_arena_cur->data + g_arena_cur->used);
-    g_arena_cur->used += aligned;
-    g_arena_total_used += (int64_t)aligned;
-    if (zero_fill) memset(p, 0, total);
-    return p;
-}
-
-void bs_arena_begin(void) {
-    g_arena_depth += 1;
-    if (g_arena_depth == 1 && !g_arena_head) {
-        g_arena_head = arena_new_chunk(BS_ARENA_SLAB_SIZE);
-        g_arena_cur = g_arena_head;
-    }
-}
-
-void bs_arena_end(void) {
-    if (g_arena_depth <= 0) return;
-    g_arena_depth -= 1;
-    if (g_arena_depth == 0 && g_arena_head) {
-        BsArenaChunk* extra = g_arena_head->next;
-        while (extra) {
-            BsArenaChunk* nxt = extra->next;
-            free(extra);
-            extra = nxt;
-        }
-        g_arena_head->next = NULL;
-        g_arena_head->used = 0;
-        g_arena_cur = g_arena_head;
-        g_arena_total_used = 0;
-    }
-}
-
-int64_t bs_arena_used(void) {
-    return g_arena_total_used;
-}
+static BS_TLS BsTlsState g_tls_state;
+void* bs_rt_tls_state(void) { return (void*)&g_tls_state; }
 
 typedef struct {
     int64_t  rc;    // >= 1 heap, -1 immortal static literal
@@ -189,98 +123,24 @@ static char** g_argv = NULL;
 static int g_dry_run = 0;
 static int g_security_denials = 0;
 
-// ---- Perceus ARC Core ----
+// Allocator, Arena, Enum Pool, String New & Perceus ARC are implemented in runtime/bs/{alloc,arc}.bs
+extern void* bs_rt_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_bytes);
+extern void* bs_alloc(uint32_t kind, uint32_t meta, int64_t payload_bytes);
+extern void  bs_inc_rc(void* ptr);
+extern void  bs_dec_rc(void* ptr);
+extern void* bs_enum_new(int64_t tag, int64_t payload0);
+extern void* bs_str_new(const char* data, int64_t len);
 static inline void* bs_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_bytes) {
-    size_t total = sizeof(BsHeader) + (size_t)(payload_bytes > 0 ? payload_bytes : 0);
-    if (g_arena_depth > 0 && bs_kind_arena_safe(kind)) {
-        BsHeader* hdr = (BsHeader*)arena_alloc_bytes(total, 0);
-        hdr->rc = -2;
-        hdr->kind = kind;
-        hdr->meta = meta;
-        return (void*)hdr;
-    }
-    BsHeader* hdr = (BsHeader*)malloc(total);
-    if (!hdr) {
-        fprintf(stderr, "[brainstorm] out of memory\n");
-        exit(1);
-    }
-    hdr->rc = 1;
-    hdr->kind = kind;
-    hdr->meta = meta;
-    return (void*)hdr;
+    return bs_rt_alloc_raw(kind, meta, payload_bytes);
 }
 
-void* bs_alloc(uint32_t kind, uint32_t meta, int64_t payload_bytes) {
-    size_t total = sizeof(BsHeader) + (size_t)(payload_bytes > 0 ? payload_bytes : 0);
-    if (g_arena_depth > 0 && bs_kind_arena_safe(kind)) {
-        BsHeader* hdr = (BsHeader*)arena_alloc_bytes(total, 1);
-        hdr->rc = -2;
-        hdr->kind = kind;
-        hdr->meta = meta;
-        return (void*)hdr;
-    }
-    BsHeader* hdr = (BsHeader*)calloc(1, total);
-    if (!hdr) {
-        fprintf(stderr, "[brainstorm] out of memory\n");
-        exit(1);
-    }
-    hdr->rc = 1;
-    hdr->kind = kind;
-    hdr->meta = meta;
-    return (void*)hdr;
-}
-
-// Perceus ARC (bs_inc_rc, bs_dec_rc, bs_assign_dec, bs_is_unique, bs_record_reuse) is implemented in runtime/bs/arc.bs using LLVM atomicrmw
-extern void bs_inc_rc(void* ptr);
-extern void bs_dec_rc(void* ptr);
-
-int8_t bs_enum_pool_push(void* p) {
-    if (g_enum_pool_top < BS_ENUM_POOL_MAX) {
-        g_enum_pool[g_enum_pool_top++] = p;
-        return 1;
-    }
-    return 0;
-}
-
-// bs_mmap_unmap is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
-
-// ---- String Core (BsHeader + NUL-terminated UTF-8 bytes) ----
 typedef struct {
     BsHeader hdr;
     char data[8];
 } BsStaticStr;
 
 static BsStaticStr BS_EMPTY_STR = { { -1, BS_KIND_STR, 0 }, "" };
-static BsStaticStr BS_ASCII_CHARS[128];
-static int g_ascii_init = 0;
-
-static void bs_init_ascii_chars(void) {
-    for (int i = 0; i < 128; i++) {
-        BS_ASCII_CHARS[i].hdr.rc = -1;
-        BS_ASCII_CHARS[i].hdr.kind = BS_KIND_STR;
-        BS_ASCII_CHARS[i].hdr.meta = 1;
-        BS_ASCII_CHARS[i].data[0] = (char)i;
-        BS_ASCII_CHARS[i].data[1] = '\0';
-    }
-    g_ascii_init = 1;
-}
-
-static inline void* bs_str_alloc_len(int64_t len) {
-    return bs_alloc_raw(BS_KIND_STR, (uint32_t)len, len + 1);
-}
-
-void* bs_str_new(const char* data, int64_t len) {
-    if (len <= 0) return (void*)&BS_EMPTY_STR;
-    if (len == 1 && data && (unsigned char)data[0] < 128) {
-        if (!g_ascii_init) bs_init_ascii_chars();
-        return (void*)&BS_ASCII_CHARS[(unsigned char)data[0]];
-    }
-    void* p = bs_str_alloc_len(len);
-    char* dst = (char*)p + sizeof(BsHeader);
-    if (data) memcpy(dst, data, (size_t)len);
-    dst[len] = '\0';
-    return p;
-}
+void* bs_rt_empty_str(void) { return (void*)&BS_EMPTY_STR; }
 
 static const char* bs_str_cstr(void* p, int64_t* out_len) {
     if (!p) {
@@ -292,32 +152,10 @@ static const char* bs_str_cstr(void* p, int64_t* out_len) {
     return (const char*)(hdr + 1);
 }
 
-// bs_str_{concat,eq,len,trim,upper,lower,contains,starts_with,ends_with,slice,replace}, bs_int_to_str are implemented in runtime/bs/str.bs
-
-// bs_bool_to_str is implemented in runtime/bs/str.bs
-
 void* bs_float_to_str(double v) {
     char buf[64];
     int n = snprintf(buf, sizeof(buf), "%g", v);
     return bs_str_new(buf, n);
-}
-
-// ---- Enum / Option / Result helper (tag in header.meta, payload at offset 16, TLS slab-pooled) ----
-void* bs_enum_new(int64_t tag, int64_t payload0) {
-    void* p;
-    if (g_enum_pool_top > 0) {
-        p = g_enum_pool[--g_enum_pool_top];
-        BsHeader* hdr = (BsHeader*)p;
-        hdr->rc = 1;
-        hdr->kind = BS_KIND_ENUM2;
-        hdr->meta = (uint32_t)tag;
-    } else {
-        p = bs_alloc_raw(BS_KIND_ENUM2, (uint32_t)tag, 16);
-    }
-    int64_t* body = (int64_t*)((char*)p + sizeof(BsHeader));
-    body[0] = tag;
-    body[1] = payload0;
-    return p;
 }
 
 // bs_str_to_int is implemented in runtime/bs/str.bs
@@ -344,8 +182,7 @@ extern int32_t bs_path_allowed(const char* path, const char* const* globs, int64
 static inline int glob_match(const char* pat, const char* str) { return (int)bs_glob_match(pat, str); }
 static inline int path_allowed(const char* path, const char* const* globs, int64_t count) { return (int)bs_path_allowed(path, globs, count); }
 
-// ---- Bridge accessors for runtime/bs/io.bs (removed in Phase 5) ----
-void* bs_rt_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_bytes) { return bs_alloc_raw(kind, meta, payload_bytes); }
+// ---- Bridge accessors for runtime/bs/{io,os_*}.bs ----
 int64_t bs_rt_policy_cli(void) { return BS_POLICY_CLI; }
 int64_t bs_rt_policy_clock(void) { return BS_POLICY_CLOCK; }
 int8_t bs_rt_policy_fs_read_ok(const char* p) { return (int8_t)path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN); }
@@ -368,31 +205,7 @@ void bs_rt_note_denial(const char* op, const char* arg) {
 
 // bs_todo, bs_cli_{print,arg,args}, bs_clock_now_unix, bs_env_get, bs_pkg_version, bs_fs_{read,write,append,read_bytes,write_bytes,exists} are implemented in runtime/bs/io.bs
 
-void* bs_cli_read_stdin(void) {
-    if (!BS_POLICY_CLI) {
-        fprintf(stderr, "[SECURITY DENIED] Cli.read_stdin denied by brainstorm.toml\n");
-        g_security_denials++;
-        return bs_str_new("", 0);
-    }
-    size_t cap = 4096, len = 0;
-    char* buf = (char*)malloc(cap);
-    if (!buf) return bs_str_new("", 0);
-    size_t n;
-    while ((n = fread(buf + len, 1, cap - len, stdin)) > 0) {
-        len += n;
-        if (len == cap) {
-            cap *= 2;
-            char* nb = (char*)realloc(buf, cap);
-            if (!nb) break;
-            buf = nb;
-        }
-    }
-    void* s = bs_str_new(buf, (int64_t)len);
-    free(buf);
-    return s;
-}
-
-// bs_clock_now_ms is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
+// bs_cli_read_stdin and bs_clock_now_ms are implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
 // ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
 void* bs_fs_mmap(void* path_s) {
@@ -1341,36 +1154,7 @@ void* bs_par_run_workers(int64_t n_workers, void* ctx, int64_t (*fn)(int64_t, in
 
 // bs_crypto_hmac_sha256 and bs_crypto_kdf_sha256 are implemented in runtime/bs/crypto.bs
 
-void* bs_crypto_random_hex(int64_t n_bytes) {
-    if (n_bytes <= 0) return bs_str_new("", 0);
-    if (n_bytes > 1024) n_bytes = 1024;
-    uint8_t raw[1024];
-#ifdef _WIN32
-    typedef BOOLEAN (WINAPI *RtlGenRandomFn)(PVOID, ULONG);
-    static RtlGenRandomFn rtl_rand = NULL;
-    if (!rtl_rand) {
-        HMODULE adv = LoadLibraryA("advapi32.dll");
-        if (adv) rtl_rand = (RtlGenRandomFn)(uintptr_t)GetProcAddress(adv, "SystemFunction036");
-    }
-    if (!rtl_rand || !rtl_rand(raw, (ULONG)n_bytes)) {
-        fprintf(stderr, "[brainstorm] OS CSPRNG failed\n");
-        exit(1);
-    }
-#else
-    FILE* ur = fopen("/dev/urandom", "rb");
-    if (!ur || fread(raw, 1, (size_t)n_bytes, ur) != (size_t)n_bytes) {
-        if (ur) fclose(ur);
-        fprintf(stderr, "[brainstorm] /dev/urandom failed\n");
-        exit(1);
-    }
-    fclose(ur);
-#endif
-    char hex[2049];
-    for (int64_t i = 0; i < n_bytes; i++) {
-        snprintf(hex + i * 2, 3, "%02x", (unsigned)raw[i]);
-    }
-    return bs_str_new(hex, n_bytes * 2);
-}
+// bs_crypto_random_hex is implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
 // ---- TCP Socket Primitives (`Net.listen` / `accept` / `read` / `write` / `close`) ----
 void* bs_net_listen_addr(void* host_s, int64_t port) {
@@ -1796,7 +1580,6 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #endif
-    bs_init_ascii_chars();
     g_argc = argc;
     g_argv = argv;
     const char* dr = getenv("BS_DRY_RUN");
