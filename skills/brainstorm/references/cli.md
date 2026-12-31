@@ -1,5 +1,9 @@
 # Brainstorm CLI & Manifest Reference
 
+Use `brainstorm --help` for the installed command set. Run discovery with the CLI and act on its output. A successful `apply --strict --run --json` ends the edit workflow. If a failed JSON apply reports only an error count, replay the same patch without `--json` to see the diagnostics, then correct them in one batch.
+
+Brainstorm 0.1.10 can report success with zero examples, even with `--strict`. Use the returned `passed` and `failed` counts when reporting test coverage. Add requested examples in the original batch and use the returned result.
+
 ## Commands
 
 | Command | Purpose |
@@ -16,7 +20,7 @@
 | `brainstorm --project <dir> rm <sym>` | Remove a symbol cleanly |
 | `brainstorm --project <dir> fmt` | Format all `.bs` files |
 | `brainstorm --project <dir> check [--json]` | Type-check, purity-check, and capability-check |
-| `brainstorm --project <dir> test [--strict] [--json]` | Run all `example` tests (`--strict` fails if any `pub fn` lacks an `example` or has `todo()`) |
+| `brainstorm --project <dir> test [--strict] [--json]` | Run co-located examples and report counts |
 | `brainstorm --project <dir> build [--release] [--lib]` | Build native executable (`-O3` with `--release`) or C-ABI shared/static library (`--lib`) |
 | `brainstorm --project <dir> run [--release] [--dry-run] [-- <args>]` | Build and run (`--dry-run` intercepts side effects without mutating disk/network) |
 | `brainstorm --project <dir> pack [out.bspkg]` / `unpack <in.bspkg> [dir]` | Package or unpack a compressed `.bspkg` project archive |
@@ -43,6 +47,7 @@ entry = "boundaries/main.bs"
 cli = true
 clock = true
 net = true
+ffi = true
 env = ["PORT", "API_KEY"]
 http = ["https://api.example.com/*"]
 proc = ["git"]
@@ -59,6 +64,9 @@ fast_pkg = { url = "https://github.com/user/repo/releases/download/v0.1.0/pkg.bs
 
 - **Filesystem capabilities** use `[capabilities.fs]` with `read = [...]` and `write = [...]` (path traversal `..` is rejected by the runtime sandbox).
 - **External dependency naming:** Dependency keys in `[dependencies]` must be valid Brainstorm identifiers (lowercase, no hyphens, e.g. `dag`), imported as `use dag.<mod>.{...}`. Dependencies resolve transitively (with diamond deduplication), load **only pure `core/*.bs` modules** (ignoring `boundaries/`), and are SHA-256 verified against `brainstorm.lock` on every build (`--frozen` for strict CI, `--update` to refresh).
+
+- To discover a dependency's API, resolve the project's declared dependencies and point `brainstorm --project <dependency-root> map` or `show <symbol>` at that package. Git dependencies are cached under `~/.brainstorm/pkg/`. The import prefix in the consumer is the dependency key.
+- The first-party `dag` package exposes graph construction in `dag.graph`, traversal and scheduling in `dag.algo`, and visualization in `dag.render`. See [examples.md](examples.md) for a dependency setup and verification example.
 
 ## Enhanced Verification (`example` / `forall` / `verify`)
 
