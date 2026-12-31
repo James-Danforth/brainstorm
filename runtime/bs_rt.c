@@ -354,106 +354,35 @@ extern void* bs_list_push(void* list_ptr, int64_t val);
 
 // ---- Minimal Pure JSON Dot-Path Lookup (implemented in pure Brainstorm: runtime/bs/json.bs) ----
 
-// ---- Capability Glob Matcher (supports `*` and `**`, step-bounded against ReDoS) ----
-static int glob_match_bounded(const char* pat, const char* str, int* budget) {
-    if (--(*budget) <= 0) return 0;
-    while (*pat && *str) {
-        if (pat[0] == '*' && pat[1] == '*') {
-            while (pat[0] == '*' && pat[1] == '*') pat += 2;
-            if (*pat == '/') pat++;
-            if (!*pat) return 1;
-            for (const char* s = str; *s; s++) {
-                if (glob_match_bounded(pat, s, budget)) return 1;
-                if (*budget <= 0) return 0;
-            }
-            return glob_match_bounded(pat, "", budget);
-        } else if (*pat == '*') {
-            while (*pat == '*') pat++;
-            while (*str && *str != '/') {
-                if (glob_match_bounded(pat, str, budget)) return 1;
-                if (*budget <= 0) return 0;
-                str++;
-            }
-            return glob_match_bounded(pat, str, budget);
-        } else if (*pat == *str) {
-            pat++; str++;
-        } else {
-            return 0;
-        }
-    }
-    while (*pat == '*') pat++;
-    return (*pat == '\0' && *str == '\0');
-}
+// ---- Capability Glob Matcher (implemented in pure Brainstorm: runtime/bs/policy.bs) ----
+extern int32_t bs_glob_match(const char* pat, const char* str);
+extern int32_t bs_path_allowed(const char* path, const char* const* globs, int64_t count);
+static inline int glob_match(const char* pat, const char* str) { return (int)bs_glob_match(pat, str); }
+static inline int path_allowed(const char* path, const char* const* globs, int64_t count) { return (int)bs_path_allowed(path, globs, count); }
 
-static int glob_match(const char* pat, const char* str) {
-    int budget = 10000;
-    return glob_match_bounded(pat, str, &budget);
-}
-
-static int path_allowed(const char* path, const char* const* globs, int64_t count) {
-    if (!path || !*path) return 0;
-    char norm[2048];
-    size_t plen = strlen(path);
-    if (plen >= sizeof(norm)) return 0;
-    for (size_t i = 0; i <= plen; i++) {
-        norm[i] = (path[i] == '\\') ? '/' : path[i];
-    }
-    if (strstr(norm, "..") != NULL) return 0;
-    const char* stripped = (plen >= 2 && norm[0] == '.' && norm[1] == '/') ? norm + 2 : norm;
-    for (int64_t i = 0; i < count; i++) {
-        char gnorm[2048];
-        size_t glen = strlen(globs[i]);
-        if (glen >= sizeof(gnorm)) continue;
-        for (size_t j = 0; j <= glen; j++) {
-            gnorm[j] = (globs[i][j] == '\\') ? '/' : globs[i][j];
-        }
-        const char* gs = (glen >= 2 && gnorm[0] == '.' && gnorm[1] == '/') ? gnorm + 2 : gnorm;
-        if (glob_match(gnorm, norm) || glob_match(gs, stripped)) return 1;
+// ---- Bridge accessors for runtime/bs/io.bs (removed in Phase 5) ----
+void* bs_rt_alloc_raw(uint32_t kind, uint32_t meta, int64_t payload_bytes) { return bs_alloc_raw(kind, meta, payload_bytes); }
+int64_t bs_rt_policy_cli(void) { return BS_POLICY_CLI; }
+int64_t bs_rt_policy_clock(void) { return BS_POLICY_CLOCK; }
+int8_t bs_rt_policy_fs_read_ok(const char* p) { return (int8_t)path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN); }
+int8_t bs_rt_policy_fs_write_ok(const char* p) { return (int8_t)path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN); }
+int8_t bs_rt_policy_env_ok(const char* k) {
+    for (int64_t i = 0; i < BS_POLICY_ENV_LEN; i++) {
+        if (strcmp(BS_POLICY_ENV[i], k) == 0) return 1;
     }
     return 0;
 }
-
-// ---- Capability-Enforced Host Intrinsics ----
-void bs_todo(void* msg) {
-    const char* s = msg ? bs_str_cstr(msg, NULL) : "not yet implemented";
-    fprintf(stderr, "[brainstorm] reached todo: %s\n", s);
-    exit(102);
+const char* bs_rt_pkg_version_ptr(void) { return BS_PKG_VERSION; }
+int64_t bs_rt_argc(void) { return (int64_t)g_argc; }
+const char* bs_rt_argv_at(int64_t i) { return (i >= 0 && i < g_argc) ? g_argv[i] : NULL; }
+int8_t bs_rt_is_dry_run(void) { return (int8_t)(g_dry_run ? 1 : 0); }
+void bs_rt_note_denial(const char* op, const char* arg) {
+    g_security_denials++;
+    if (op && arg) fprintf(stderr, "[SECURITY DENIED] %s(`%s`) denied by brainstorm.toml\n", op, arg);
+    else if (op) fprintf(stderr, "[SECURITY DENIED] %s denied by brainstorm.toml\n", op);
 }
 
-void bs_cli_print(void* msg) {
-    if (!BS_POLICY_CLI) {
-        fprintf(stderr, "[SECURITY DENIED] Cli.print denied by brainstorm.toml\n");
-        g_security_denials++;
-        return;
-    }
-    puts(bs_str_cstr(msg, NULL));
-    fflush(stdout);
-}
-
-void* bs_cli_arg(int64_t idx) {
-    if (!BS_POLICY_CLI) {
-        g_security_denials++;
-        return bs_enum_new(0, 0);
-    }
-    if (idx < 0 || idx + 1 >= g_argc) return bs_enum_new(0, 0);
-    const char* a = g_argv[idx + 1];
-    return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new(a, (int64_t)strlen(a)));
-}
-
-void* bs_cli_args(void) {
-    if (!BS_POLICY_CLI) {
-        g_security_denials++;
-        return bs_list_alloc(0);
-    }
-    int64_t n = (g_argc > 1) ? (int64_t)(g_argc - 1) : 0;
-    void* l = bs_list_alloc(n);
-    int64_t* items = bs_list_data(l);
-    for (int64_t i = 0; i < n; i++) {
-        const char* a = g_argv[i + 1];
-        items[i] = (int64_t)(uintptr_t)bs_str_new(a, (int64_t)strlen(a));
-    }
-    return l;
-}
+// bs_todo, bs_cli_{print,arg,args}, bs_clock_now_unix, bs_env_get, bs_pkg_version, bs_fs_{read,write,append,read_bytes,write_bytes,exists} are implemented in runtime/bs/io.bs
 
 void* bs_cli_read_stdin(void) {
     if (!BS_POLICY_CLI) {
@@ -479,14 +408,6 @@ void* bs_cli_read_stdin(void) {
     return s;
 }
 
-int64_t bs_clock_now_unix(void) {
-    if (!BS_POLICY_CLOCK) {
-        g_security_denials++;
-        return 0;
-    }
-    return (int64_t)time(NULL);
-}
-
 int64_t bs_clock_now_ms(void) {
     if (!BS_POLICY_CLOCK) {
         g_security_denials++;
@@ -503,31 +424,6 @@ int64_t bs_clock_now_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000 + (int64_t)(ts.tv_nsec / 1000000);
 #endif
-}
-
-void* bs_fs_read(void* path_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.read_text(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    FILE* f = fopen(p, "rb");
-    if (!f) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    fseek(f, 0, SEEK_END);
-    long sz = ftell(f);
-    if (sz < 0) {
-        fclose(f);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("read failed", 11));
-    }
-    fseek(f, 0, SEEK_SET);
-    void* s = bs_alloc_raw(BS_KIND_STR, (uint32_t)sz, sz + 1);
-    char* dst = (char*)s + sizeof(BsHeader);
-    size_t nread = (sz > 0) ? fread(dst, 1, (size_t)sz, f) : 0;
-    dst[nread] = '\0';
-    ((BsHeader*)s)->meta = (uint32_t)nread;
-    fclose(f);
-    return bs_enum_new(1, (int64_t)(uintptr_t)s);
 }
 
 // ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
@@ -663,17 +559,7 @@ int64_t bs_mmap_count_byte(void* mm_ptr, int64_t byte_val, int64_t start, int64_
     return cnt;
 }
 
-void* bs_mmap_slice_str(void* mm_ptr, int64_t start, int64_t end) {
-    if (!mm_ptr) return (void*)&BS_EMPTY_STR;
-    int64_t* body = (int64_t*)((char*)mm_ptr + sizeof(BsHeader));
-    const char* s = (const char*)(uintptr_t)body[0];
-    int64_t slen = body[1];
-    if (!s) return (void*)&BS_EMPTY_STR;
-    if (start < 0) start = 0;
-    if (end > slen) end = slen;
-    if (end <= start) return (void*)&BS_EMPTY_STR;
-    return bs_str_new(s + start, end - start);
-}
+// bs_mmap_slice_str is implemented in runtime/bs/io.bs
 
 static void ensure_parent_dirs(const char* path) {
     char tmp[1024];
@@ -693,102 +579,7 @@ static void ensure_parent_dirs(const char* path) {
         }
     }
 }
-
-void* bs_fs_write(void* path_s, void* data_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    int64_t len = 0;
-    const char* d = bs_str_cstr(data_s, &len);
-    if (!path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.write_text(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    if (g_dry_run) {
-        printf("[dry-run] Fs.write_text -> %s (%lld bytes)\n", p, (long long)len);
-        return bs_enum_new(1, 0);
-    }
-    ensure_parent_dirs(p);
-    FILE* f = fopen(p, "wb");
-    if (!f) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("write failed", 12));
-    if (len > 0) fwrite(d, 1, (size_t)len, f);
-    fclose(f);
-    return bs_enum_new(1, 0);
-}
-
-void* bs_fs_append(void* path_s, void* data_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    int64_t len = 0;
-    const char* d = bs_str_cstr(data_s, &len);
-    if (!path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.append_text(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    if (g_dry_run) {
-        printf("[dry-run] Fs.append_text -> %s (%lld bytes)\n", p, (long long)len);
-        return bs_enum_new(1, 0);
-    }
-    ensure_parent_dirs(p);
-    FILE* f = fopen(p, "ab");
-    if (!f) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("append failed", 13));
-    if (len > 0) fwrite(d, 1, (size_t)len, f);
-    fflush(f);
-    fclose(f);
-    return bs_enum_new(1, 0);
-}
-
-void* bs_fs_read_bytes(void* path_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.read_bytes(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    FILE* f = fopen(p, "rb");
-    if (!f) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("not found", 9));
-    fseek(f, 0, SEEK_END);
-    long sz = ftell(f);
-    if (sz < 0) {
-        fclose(f);
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("read failed", 11));
-    }
-    fseek(f, 0, SEEK_SET);
-    void* b = bs_alloc(BS_KIND_BYTES, (uint32_t)sz, sz);
-    if (sz > 0) fread((char*)b + sizeof(BsHeader), 1, (size_t)sz, f);
-    fclose(f);
-    return bs_enum_new(1, (int64_t)(uintptr_t)b);
-}
-
-void* bs_fs_write_bytes(void* path_s, void* bytes_ptr) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    int64_t len = bytes_ptr ? (int64_t)((BsHeader*)bytes_ptr)->meta : 0;
-    if (!path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN)) {
-        fprintf(stderr, "[SECURITY DENIED] Fs.write_bytes(`%s`) denied by brainstorm.toml\n", p);
-        g_security_denials++;
-        return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("denied", 6));
-    }
-    if (g_dry_run) {
-        printf("[dry-run] Fs.write_bytes -> %s (%lld bytes)\n", p, (long long)len);
-        return bs_enum_new(1, 0);
-    }
-    ensure_parent_dirs(p);
-    FILE* f = fopen(p, "wb");
-    if (!f) return bs_enum_new(0, (int64_t)(uintptr_t)bs_str_new("write failed", 12));
-    if (len > 0) fwrite((char*)bytes_ptr + sizeof(BsHeader), 1, (size_t)len, f);
-    fclose(f);
-    return bs_enum_new(1, 0);
-}
-
-int8_t bs_fs_exists(void* path_s) {
-    const char* p = bs_str_cstr(path_s, NULL);
-    if (!path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN)) {
-        g_security_denials++;
-        return 0;
-    }
-    FILE* f = fopen(p, "rb");
-    if (f) { fclose(f); return 1; }
-    return 0;
-}
+void bs_rt_ensure_parent_dirs(const char* path) { ensure_parent_dirs(path); }
 
 int8_t bs_fs_is_dir(void* path_s) {
     const char* p = bs_str_cstr(path_s, NULL);
@@ -850,26 +641,6 @@ void* bs_fs_list_dir(void* path_s) {
     closedir(d);
 #endif
     return bs_enum_new(1, (int64_t)(uintptr_t)list);
-}
-
-void* bs_env_get(void* key_s) {
-    const char* k = bs_str_cstr(key_s, NULL);
-    int ok = 0;
-    for (int64_t i = 0; i < BS_POLICY_ENV_LEN; i++) {
-        if (strcmp(BS_POLICY_ENV[i], k) == 0) { ok = 1; break; }
-    }
-    if (!ok) {
-        g_security_denials++;
-        return bs_enum_new(0, 0);
-    }
-    const char* v = getenv(k);
-    if (!v) return bs_enum_new(0, 0);
-    return bs_enum_new(1, (int64_t)(uintptr_t)bs_str_new(v, (int64_t)strlen(v)));
-}
-
-void* bs_pkg_version(void) {
-    const char* v = BS_PKG_VERSION ? BS_PKG_VERSION : "0.0.0";
-    return bs_str_new(v, (int64_t)strlen(v));
 }
 
 void* bs_fs_mkdir(void* path_s) {
