@@ -1,0 +1,334 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_inc_rc(p: RawPtr)
+extern "C" fn bs_str_eq(a: RawPtr, b: RawPtr) -> i8
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn calloc(n: int, sz: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn exit(code: i32)
+
+fn bs_str_hash(key: RawPtr) -> int {
+  if key.is_null() {
+    return -3750763034362895579
+  }
+  let len = key.offset(12).read_i32()
+  let data = key.offset(16)
+  let mut h = -3750763034362895579
+  let mut i = 0
+  while i < len {
+    h = (h ^ data.offset(i).read_u8()) * 1099511628211
+    i = i + 1
+  }
+  h
+}
+
+fn map_alloc_cap(cap: int) -> RawPtr {
+  let p = bs_alloc(8, 0, 48)
+  let ks = calloc(cap, 8)
+  let vs = malloc(cap * 8)
+  let hs = malloc(cap * 8)
+  if ks.is_null() || vs.is_null() || hs.is_null() {
+    exit(1)
+  }
+  p.offset(16).write_i64(0)
+  p.offset(24).write_i64(cap)
+  p.offset(32).write_ptr(ks)
+  p.offset(40).write_ptr(vs)
+  p.offset(48).write_ptr(hs)
+  p.offset(56).write_i64(0)
+  p
+}
+
+fn map_insert_raw(ks: RawPtr, vs: RawPtr, hs: RawPtr, cap: int, key: RawPtr, val: int, h: int) {
+  let mask = cap - 1
+  let mut idx = h & mask
+  while ks.offset(idx * 8).read_i64() != 0 {
+    idx = (idx + 1) & mask
+  }
+  ks.offset(idx * 8).write_ptr(key)
+  vs.offset(idx * 8).write_i64(val)
+  hs.offset(idx * 8).write_i64(h)
+}
+
+fn map_rehash_inplace(m: RawPtr, ncap: int) {
+  let ocap = m.offset(24).read_i64()
+  let ok = m.offset(32).read_ptr()
+  let ov = m.offset(40).read_ptr()
+  let oh = m.offset(48).read_ptr()
+  let nk = calloc(ncap, 8)
+  let nv = malloc(ncap * 8)
+  let nh = malloc(ncap * 8)
+  if nk.is_null() || nv.is_null() || nh.is_null() {
+    exit(1)
+  }
+  let mut live = 0
+  let mut i = 0
+  while i < ocap {
+    let kbits = ok.offset(i * 8).read_i64()
+    if kbits != 0 && kbits != 1 {
+      map_insert_raw(nk, nv, nh, ncap, ok.offset(i * 8).read_ptr(), ov.offset(i * 8).read_i64(), oh.offset(i * 8).read_i64())
+      live = live + 1
+    }
+    i = i + 1
+  }
+  if !ok.is_null() {
+    free(ok)
+  }
+  if !ov.is_null() {
+    free(ov)
+  }
+  if !oh.is_null() {
+    free(oh)
+  }
+  m.offset(16).write_i64(live)
+  m.offset(24).write_i64(ncap)
+  m.offset(32).write_ptr(nk)
+  m.offset(40).write_ptr(nv)
+  m.offset(48).write_ptr(nh)
+  m.offset(56).write_i64(live)
+}
+
+export "C" fn bs_map_new() -> RawPtr {
+  bs_alloc(8, 0, 48)
+}
+
+export "C" fn bs_map_set(m: RawPtr, key: RawPtr, val: int) -> RawPtr {
+  if m.is_null() {
+    let fresh = map_alloc_cap(8)
+    bs_inc_rc(key)
+    map_insert_raw(fresh.offset(32).read_ptr(), fresh.offset(40).read_ptr(), fresh.offset(48).read_ptr(), 8, key, val, bs_str_hash(key))
+    fresh.offset(16).write_i64(1)
+    fresh.offset(56).write_i64(1)
+    return fresh
+  }
+  let olen = m.offset(16).read_i64()
+  let ocap = m.offset(24).read_i64()
+  let ok = m.offset(32).read_ptr()
+  let ov = m.offset(40).read_ptr()
+  let oh = m.offset(48).read_ptr()
+  let mut ncap = if ocap < 8 { 8 } else { ocap }
+  while (olen + 1) * 10 >= ncap * 7 {
+    ncap = ncap * 2
+  }
+  let fresh = map_alloc_cap(ncap)
+  let nk = fresh.offset(32).read_ptr()
+  let nv = fresh.offset(40).read_ptr()
+  let nh = fresh.offset(48).read_ptr()
+  let kh = bs_str_hash(key)
+  let mut replaced = 0
+  let mut live = 0
+  if !ok.is_null() {
+    let mut i = 0
+    while i < ocap {
+      let kbits = ok.offset(i * 8).read_i64()
+      if kbits != 0 && kbits != 1 {
+        let cur_k = ok.offset(i * 8).read_ptr()
+        let cur_h = oh.offset(i * 8).read_i64()
+        bs_inc_rc(cur_k)
+        if cur_h == kh && bs_str_eq(cur_k, key) != 0 {
+          map_insert_raw(nk, nv, nh, ncap, cur_k, val, cur_h)
+          replaced = 1
+        } else {
+          map_insert_raw(nk, nv, nh, ncap, cur_k, ov.offset(i * 8).read_i64(), cur_h)
+        }
+        live = live + 1
+      }
+      i = i + 1
+    }
+  }
+  if replaced == 0 {
+    bs_inc_rc(key)
+    map_insert_raw(nk, nv, nh, ncap, key, val, kh)
+    live = live + 1
+  }
+  fresh.offset(16).write_i64(live)
+  fresh.offset(56).write_i64(live)
+  fresh
+}
+
+export "C" fn bs_map_set_mut(m: RawPtr, key: RawPtr, val: int) -> RawPtr {
+  if !m.is_null() && m.read_i64() == 1 {
+    let mut cap = m.offset(24).read_i64()
+    let used = m.offset(56).read_i64()
+    if cap == 0 || (used + 1) * 10 >= cap * 7 {
+      let cur_len = m.offset(16).read_i64()
+      let ncap = if cap == 0 {
+        8
+      } else if (cur_len + 1) * 10 >= cap * 7 {
+        cap * 2
+      } else {
+        cap
+      }
+      map_rehash_inplace(m, ncap)
+      cap = ncap
+    }
+    let ks = m.offset(32).read_ptr()
+    let vs = m.offset(40).read_ptr()
+    let hs = m.offset(48).read_ptr()
+    let kh = bs_str_hash(key)
+    let mask = cap - 1
+    let mut idx = kh & mask
+    let mut first_tomb = -1
+    while true {
+      let kbits = ks.offset(idx * 8).read_i64()
+      if kbits == 0 {
+        let dst = if first_tomb >= 0 { first_tomb } else { idx }
+        bs_inc_rc(key)
+        ks.offset(dst * 8).write_ptr(key)
+        vs.offset(dst * 8).write_i64(val)
+        hs.offset(dst * 8).write_i64(kh)
+        m.offset(16).write_i64(m.offset(16).read_i64() + 1)
+        if first_tomb < 0 {
+          m.offset(56).write_i64(m.offset(56).read_i64() + 1)
+        }
+        return m
+      }
+      if kbits == 1 {
+        if first_tomb < 0 {
+          first_tomb = idx
+        }
+      } else if hs.offset(idx * 8).read_i64() == kh && bs_str_eq(ks.offset(idx * 8).read_ptr(), key) != 0 {
+        vs.offset(idx * 8).write_i64(val)
+        return m
+      }
+      idx = (idx + 1) & mask
+    }
+  }
+  bs_map_set(m, key, val)
+}
+
+export "C" fn bs_map_remove(m: RawPtr, key: RawPtr) -> RawPtr {
+  let ocap = m.offset(24).read_i64()
+  let ok = m.offset(32).read_ptr()
+  let ov = m.offset(40).read_ptr()
+  let oh = m.offset(48).read_ptr()
+  let ncap = if ocap < 16 { 16 } else { ocap }
+  let fresh = map_alloc_cap(ncap)
+  let nk = fresh.offset(32).read_ptr()
+  let nv = fresh.offset(40).read_ptr()
+  let nh = fresh.offset(48).read_ptr()
+  let kh = bs_str_hash(key)
+  let mut out_len = 0
+  if !ok.is_null() {
+    let mut i = 0
+    while i < ocap {
+      let kbits = ok.offset(i * 8).read_i64()
+      if kbits != 0 && kbits != 1 {
+        let cur_k = ok.offset(i * 8).read_ptr()
+        let cur_h = oh.offset(i * 8).read_i64()
+        if !(cur_h == kh && bs_str_eq(cur_k, key) != 0) {
+          bs_inc_rc(cur_k)
+          map_insert_raw(nk, nv, nh, ncap, cur_k, ov.offset(i * 8).read_i64(), cur_h)
+          out_len = out_len + 1
+        }
+      }
+      i = i + 1
+    }
+  }
+  fresh.offset(16).write_i64(out_len)
+  fresh.offset(56).write_i64(out_len)
+  fresh
+}
+
+export "C" fn bs_map_get(m: RawPtr, key: RawPtr) -> RawPtr {
+  if m.is_null() || m.offset(16).read_i64() == 0 {
+    return bs_enum_new(0, 0)
+  }
+  let cap = m.offset(24).read_i64()
+  let ks = m.offset(32).read_ptr()
+  let vs = m.offset(40).read_ptr()
+  let hs = m.offset(48).read_ptr()
+  let kh = bs_str_hash(key)
+  let mask = cap - 1
+  let mut idx = kh & mask
+  while true {
+    let kbits = ks.offset(idx * 8).read_i64()
+    if kbits == 0 {
+      return bs_enum_new(0, 0)
+    }
+    if kbits != 1 && hs.offset(idx * 8).read_i64() == kh && bs_str_eq(ks.offset(idx * 8).read_ptr(), key) != 0 {
+      return bs_enum_new(1, vs.offset(idx * 8).read_i64())
+    }
+    idx = (idx + 1) & mask
+  }
+  bs_enum_new(0, 0)
+}
+
+export "C" fn bs_map_get_ptr(m: RawPtr, key: RawPtr) -> RawPtr {
+  if m.is_null() || m.offset(16).read_i64() == 0 {
+    return bs_enum_new(0, 0)
+  }
+  let cap = m.offset(24).read_i64()
+  let ks = m.offset(32).read_ptr()
+  let vs = m.offset(40).read_ptr()
+  let hs = m.offset(48).read_ptr()
+  let kh = bs_str_hash(key)
+  let mask = cap - 1
+  let mut idx = kh & mask
+  while true {
+    let kbits = ks.offset(idx * 8).read_i64()
+    if kbits == 0 {
+      return bs_enum_new(0, 0)
+    }
+    if kbits != 1 && hs.offset(idx * 8).read_i64() == kh && bs_str_eq(ks.offset(idx * 8).read_ptr(), key) != 0 {
+      bs_inc_rc(vs.offset(idx * 8).read_ptr())
+      return bs_enum_new(1, vs.offset(idx * 8).read_i64())
+    }
+    idx = (idx + 1) & mask
+  }
+  bs_enum_new(0, 0)
+}
+
+export "C" fn bs_map_has(m: RawPtr, key: RawPtr) -> i8 {
+  if m.is_null() || m.offset(16).read_i64() == 0 {
+    return 0
+  }
+  let cap = m.offset(24).read_i64()
+  let ks = m.offset(32).read_ptr()
+  let hs = m.offset(48).read_ptr()
+  let kh = bs_str_hash(key)
+  let mask = cap - 1
+  let mut idx = kh & mask
+  while true {
+    let kbits = ks.offset(idx * 8).read_i64()
+    if kbits == 0 {
+      return 0
+    }
+    if kbits != 1 && hs.offset(idx * 8).read_i64() == kh && bs_str_eq(ks.offset(idx * 8).read_ptr(), key) != 0 {
+      return 1
+    }
+    idx = (idx + 1) & mask
+  }
+  0
+}
+
+export "C" fn bs_map_len(m: RawPtr) -> int {
+  if m.is_null() {
+    return 0
+  }
+  m.offset(16).read_i64()
+}
+
+export "C" fn bs_map_keys(m: RawPtr) -> RawPtr {
+  let len = m.offset(16).read_i64()
+  let cap = m.offset(24).read_i64()
+  let ks = m.offset(32).read_ptr()
+  let l = bs_list_alloc(len)
+  let items = l.offset(24).read_ptr()
+  let mut w = 0
+  let mut i = 0
+  while i < cap {
+    let kbits = ks.offset(i * 8).read_i64()
+    if kbits != 0 && kbits != 1 {
+      let kp = ks.offset(i * 8).read_ptr()
+      bs_inc_rc(kp)
+      items.offset(w * 8).write_ptr(kp)
+      w = w + 1
+    }
+    i = i + 1
+  }
+  l
+}

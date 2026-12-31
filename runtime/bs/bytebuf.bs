@@ -1,0 +1,128 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+export "C" fn bs_intbuf_from_list(list: RawPtr) -> RawPtr {
+  let mut n = 0
+  if !list.is_null() {
+    n = list.offset(12).read_i32()
+  }
+  let ib = bs_alloc(3, n, n * 8)
+  if n > 0 {
+    let src = list.offset(24).read_ptr()
+    let _ = memcpy(ib.offset(16), src, n * 8)
+  }
+  ib
+}
+
+export "C" fn bs_floatbuf_from_list(list: RawPtr) -> RawPtr {
+  let mut n = 0
+  if !list.is_null() {
+    n = list.offset(12).read_i32()
+  }
+  let fb = bs_alloc(4, n, n * 8)
+  if n > 0 {
+    let src = list.offset(24).read_ptr()
+    let _ = memcpy(fb.offset(16), src, n * 8)
+  }
+  fb
+}
+
+fn bytebuf_reserve(bb: RawPtr, need: int) {
+  let mut cap = bb.offset(32).read_i64()
+  if need <= cap {
+    return
+  }
+  while cap < need {
+    cap = cap * 2
+  }
+  let old_data = bb.offset(16).read_ptr()
+  let nd = realloc(old_data, cap)
+  if nd.is_null() {
+    exit(1)
+  }
+  bb.offset(16).write_ptr(nd)
+  bb.offset(32).write_i64(cap)
+}
+
+export "C" fn bs_bytebuf_new() -> RawPtr {
+  let bb = bs_alloc(9, 0, 24)
+  let cap = 64
+  let data = malloc(cap)
+  if data.is_null() {
+    exit(1)
+  }
+  bb.offset(16).write_ptr(data)
+  bb.offset(24).write_i64(0)
+  bb.offset(32).write_i64(cap)
+  bb
+}
+
+export "C" fn bs_bytebuf_push(bb: RawPtr, b: int) {
+  if bb.is_null() {
+    return
+  }
+  let len = bb.offset(24).read_i64()
+  let nlen = len + 1
+  bytebuf_reserve(bb, nlen)
+  bb.offset(16).read_ptr().offset(len).write_u8(b & 255)
+  bb.offset(24).write_i64(nlen)
+  bb.offset(12).write_i32(nlen)
+}
+
+export "C" fn bs_bytebuf_push_bytes(bb: RawPtr, bs: RawPtr) {
+  if bb.is_null() || bs.is_null() {
+    return
+  }
+  let add = bs.offset(12).read_i32()
+  if add <= 0 {
+    return
+  }
+  let len = bb.offset(24).read_i64()
+  let nlen = len + add
+  bytebuf_reserve(bb, nlen)
+  let dst = bb.offset(16).read_ptr().offset(len)
+  let _ = memcpy(dst, bs.offset(16), add)
+  bb.offset(24).write_i64(nlen)
+  bb.offset(12).write_i32(nlen)
+}
+
+export "C" fn bs_bytebuf_len(bb: RawPtr) -> int {
+  if bb.is_null() {
+    return 0
+  }
+  bb.offset(24).read_i64()
+}
+
+export "C" fn bs_bytebuf_to_bytes(bb: RawPtr) -> RawPtr {
+  if bb.is_null() {
+    return bs_alloc(2, 0, 0)
+  }
+  let len = bb.offset(24).read_i64()
+  let out = bs_alloc(2, len, len)
+  if len > 0 {
+    let _ = memcpy(out.offset(16), bb.offset(16).read_ptr(), len)
+  }
+  out
+}
+
+export "C" fn bs_bytebuf_to_list(bb: RawPtr) -> RawPtr {
+  if bb.is_null() {
+    return bs_list_alloc(0)
+  }
+  let len = bb.offset(24).read_i64()
+  let list = bs_list_alloc(len)
+  let dst = list.offset(24).read_ptr()
+  let src = bb.offset(16).read_ptr()
+  let mut i = 0
+  while i < len {
+    dst.offset(i * 8).write_i64(src.offset(i).read_u8())
+    i = i + 1
+  }
+  list
+}

@@ -1,0 +1,387 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload: int) -> RawPtr
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn memcpy(dst: RawPtr, src: RawPtr, n: int) -> RawPtr
+extern "C" fn memset(dst: RawPtr, v: i32, n: int) -> RawPtr
+extern "C" fn exit(code: i32)
+
+fn rotr32(x: int, n: int) -> int {
+  ((x >> n) | ((x << (32 - n)) & 4294967295)) & 4294967295
+}
+
+fn sha_fill_k(k: RawPtr) {
+  k.offset(0).write_i64(1116352408)
+  k.offset(8).write_i64(1899447441)
+  k.offset(16).write_i64(3049323471)
+  k.offset(24).write_i64(3921009573)
+  k.offset(32).write_i64(961987163)
+  k.offset(40).write_i64(1508970993)
+  k.offset(48).write_i64(2453635748)
+  k.offset(56).write_i64(2870763221)
+  k.offset(64).write_i64(3624381080)
+  k.offset(72).write_i64(310598401)
+  k.offset(80).write_i64(607225278)
+  k.offset(88).write_i64(1426881987)
+  k.offset(96).write_i64(1925078388)
+  k.offset(104).write_i64(2162078206)
+  k.offset(112).write_i64(2614888103)
+  k.offset(120).write_i64(3248222580)
+  k.offset(128).write_i64(3835390401)
+  k.offset(136).write_i64(4022224774)
+  k.offset(144).write_i64(264347078)
+  k.offset(152).write_i64(604807628)
+  k.offset(160).write_i64(770255983)
+  k.offset(168).write_i64(1249150122)
+  k.offset(176).write_i64(1555081692)
+  k.offset(184).write_i64(1996064986)
+  k.offset(192).write_i64(2554220882)
+  k.offset(200).write_i64(2821834349)
+  k.offset(208).write_i64(2952996808)
+  k.offset(216).write_i64(3210313671)
+  k.offset(224).write_i64(3336571891)
+  k.offset(232).write_i64(3584528711)
+  k.offset(240).write_i64(113926993)
+  k.offset(248).write_i64(338241895)
+  k.offset(256).write_i64(666307205)
+  k.offset(264).write_i64(773529912)
+  k.offset(272).write_i64(1294757372)
+  k.offset(280).write_i64(1396182291)
+  k.offset(288).write_i64(1695183700)
+  k.offset(296).write_i64(1986661051)
+  k.offset(304).write_i64(2177026350)
+  k.offset(312).write_i64(2456956037)
+  k.offset(320).write_i64(2730485921)
+  k.offset(328).write_i64(2820302411)
+  k.offset(336).write_i64(3259730800)
+  k.offset(344).write_i64(3345764771)
+  k.offset(352).write_i64(3516065817)
+  k.offset(360).write_i64(3600352804)
+  k.offset(368).write_i64(4094571909)
+  k.offset(376).write_i64(275423344)
+  k.offset(384).write_i64(430227734)
+  k.offset(392).write_i64(506948616)
+  k.offset(400).write_i64(659060556)
+  k.offset(408).write_i64(883997877)
+  k.offset(416).write_i64(958139571)
+  k.offset(424).write_i64(1322822218)
+  k.offset(432).write_i64(1537002063)
+  k.offset(440).write_i64(1747873779)
+  k.offset(448).write_i64(1955562222)
+  k.offset(456).write_i64(2024104815)
+  k.offset(464).write_i64(2227730452)
+  k.offset(472).write_i64(2361852424)
+  k.offset(480).write_i64(2428436474)
+  k.offset(488).write_i64(2756734187)
+  k.offset(496).write_i64(3204031479)
+  k.offset(504).write_i64(3329325298)
+}
+
+fn sha_init_h0(h: RawPtr) {
+  h.offset(0).write_i64(1779033703)
+  h.offset(8).write_i64(3144134277)
+  h.offset(16).write_i64(1013904242)
+  h.offset(24).write_i64(2773480762)
+  h.offset(32).write_i64(1359893119)
+  h.offset(40).write_i64(2600822924)
+  h.offset(48).write_i64(528734635)
+  h.offset(56).write_i64(1541459225)
+}
+
+fn sha256_compress(hptr: RawPtr, blk: RawPtr, w: RawPtr, k: RawPtr) {
+  let mut i = 0
+  while i < 16 {
+    let b0 = blk.offset(i * 4).read_u8()
+    let b1 = blk.offset(i * 4 + 1).read_u8()
+    let b2 = blk.offset(i * 4 + 2).read_u8()
+    let b3 = blk.offset(i * 4 + 3).read_u8()
+    w.offset(i * 8).write_i64((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
+    i = i + 1
+  }
+  while i < 64 {
+    let w15 = w.offset((i - 15) * 8).read_i64()
+    let w2 = w.offset((i - 2) * 8).read_i64()
+    let s0 = rotr32(w15, 7) ^ rotr32(w15, 18) ^ (w15 >> 3)
+    let s1 = rotr32(w2, 17) ^ rotr32(w2, 19) ^ (w2 >> 10)
+    let sum = (w.offset((i - 16) * 8).read_i64() + s0 + w.offset((i - 7) * 8).read_i64() + s1) & 4294967295
+    w.offset(i * 8).write_i64(sum)
+    i = i + 1
+  }
+  let mut a = hptr.offset(0).read_i64()
+  let mut b = hptr.offset(8).read_i64()
+  let mut c = hptr.offset(16).read_i64()
+  let mut d = hptr.offset(24).read_i64()
+  let mut e = hptr.offset(32).read_i64()
+  let mut f = hptr.offset(40).read_i64()
+  let mut g = hptr.offset(48).read_i64()
+  let mut hh = hptr.offset(56).read_i64()
+  i = 0
+  while i < 64 {
+    let s1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)
+    let ch = (e & f) ^ ((e ^ 4294967295) & g)
+    let t1 = (hh + s1 + ch + k.offset(i * 8).read_i64() + w.offset(i * 8).read_i64()) & 4294967295
+    let s0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)
+    let maj = (a & b) ^ (a & c) ^ (b & c)
+    let t2 = (s0 + maj) & 4294967295
+    hh = g
+    g = f
+    f = e
+    e = (d + t1) & 4294967295
+    d = c
+    c = b
+    b = a
+    a = (t1 + t2) & 4294967295
+    i = i + 1
+  }
+  hptr.offset(0).write_i64((hptr.offset(0).read_i64() + a) & 4294967295)
+  hptr.offset(8).write_i64((hptr.offset(8).read_i64() + b) & 4294967295)
+  hptr.offset(16).write_i64((hptr.offset(16).read_i64() + c) & 4294967295)
+  hptr.offset(24).write_i64((hptr.offset(24).read_i64() + d) & 4294967295)
+  hptr.offset(32).write_i64((hptr.offset(32).read_i64() + e) & 4294967295)
+  hptr.offset(40).write_i64((hptr.offset(40).read_i64() + f) & 4294967295)
+  hptr.offset(48).write_i64((hptr.offset(48).read_i64() + g) & 4294967295)
+  hptr.offset(56).write_i64((hptr.offset(56).read_i64() + hh) & 4294967295)
+}
+
+fn sha256_finish_from(mid: RawPtr, prefix_bytes: int, tail: RawPtr, tlen: int, out32: RawPtr, htmp: RawPtr, w: RawPtr, k: RawPtr) {
+  let _ = memcpy(htmp, mid, 64)
+  let bit_len = (prefix_bytes + tlen) * 8
+  let padded_len = ((tlen + 9 + 63) / 64) * 64
+  let buf = malloc(padded_len)
+  if buf.is_null() {
+    exit(1)
+  }
+  if tlen > 0 {
+    let _ = memcpy(buf, tail, tlen)
+  }
+  buf.offset(tlen).write_u8(128)
+  if padded_len > tlen + 1 {
+    let _ = memset(buf.offset(tlen + 1), 0, padded_len - tlen - 1)
+  }
+  let mut i = 0
+  while i < 8 {
+    buf.offset(padded_len - 1 - i).write_u8((bit_len >> (i * 8)) & 255)
+    i = i + 1
+  }
+  let mut off = 0
+  while off < padded_len {
+    sha256_compress(htmp, buf.offset(off), w, k)
+    off = off + 64
+  }
+  free(buf)
+  i = 0
+  while i < 8 {
+    let v = htmp.offset(i * 8).read_i64()
+    out32.offset(i * 4).write_u8((v >> 24) & 255)
+    out32.offset(i * 4 + 1).write_u8((v >> 16) & 255)
+    out32.offset(i * 4 + 2).write_u8((v >> 8) & 255)
+    out32.offset(i * 4 + 3).write_u8(v & 255)
+    i = i + 1
+  }
+}
+
+fn hex_nibble(n: int) -> int {
+  if n < 10 { 48 + n } else { 87 + n }
+}
+
+fn bytes32_to_hex_str(raw: RawPtr) -> RawPtr {
+  let p = bs_alloc(1, 64, 65)
+  let dst = p.offset(16)
+  let mut i = 0
+  while i < 32 {
+    let b = raw.offset(i).read_u8()
+    dst.offset(i * 2).write_u8(hex_nibble(b >> 4))
+    dst.offset(i * 2 + 1).write_u8(hex_nibble(b & 15))
+    i = i + 1
+  }
+  dst.offset(64).write_u8(0)
+  p
+}
+
+export "C" fn bs_sha256(s_ptr: RawPtr) -> RawPtr {
+  let scratch = malloc(1184)
+  if scratch.is_null() {
+    exit(1)
+  }
+  let k = scratch
+  let w = scratch.offset(512)
+  let h0 = scratch.offset(1024)
+  let htmp = scratch.offset(1088)
+  let out32 = scratch.offset(1152)
+  sha_fill_k(k)
+  sha_init_h0(h0)
+  let mut len = 0
+  let mut msg = RawPtr.null()
+  if !s_ptr.is_null() {
+    len = s_ptr.offset(12).read_i32()
+    msg = s_ptr.offset(16)
+  }
+  sha256_finish_from(h0, 0, msg, len, out32, htmp, w, k)
+  let res = bytes32_to_hex_str(out32)
+  free(scratch)
+  res
+}
+
+export "C" fn bs_crypto_hmac_sha256(key_s: RawPtr, msg_s: RawPtr) -> RawPtr {
+  let scratch = malloc(1408)
+  if scratch.is_null() {
+    exit(1)
+  }
+  let k = scratch
+  let w = scratch.offset(512)
+  let h0 = scratch.offset(1024)
+  let htmp = scratch.offset(1088)
+  let kblk = scratch.offset(1152)
+  let ihash = scratch.offset(1216)
+  let outer = scratch.offset(1248)
+  let ohash = scratch.offset(1344)
+  sha_fill_k(k)
+  sha_init_h0(h0)
+  let _ = memset(kblk, 0, 64)
+  let mut klen = 0
+  if !key_s.is_null() {
+    klen = key_s.offset(12).read_i32()
+  }
+  if klen > 64 {
+    sha256_finish_from(h0, 0, key_s.offset(16), klen, kblk, htmp, w, k)
+  } else if klen > 0 {
+    let _ = memcpy(kblk, key_s.offset(16), klen)
+  }
+  let mut mlen = 0
+  if !msg_s.is_null() {
+    mlen = msg_s.offset(12).read_i32()
+  }
+  let in_len = 64 + mlen
+  let inner = malloc(in_len)
+  if inner.is_null() {
+    exit(1)
+  }
+  let mut i = 0
+  while i < 64 {
+    inner.offset(i).write_u8(kblk.offset(i).read_u8() ^ 54)
+    i = i + 1
+  }
+  if mlen > 0 {
+    let _ = memcpy(inner.offset(64), msg_s.offset(16), mlen)
+  }
+  sha256_finish_from(h0, 0, inner, in_len, ihash, htmp, w, k)
+  free(inner)
+  i = 0
+  while i < 64 {
+    outer.offset(i).write_u8(kblk.offset(i).read_u8() ^ 92)
+    i = i + 1
+  }
+  let _ = memcpy(outer.offset(64), ihash, 32)
+  sha256_finish_from(h0, 0, outer, 96, ohash, htmp, w, k)
+  let res = bytes32_to_hex_str(ohash)
+  free(scratch)
+  res
+}
+
+export "C" fn bs_crypto_kdf_sha256(pass_s: RawPtr, salt_s: RawPtr, rounds_in: int) -> RawPtr {
+  let rounds = if rounds_in < 1 { 1 } else { rounds_in }
+  let scratch = malloc(1536)
+  if scratch.is_null() {
+    exit(1)
+  }
+  let k = scratch
+  let w = scratch.offset(512)
+  let h0 = scratch.offset(1024)
+  let htmp = scratch.offset(1088)
+  let mid_in = scratch.offset(1152)
+  let mid_out = scratch.offset(1216)
+  let kblk = scratch.offset(1280)
+  let ipad = scratch.offset(1344)
+  let opad = scratch.offset(1408)
+  let ihash = scratch.offset(1472)
+  let ohash = scratch.offset(1504)
+  sha_fill_k(k)
+  sha_init_h0(h0)
+  let _ = memset(kblk, 0, 64)
+  let mut plen = 0
+  if !pass_s.is_null() {
+    plen = pass_s.offset(12).read_i32()
+  }
+  if plen > 64 {
+    sha256_finish_from(h0, 0, pass_s.offset(16), plen, kblk, htmp, w, k)
+  } else if plen > 0 {
+    let _ = memcpy(kblk, pass_s.offset(16), plen)
+  }
+  let mut i = 0
+  while i < 64 {
+    let b = kblk.offset(i).read_u8()
+    ipad.offset(i).write_u8(b ^ 54)
+    opad.offset(i).write_u8(b ^ 92)
+    i = i + 1
+  }
+  let _ = memcpy(mid_in, h0, 64)
+  let _ = memcpy(mid_out, h0, 64)
+  sha256_compress(mid_in, ipad, w, k)
+  sha256_compress(mid_out, opad, w, k)
+
+  let mut slen = 0
+  if !salt_s.is_null() {
+    slen = salt_s.offset(12).read_i32()
+  }
+  let msg = malloc(64 + 1 + slen + 1 + 24)
+  if msg.is_null() {
+    exit(1)
+  }
+  let mut pos = 0
+  if slen > 0 {
+    let _ = memcpy(msg, salt_s.offset(16), slen)
+    pos = slen
+  }
+  msg.offset(pos).write_u8(58)
+  msg.offset(pos + 1).write_u8(48)
+  pos = pos + 2
+  sha256_finish_from(mid_in, 64, msg, pos, ihash, htmp, w, k)
+  sha256_finish_from(mid_out, 64, ihash, 32, ohash, htmp, w, k)
+
+  let mut r = 1
+  while r < rounds {
+    pos = 0
+    let mut j = 0
+    while j < 32 {
+      let b = ohash.offset(j).read_u8()
+      msg.offset(pos).write_u8(hex_nibble(b >> 4))
+      msg.offset(pos + 1).write_u8(hex_nibble(b & 15))
+      pos = pos + 2
+      j = j + 1
+    }
+    msg.offset(pos).write_u8(58)
+    pos = pos + 1
+    if slen > 0 {
+      let _ = memcpy(msg.offset(pos), salt_s.offset(16), slen)
+      pos = pos + slen
+    }
+    msg.offset(pos).write_u8(58)
+    pos = pos + 1
+    let dstart = pos
+    let mut u = r
+    while u > 0 {
+      msg.offset(pos).write_u8(48 + (u % 10))
+      pos = pos + 1
+      u = u / 10
+    }
+    let mut lo = dstart
+    let mut hi = pos - 1
+    while lo < hi {
+      let a = msg.offset(lo).read_u8()
+      let b = msg.offset(hi).read_u8()
+      msg.offset(lo).write_u8(b)
+      msg.offset(hi).write_u8(a)
+      lo = lo + 1
+      hi = hi - 1
+    }
+    sha256_finish_from(mid_in, 64, msg, pos, ihash, htmp, w, k)
+    sha256_finish_from(mid_out, 64, ihash, 32, ohash, htmp, w, k)
+    r = r + 1
+  }
+  free(msg)
+  let out = bs_alloc(2, 32, 32)
+  let _ = memcpy(out.offset(16), ohash, 32)
+  free(scratch)
+  out
+}
