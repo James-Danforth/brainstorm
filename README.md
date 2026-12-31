@@ -24,6 +24,8 @@ Give your agent this prompt:
 Setup brainstorm with this link: https://github.com/James-Danforth/brainstorm and use the brainstorm skill.
 ```
 
+To make the skill available across projects, follow the [global skill installation guide](docs/workflows.md#install-the-skill-for-all-projects).
+
 **Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/James-Danforth/brainstorm/master/install.ps1 | iex
