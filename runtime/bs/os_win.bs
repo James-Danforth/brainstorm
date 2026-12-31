@@ -44,7 +44,7 @@ export "C" fn bs_clock_now_ms() -> int {
   if freq <= 0 {
     return 0
   }
-  (now * 1000) / freq
+  return (now * 1000) / freq
 }
 
 export "C" fn bs_fs_remove(path_s: RawPtr) -> RawPtr {

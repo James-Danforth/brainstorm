@@ -196,6 +196,7 @@ entry:
   %r17 = alloca i32
   %r20 = alloca i64
   %r24 = alloca i64
+  %r28 = alloca i64
   %r1 = call i64 @bs_rt_policy_clock()
   %r2 = icmp eq i64 %r1, 0
   store i64 0, ptr %r3
@@ -236,8 +237,20 @@ if_x_6:
   %r25 = load ptr, ptr %r6
   call void @free(ptr %r25)
   %r26 = load i64, ptr %r20
-  %r27 = sdiv i64 0, %r26
-  ret i64 %r27
+  %r27 = icmp sle i64 %r26, 0
+  store i64 0, ptr %r28
+  br i1 %r27, label %if_t_7, label %if_e_8
+if_t_7:
+  ret i64 0
+if_e_8:
+  br label %if_x_9
+if_x_9:
+  %r29 = load i64, ptr %r28
+  %r30 = load i64, ptr %r24
+  %r31 = mul i64 %r30, 1000
+  %r32 = load i64, ptr %r20
+  %r33 = sdiv i64 %r31, %r32
+  ret i64 %r33
 }
 
 define ptr @bs_fs_remove(ptr %arg_path_s) {
