@@ -79,7 +79,11 @@ pub fn main() -> int {
 
 ## References (Skip Unless Needed)
 
-**Do NOT read these files for standard `core/` + `Cli` projects** — everything needed for pure modules, records, enums, `example` tests, `Cli.print`, and 1-shot `apply` is above. Only open a reference if your task specifically requires it:
-- **`references/api.md`** — Only when calling `std.*` packages (`std.bsc`, `std.db`, `std.web`, `std.vec`, `std.regex`, `std.crypto`), `Simd`/`Par`/`Json`/`Crypto`/`Math`, `Bytes`/`ByteBuf`/`IntBuf`/`FloatBuf`, or `Fs`/`Http`/`Net`/`Proc`/`Clock`/`Env`.
-- **`references/cli.md`** — Only when using `pack`, `unpack`, `embed`, `build --lib`, `run --dry-run`, or non-CLI `[capabilities]` in `brainstorm.toml`.
-- **`references/examples.md`** — Only when sketching 15+ module `map --apply` graphs, writing a live `std.web` + `std.db` server, or exporting a `--lib` C-ABI library.
+Standard `core/` + `Cli` tasks can use the workflow above without reading a reference. Open only the page that answers the current question.
+
+- [Standard library packages](references/api.md) for `std.*` import paths and CLI signature lookup.
+- [Syntax and tests](references/syntax.md) for language features beyond the inline examples.
+- [Built-in runtime](references/runtime.md) for collection, buffer, compute, JSON, crypto, or concurrency methods.
+- [Host APIs](references/host.md) for capabilities beyond basic `Cli`.
+- [CLI and manifest](references/cli.md) for advanced commands, capabilities, and dependencies.
+- [Workflow examples](references/examples.md) for map sketches, HTTP/database apps, C-ABI exports, parallel processes, and dependencies.
