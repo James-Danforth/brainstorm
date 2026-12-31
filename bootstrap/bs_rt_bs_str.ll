@@ -9,7 +9,6 @@ declare ptr @bs_list_alloc(i64)
 declare ptr @bs_list_push(ptr, i64)
 declare ptr @bs_list_join(ptr, ptr)
 declare ptr @bs_str_new(ptr, i64)
-declare ptr @bs_bool_to_str(i8)
 declare ptr @bs_float_to_str(double)
 declare ptr @bs_bytes_from_str(ptr)
 declare ptr @bs_bytes_to_hex(ptr)
@@ -128,7 +127,8 @@ declare void @exit(i32)
 declare i32 @memcmp(ptr, ptr, i64)
 declare ptr @malloc(i64)
 
-
+@.str_1 = private constant { i64, i32, i32, [5 x i8] } { i64 -1, i32 1, i32 4, [5 x i8] c"true\00" }, align 8
+@.str_2 = private constant { i64, i32, i32, [6 x i8] } { i64 -1, i32 1, i32 5, [6 x i8] c"false\00" }, align 8
 
 define internal i1 @bs_fn_runtime_bs_str_bs_is_ws(i64 %arg_b) {
 entry:
@@ -2583,4 +2583,28 @@ if_x_9:
   %r38 = load i64, ptr %r30
   %r39 = load ptr, ptr %r14
   ret ptr %r39
+}
+
+define ptr @bs_bool_to_str(i8 %arg_v) {
+entry:
+  %r1 = alloca i8
+  %r5 = alloca i64
+  store i8 %arg_v, ptr %r1
+  %r2 = load i8, ptr %r1
+  %r3 = trunc i64 0 to i8
+  %r4 = icmp ne i8 %r2, %r3
+  store i64 0, ptr %r5
+  br i1 %r4, label %if_t_1, label %if_e_2
+if_t_1:
+  %r6 = getelementptr inbounds i8, ptr @.str_1, i64 16
+  %r7 = call ptr @bs_str_new(ptr %r6, i64 4)
+  ret ptr %r7
+if_e_2:
+  br label %if_x_3
+if_x_3:
+  %r8 = load i64, ptr %r5
+  %r9 = inttoptr i64 %r8 to ptr
+  %r10 = getelementptr inbounds i8, ptr @.str_2, i64 16
+  %r11 = call ptr @bs_str_new(ptr %r10, i64 5)
+  ret ptr %r11
 }

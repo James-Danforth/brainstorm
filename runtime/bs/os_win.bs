@@ -1,0 +1,82 @@
+boundary allow { Ffi }
+
+extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_rt_policy_clock() -> int
+extern "C" fn bs_rt_policy_fs_write_ok(path: RawPtr) -> i8
+extern "C" fn bs_rt_is_dry_run() -> i8
+extern "C" fn bs_rt_note_denial(op: RawPtr, arg: RawPtr)
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn remove(p: RawPtr) -> i32
+extern "C" fn _rmdir(p: RawPtr) -> i32
+extern "C" fn QueryPerformanceFrequency(out: RawPtr) -> i32
+extern "C" fn QueryPerformanceCounter(out: RawPtr) -> i32
+extern "C" fn UnmapViewOfFile(p: RawPtr) -> i32
+extern "C" fn CloseHandle(h: RawPtr) -> i32
+
+fn make_err(msg: str) -> RawPtr {
+  let e = bs_str_new(RawPtr.from_str(msg), msg.len())
+  let box_p = bs_enum_new(0, 0)
+  box_p.offset(24).write_ptr(e)
+  box_p
+}
+
+export "C" fn bs_clock_now_ms() -> int {
+  if bs_rt_policy_clock() == 0 {
+    bs_rt_note_denial(RawPtr.null(), RawPtr.null())
+    return 0
+  }
+  let buf = malloc(16)
+  if buf.is_null() {
+    return 0
+  }
+  let _ = QueryPerformanceFrequency(buf)
+  let _ = QueryPerformanceCounter(buf.offset(8))
+  let freq = buf.read_i64()
+  let now = buf.offset(8).read_i64()
+  free(buf)
+  if freq <= 0 {
+    return 0
+  }
+  (now * 1000) / freq
+}
+
+export "C" fn bs_fs_remove(path_s: RawPtr) -> RawPtr {
+  if path_s.is_null() {
+    return make_err("denied")
+  }
+  let p = path_s.offset(16)
+  if bs_rt_policy_fs_write_ok(p) == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Fs.remove"), p)
+    return make_err("denied")
+  }
+  if bs_rt_is_dry_run() != 0 {
+    return bs_enum_new(1, 0)
+  }
+  if remove(p) == 0 {
+    return bs_enum_new(1, 0)
+  }
+  if _rmdir(p) == 0 {
+    return bs_enum_new(1, 0)
+  }
+  make_err("remove failed")
+}
+
+export "C" fn bs_mmap_unmap(ptr: RawPtr) {
+  if ptr.is_null() {
+    return
+  }
+  let data = ptr.offset(16).read_ptr()
+  let h1 = ptr.offset(32).read_ptr()
+  let h2 = ptr.offset(40).read_ptr()
+  if !data.is_null() {
+    let _ = UnmapViewOfFile(data)
+  }
+  if !h1.is_null() {
+    let _ = CloseHandle(h1)
+  }
+  if !h2.is_null() {
+    let _ = CloseHandle(h2)
+  }
+}

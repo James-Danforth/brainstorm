@@ -490,3 +490,10 @@ export "C" fn bs_arena_persist_bytes(b_ptr: RawPtr) -> RawPtr {
   }
   hdr
 }
+
+export "C" fn bs_bool_to_str(v: i8) -> RawPtr {
+  if v != 0 {
+    return bs_str_new(RawPtr.from_str("true"), 4)
+  }
+  bs_str_new(RawPtr.from_str("false"), 5)
+}
