@@ -26,6 +26,9 @@ type IrCtx {
   fn_params: Map<str, List<ParamDecl>>
   fn_tparams: Map<str, List<str>>
   extern_void: Map<str, str>
+  extra_fns: List<str>
+  closure_n: int
+  mod_prefix: str
 }
 
 type ExprEmit {
@@ -120,9 +123,19 @@ fn emit_list_ho(ctx: IrCtx, target: Expr, op: str, cb: Expr) -> ExprEmit {
   c = push_line(c, "  %r{r5} = load ptr, ptr %r{r4}")
   c = push_line(c, "  %r{ridx} = alloca i64")
   c = push_line(c, "  store i64 0, ptr %r{ridx}")
-  c = push_line(c, "  %r{rout} = alloca ptr")
-  c = push_line(c, "  %r{rinit} = call ptr @bs_list_alloc(i64 0)")
-  c = push_line(c, "  store ptr %r{rinit}, ptr %r{rout}")
+  if op == "any" || op == "all" {
+    c = push_line(c, "  %r{rout} = alloca i1")
+    let init_b = if op == "all" { "1" } else { "0" }
+    c = push_line(c, "  store i1 {init_b}, ptr %r{rout}")
+  } else if op == "find" {
+    c = push_line(c, "  %r{rout} = alloca ptr")
+    c = push_line(c, "  %r{rinit} = call ptr @bs_enum_new(i64 0, i64 0)")
+    c = push_line(c, "  store ptr %r{rinit}, ptr %r{rout}")
+  } else if op != "each" {
+    c = push_line(c, "  %r{rout} = alloca ptr")
+    c = push_line(c, "  %r{rinit} = call ptr @bs_list_alloc(i64 0)")
+    c = push_line(c, "  store ptr %r{rinit}, ptr %r{rout}")
+  }
   c = push_line(c, "  br label %{l_cond}")
   c = push_line(c, "{l_cond}:")
   let rc1 = c.reg_n + 1
@@ -146,7 +159,8 @@ fn emit_list_ho(ctx: IrCtx, target: Expr, op: str, cb: Expr) -> ExprEmit {
   let saved_ty = c.locals_ty
   let mut out_ety = ety
   let res = match cb {
-    Expr.ELambda(pname, body) => {
+    Expr.ELambda(pnames, body) => {
+      let pname = if pnames.len() > 0 { pnames[0] } else { "_" }
       c = c with { locals_slot: saved_slot.set(pname, "%r{rvar}"), locals_ll: saved_ll.set(pname, ell), locals_ty: saved_ty.set(pname, ety) }
       emit_expr(c, body)
     }
@@ -173,6 +187,50 @@ fn emit_list_ho(ctx: IrCtx, target: Expr, op: str, cb: Expr) -> ExprEmit {
     c = push_line(c, "  %r{rcur} = load ptr, ptr %r{rout}")
     c = push_line(c, "  %r{rpush} = call ptr @bs_list_push(ptr %r{rcur}, i64 {ci.reg})")
     c = push_line(c, "  store ptr %r{rpush}, ptr %r{rout}")
+  } else if op == "each" {
+    // side-effect only
+  } else if op == "any" {
+    let kb = coerce(c, res.reg, res.ll, "i1")
+    let lfk = kb.ctx.lbl_n + 1
+    let lfs = kb.ctx.lbl_n + 2
+    let l_hit = "ho_h_{lfk}"
+    let l_nxt = "ho_n_{lfs}"
+    c = kb.ctx with { lbl_n: lfs }
+    c = push_line(c, "  br i1 {kb.reg}, label %{l_hit}, label %{l_nxt}")
+    c = push_line(c, "{l_hit}:")
+    c = push_line(c, "  store i1 1, ptr %r{rout}")
+    c = push_line(c, "  br label %{l_end}")
+    c = push_line(c, "{l_nxt}:")
+  } else if op == "all" {
+    let kb = coerce(c, res.reg, res.ll, "i1")
+    let lfk = kb.ctx.lbl_n + 1
+    let lfs = kb.ctx.lbl_n + 2
+    let l_ok = "ho_o_{lfk}"
+    let l_fail = "ho_f_{lfs}"
+    c = kb.ctx with { lbl_n: lfs }
+    c = push_line(c, "  br i1 {kb.reg}, label %{l_ok}, label %{l_fail}")
+    c = push_line(c, "{l_fail}:")
+    c = push_line(c, "  store i1 0, ptr %r{rout}")
+    c = push_line(c, "  br label %{l_end}")
+    c = push_line(c, "{l_ok}:")
+  } else if op == "find" {
+    let kb = coerce(c, res.reg, res.ll, "i1")
+    let lfk = kb.ctx.lbl_n + 1
+    let lfs = kb.ctx.lbl_n + 2
+    let l_hit = "ho_h_{lfk}"
+    let l_nxt = "ho_n_{lfs}"
+    c = kb.ctx with { lbl_n: lfs }
+    c = push_line(c, "  br i1 {kb.reg}, label %{l_hit}, label %{l_nxt}")
+    c = push_line(c, "{l_hit}:")
+    if ell == "ptr" {
+      c = push_line(c, "  call void @bs_inc_rc(ptr {ce.reg})")
+    }
+    let rbox = c.reg_n + 1
+    c = c with { reg_n: rbox }
+    c = push_line(c, "  %r{rbox} = call ptr @bs_enum_new(i64 1, i64 %r{rb2})")
+    c = push_line(c, "  store ptr %r{rbox}, ptr %r{rout}")
+    c = push_line(c, "  br label %{l_end}")
+    c = push_line(c, "{l_nxt}:")
   } else {
     let kb = coerce(c, res.reg, res.ll, "i1")
     let lfk = kb.ctx.lbl_n + 1
@@ -199,9 +257,99 @@ fn emit_list_ho(ctx: IrCtx, target: Expr, op: str, cb: Expr) -> ExprEmit {
   c = push_line(c, "  store i64 %r{rnxt}, ptr %r{ridx}")
   c = push_line(c, "  br label %{l_cond}")
   c = push_line(c, "{l_end}:")
+  if op == "each" {
+    return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+  }
+  if op == "any" || op == "all" {
+    let rfin = c.reg_n + 1
+    c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load i1, ptr %r{rout}")
+    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "i1", bsty: "bool" }
+  }
+  if op == "find" {
+    let rfin = c.reg_n + 1
+    c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load ptr, ptr %r{rout}")
+    return ExprEmit { ctx: c, reg: "%r{rfin}", ll: "ptr", bsty: "Option<{ety}>" }
+  }
   let rfin = c.reg_n + 1
   c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load ptr, ptr %r{rout}")
   ExprEmit { ctx: c, reg: "%r{rfin}", ll: "ptr", bsty: "List<{out_ety}>" }
+}
+
+fn emit_list_fold(ctx: IrCtx, target: Expr, init_ex: Expr, cb: Expr) -> ExprEmit {
+  let mut c = ctx
+  let te = emit_expr(c, target)
+  let lp = coerce(te.ctx, te.reg, te.ll, "ptr")
+  let ety = list_elem_ty(te.bsty)
+  let ell = ty_to_ll(ety)
+  let ie = emit_expr(lp.ctx, init_ex)
+  let acc_ty = ie.bsty
+  let acc_ll = ie.ll
+  let r1 = ie.ctx.reg_n + 1
+  let r2 = ie.ctx.reg_n + 2
+  let r3 = ie.ctx.reg_n + 3
+  let r4 = ie.ctx.reg_n + 4
+  let r5 = ie.ctx.reg_n + 5
+  let ridx = ie.ctx.reg_n + 6
+  let racc = ie.ctx.reg_n + 7
+  let ln1 = ie.ctx.lbl_n + 1
+  let ln2 = ie.ctx.lbl_n + 2
+  let ln3 = ie.ctx.lbl_n + 3
+  let l_cond = "fl_c_{ln1}"
+  let l_body = "fl_b_{ln2}"
+  let l_end = "fl_e_{ln3}"
+  c = ie.ctx with { reg_n: racc, lbl_n: ln3 }
+  c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {lp.reg}, i64 12")
+  c = push_line(c, "  %r{r2} = load i32, ptr %r{r1}")
+  c = push_line(c, "  %r{r3} = zext i32 %r{r2} to i64")
+  c = push_line(c, "  %r{r4} = getelementptr inbounds i8, ptr {lp.reg}, i64 24")
+  c = push_line(c, "  %r{r5} = load ptr, ptr %r{r4}")
+  c = push_line(c, "  %r{ridx} = alloca i64")
+  c = push_line(c, "  store i64 0, ptr %r{ridx}")
+  c = push_line(c, "  %r{racc} = alloca {acc_ll}")
+  c = push_line(c, "  store {acc_ll} {ie.reg}, ptr %r{racc}")
+  c = push_line(c, "  br label %{l_cond}")
+  c = push_line(c, "{l_cond}:")
+  let rc1 = c.reg_n + 1
+  let rc2 = c.reg_n + 2
+  c = c with { reg_n: rc2 }
+  c = push_line(c, "  %r{rc1} = load i64, ptr %r{ridx}")
+  c = push_line(c, "  %r{rc2} = icmp slt i64 %r{rc1}, %r{r3}")
+  c = push_line(c, "  br i1 %r{rc2}, label %{l_body}, label %{l_end}")
+  c = push_line(c, "{l_body}:")
+  let rb1 = c.reg_n + 1
+  let rb2 = c.reg_n + 2
+  let rvar = c.reg_n + 3
+  c = c with { reg_n: rvar }
+  c = push_line(c, "  %r{rb1} = getelementptr inbounds i64, ptr %r{r5}, i64 %r{rc1}")
+  c = push_line(c, "  %r{rb2} = load i64, ptr %r{rb1}")
+  let ce = coerce(c, "%r{rb2}", "i64", ell)
+  c = push_line(ce.ctx, "  %r{rvar} = alloca {ell}")
+  c = push_line(c, "  store {ell} {ce.reg}, ptr %r{rvar}")
+  let saved_slot = c.locals_slot
+  let saved_ll = c.locals_ll
+  let saved_ty = c.locals_ty
+  let res = match cb {
+    Expr.ELambda(pnames, body) => {
+      let aname = if pnames.len() > 0 { pnames[0] } else { "_acc" }
+      let ename = if pnames.len() > 1 { pnames[1] } else { "_x" }
+      let s1 = saved_slot.set(aname, "%r{racc}").set(ename, "%r{rvar}")
+      let l1 = saved_ll.set(aname, acc_ll).set(ename, ell)
+      let t1 = saved_ty.set(aname, acc_ty).set(ename, ety)
+      emit_expr(c with { locals_slot: s1, locals_ll: l1, locals_ty: t1 }, body)
+    }
+    _ => ExprEmit { ctx: c, reg: ie.reg, ll: acc_ll, bsty: acc_ty }
+  }
+  c = res.ctx with { locals_slot: saved_slot, locals_ll: saved_ll, locals_ty: saved_ty }
+  let cr = coerce(c, res.reg, res.ll, acc_ll)
+  c = push_line(cr.ctx, "  store {acc_ll} {cr.reg}, ptr %r{racc}")
+  let rnxt = c.reg_n + 1
+  c = push_line(c with { reg_n: rnxt }, "  %r{rnxt} = add i64 %r{rc1}, 1")
+  c = push_line(c, "  store i64 %r{rnxt}, ptr %r{ridx}")
+  c = push_line(c, "  br label %{l_cond}")
+  c = push_line(c, "{l_end}:")
+  let rfin = c.reg_n + 1
+  c = push_line(c with { reg_n: rfin }, "  %r{rfin} = load {acc_ll}, ptr %r{racc}")
+  ExprEmit { ctx: c, reg: "%r{rfin}", ll: acc_ll, bsty: acc_ty }
 }
 
 fn list_elem_ty(ty: str) -> str {
@@ -234,6 +382,563 @@ fn opt_res_inner(ty: str) -> str {
     }
   }
   "str"
+}
+
+fn chan_elem_ty(ty: str) -> str {
+  if ty.starts_with("Channel<") && ty.ends_with(">") {
+    return ty.slice(8, ty.len() - 1)
+  }
+  "int"
+}
+
+fn task_elem_ty(ty: str) -> str {
+  if ty.starts_with("Task<") && ty.ends_with(">") {
+    return ty.slice(5, ty.len() - 1)
+  }
+  "int"
+}
+
+fn has_derive(td: TypeDef, trait_name: str) -> bool {
+  for d in td.derives {
+    if d == trait_name {
+      return true
+    }
+  }
+  false
+}
+
+fn type_has_derive(all_types: List<TypeDef>, tname: str, trait_name: str) -> bool {
+  let b = base_type_name(tname)
+  for td in all_types {
+    if td.name == b {
+      return has_derive(td, trait_name)
+    }
+  }
+  false
+}
+
+fn add_unique_str(xs: List<str>, s: str) -> List<str> {
+  for x in xs {
+    if x == s {
+      return xs
+    }
+  }
+  xs.push(s)
+}
+
+fn collect_stmts_idents(stmts: List<Stmt>, bound: Map<str, str>, out: List<str>) -> List<str> {
+  let mut b = bound
+  let mut acc = out
+  for st in stmts {
+    match st {
+      Stmt.SLet(_, nm, _, ex) => {
+        acc = collect_expr_idents(ex, b, acc)
+        b = b.set(nm, "1")
+      }
+      Stmt.SAssign(nm, ex) => {
+        if !b.has(nm) { acc = add_unique_str(acc, nm) }
+        acc = collect_expr_idents(ex, b, acc)
+      }
+      Stmt.SReturn(ex) => {
+        acc = collect_expr_idents(ex, b, acc)
+      }
+      Stmt.SWhile(cond, body) => {
+        acc = collect_expr_idents(cond, b, acc)
+        acc = collect_stmts_idents(body, b, acc)
+      }
+      Stmt.SFor(vnm, iter, body) => {
+        acc = collect_expr_idents(iter, b, acc)
+        acc = collect_stmts_idents(body, b.set(vnm, "1"), acc)
+      }
+      Stmt.SExpr(ex) => {
+        acc = collect_expr_idents(ex, b, acc)
+      }
+      _ => {}
+    }
+  }
+  acc
+}
+
+fn collect_expr_idents(e: Expr, bound: Map<str, str>, out: List<str>) -> List<str> {
+  match e {
+    Expr.EIdent(nm) => {
+      if !bound.has(nm) { add_unique_str(out, nm) } else { out }
+    }
+    Expr.EUnary(_, sub) => collect_expr_idents(sub, bound, out)
+    Expr.EBinary(_, l, r) => collect_expr_idents(r, bound, collect_expr_idents(l, bound, out))
+    Expr.ECall(callee, args) => {
+      let mut acc = collect_expr_idents(callee, bound, out)
+      for a in args { acc = collect_expr_idents(a, bound, acc) }
+      acc
+    }
+    Expr.EField(t, _) => collect_expr_idents(t, bound, out)
+    Expr.EIndex(t, idx) => collect_expr_idents(idx, bound, collect_expr_idents(t, bound, out))
+    Expr.EList(items) => {
+      let mut acc = out
+      for it in items { acc = collect_expr_idents(it, bound, acc) }
+      acc
+    }
+    Expr.ERecord(_, _, fvals) => {
+      let mut acc = out
+      for fv in fvals { acc = collect_expr_idents(fv, bound, acc) }
+      acc
+    }
+    Expr.EWith(base, _, fvals) => {
+      let mut acc = collect_expr_idents(base, bound, out)
+      for fv in fvals { acc = collect_expr_idents(fv, bound, acc) }
+      acc
+    }
+    Expr.ECoalesce(l, r) => collect_expr_idents(r, bound, collect_expr_idents(l, bound, out))
+    Expr.ETry(sub) => collect_expr_idents(sub, bound, out)
+    Expr.EPipe(l, r) => collect_expr_idents(r, bound, collect_expr_idents(l, bound, out))
+    Expr.ELambda(pnames, body) => {
+      let mut b2 = bound
+      for p in pnames { b2 = b2.set(p, "1") }
+      collect_expr_idents(body, b2, out)
+    }
+    Expr.EIf(cond, ts, es) => {
+      let a1 = collect_expr_idents(cond, bound, out)
+      let a2 = collect_stmts_idents(ts, bound, a1)
+      collect_stmts_idents(es, bound, a2)
+    }
+    Expr.EMatch(scrut, _, arms) => {
+      let mut acc = collect_expr_idents(scrut, bound, out)
+      for a in arms { acc = collect_expr_idents(a, bound, acc) }
+      acc
+    }
+    _ => out
+  }
+}
+
+fn emit_closure_val(ctx: IrCtx, pnames: List<str>, body: Expr) -> ExprEmit {
+  let mut c = ctx
+  let mut bound = Map.new()
+  for p in pnames { bound = bound.set(p, "1") }
+  let raw_idents = collect_expr_idents(body, bound, [])
+  let mut caps: List<str> = []
+  for nm in raw_idents {
+    if c.locals_slot.has(nm) {
+      caps = caps.push(nm)
+    }
+  }
+  let cl_id = c.closure_n + 1
+  c = c with { closure_n: cl_id }
+  let cl_sym = "bs_cl_{c.mod_prefix}_{cl_id}"
+  let env_reg = if caps.len() > 0 {
+    let re = c.reg_n + 1
+    let env_bytes = 16 + caps.len() * 8
+    c = push_line(c with { reg_n: re }, "  %r{re} = call ptr @bs_alloc(i32 6, i32 {caps.len()}, i64 {env_bytes})")
+    let mut k = 0
+    while k < caps.len() {
+      let cnm = caps[k]
+      let cslot = c.locals_slot.get(cnm) ?? ""
+      let cll = c.locals_ll.get(cnm) ?? "i64"
+      let rv = c.reg_n + 1
+      let rg = c.reg_n + 2
+      c = c with { reg_n: rg }
+      c = push_line(c, "  %r{rv} = load {cll}, ptr {cslot}")
+      if cll == "ptr" {
+        c = push_line(c, "  call void @bs_inc_rc(ptr %r{rv})")
+      }
+      let off = 16 + k * 8
+      c = push_line(c, "  %r{rg} = getelementptr inbounds i8, ptr %r{re}, i64 {off}")
+      c = push_line(c, "  store {cll} %r{rv}, ptr %r{rg}")
+      k = k + 1
+    }
+    "%r{re}"
+  } else {
+    "null"
+  }
+  let mut fctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: c.str_n, code: [], globals: c.globals, str_cache: c.str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "i64", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: c.all_types, all_enums: c.all_enums, var_tags: c.var_tags, var_enums: c.var_enums, fn_syms: c.fn_syms, fn_rets: c.fn_rets, fn_params: c.fn_params, fn_tparams: c.fn_tparams, extern_void: c.extern_void, extra_fns: c.extra_fns, closure_n: c.closure_n, mod_prefix: c.mod_prefix }
+  let mut k2 = 0
+  while k2 < caps.len() {
+    let cnm = caps[k2]
+    let cll = c.locals_ll.get(cnm) ?? "i64"
+    let cty = c.locals_ty.get(cnm) ?? "int"
+    let off = 16 + k2 * 8
+    let r1 = fctx.reg_n + 1
+    let r2 = fctx.reg_n + 2
+    let r3 = fctx.reg_n + 3
+    fctx = fctx with { reg_n: r3 }
+    fctx = push_line(fctx, "  %r{r1} = getelementptr inbounds i8, ptr %env, i64 {off}")
+    fctx = push_line(fctx, "  %r{r2} = load {cll}, ptr %r{r1}")
+    fctx = push_line(fctx, "  %r{r3} = alloca {cll}")
+    fctx = push_line(fctx, "  store {cll} %r{r2}, ptr %r{r3}")
+    fctx = fctx with { locals_slot: fctx.locals_slot.set(cnm, "%r{r3}"), locals_ll: fctx.locals_ll.set(cnm, cll), locals_ty: fctx.locals_ty.set(cnm, cty) }
+    k2 = k2 + 1
+  }
+  let mut psig: List<str> = ["ptr %env"]
+  let mut pi = 0
+  while pi < pnames.len() {
+    let pnm = pnames[pi]
+    psig = psig.push("i64 %arg_{pnm}")
+    let rs = fctx.reg_n + 1
+    fctx = push_line(fctx with { reg_n: rs }, "  %r{rs} = alloca i64")
+    fctx = push_line(fctx, "  store i64 %arg_{pnm}, ptr %r{rs}")
+    fctx = fctx with { locals_slot: fctx.locals_slot.set(pnm, "%r{rs}"), locals_ll: fctx.locals_ll.set(pnm, "i64"), locals_ty: fctx.locals_ty.set(pnm, "int") }
+    pi = pi + 1
+  }
+  let be = emit_expr(fctx, body)
+  fctx = be.ctx
+  if !fctx.terminated {
+    if be.ll == "ptr" {
+      fctx = push_line(fctx, "  call void @bs_inc_rc(ptr {be.reg})")
+    }
+    let cr = coerce(fctx, be.reg, be.ll, "i64")
+    fctx = push_line(cr.ctx, "  ret i64 {cr.reg}")
+  }
+  let mut allocas: List<str> = []
+  let mut rest_code: List<str> = []
+  for ln in fctx.code {
+    if ln.contains(" = alloca ") {
+      allocas = allocas.push(ln)
+    } else {
+      rest_code = rest_code.push(ln)
+    }
+  }
+  let mut ordered: List<str> = []
+  for a in allocas { ordered = ordered.push(a) }
+  for r in rest_code { ordered = ordered.push(r) }
+  let body_txt = ordered.join("\n")
+  let pstr = psig.join(", ")
+  let fn_ir = "define internal i64 @{cl_sym}({pstr}) {\nentry:\n{body_txt}\n}"
+  c = c with { globals: fctx.globals, str_cache: fctx.str_cache, str_n: fctx.str_n, extra_fns: fctx.extra_fns.push(fn_ir), closure_n: fctx.closure_n }
+  let rbox = c.reg_n + 1
+  let rg0 = c.reg_n + 2
+  let rg1 = c.reg_n + 3
+  c = c with { reg_n: rg1 }
+  c = push_line(c, "  %r{rbox} = call ptr @bs_alloc(i32 6, i32 2, i64 32)")
+  c = push_line(c, "  %r{rg0} = getelementptr inbounds i8, ptr %r{rbox}, i64 16")
+  c = push_line(c, "  store ptr @{cl_sym}, ptr %r{rg0}")
+  c = push_line(c, "  %r{rg1} = getelementptr inbounds i8, ptr %r{rbox}, i64 24")
+  c = push_line(c, "  store ptr {env_reg}, ptr %r{rg1}")
+  let fty = if pnames.len() == 0 { "Fn()->{be.bsty}" } else { "Fn({pnames.len()})->{be.bsty}" }
+  ExprEmit { ctx: c, reg: "%r{rbox}", ll: "ptr", bsty: fty }
+}
+
+fn emit_json_push_val(ctx: IrCtx, buf: str, val: str, ll: str, bsty: str) -> IrCtx {
+  let mut c = ctx
+  if bsty == "str" {
+    let q = intern_str(c, "\"")
+    c = push_line(q.ctx, "  call void @bs_strbuf_push(ptr {buf}, ptr {q.reg})")
+    let re = c.reg_n + 1
+    c = push_line(c with { reg_n: re }, "  %r{re} = call ptr @bs_json_escape(ptr {val})")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr %r{re})")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {q.reg})")
+    return c
+  }
+  if bsty == "int" {
+    c = push_line(c, "  call void @bs_strbuf_push_int(ptr {buf}, i64 {val})")
+    return c
+  }
+  if bsty == "bool" {
+    let vb = coerce(c, val, ll, "i1")
+    let lt = vb.ctx.lbl_n + 1
+    let lf = vb.ctx.lbl_n + 2
+    let lx = vb.ctx.lbl_n + 3
+    let st = intern_str(vb.ctx with { lbl_n: lx }, "true")
+    let sf = intern_str(st.ctx, "false")
+    c = sf.ctx
+    c = push_line(c, "  br i1 {vb.reg}, label %jb_t_{lt}, label %jb_f_{lf}")
+    c = push_line(c, "jb_t_{lt}:")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {st.reg})")
+    c = push_line(c, "  br label %jb_x_{lx}")
+    c = push_line(c, "jb_f_{lf}:")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {sf.reg})")
+    c = push_line(c, "  br label %jb_x_{lx}")
+    c = push_line(c, "jb_x_{lx}:")
+    return c
+  }
+  if bsty == "float" {
+    let vd = coerce(c, val, ll, "double")
+    let rf = vd.ctx.reg_n + 1
+    c = push_line(vd.ctx with { reg_n: rf }, "  %r{rf} = call ptr @bs_float_to_str(double {vd.reg})")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr %r{rf})")
+    return c
+  }
+  if bsty.starts_with("Option<") {
+    let inner = opt_res_inner(bsty)
+    let ill = ty_to_ll(inner)
+    let rtagp = c.reg_n + 1
+    let rtag = c.reg_n + 2
+    let rcmp = c.reg_n + 3
+    let l1 = c.lbl_n + 1
+    let l2 = c.lbl_n + 2
+    let l3 = c.lbl_n + 3
+    let sn = intern_str(c with { reg_n: rcmp, lbl_n: l3 }, "null")
+    c = sn.ctx
+    c = push_line(c, "  %r{rtagp} = getelementptr inbounds i8, ptr {val}, i64 16")
+    c = push_line(c, "  %r{rtag} = load i64, ptr %r{rtagp}")
+    c = push_line(c, "  %r{rcmp} = icmp eq i64 %r{rtag}, 0")
+    c = push_line(c, "  br i1 %r{rcmp}, label %jo_n_{l1}, label %jo_s_{l2}")
+    c = push_line(c, "jo_n_{l1}:")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {sn.reg})")
+    c = push_line(c, "  br label %jo_x_{l3}")
+    c = push_line(c, "jo_s_{l2}:")
+    let rpp = c.reg_n + 1
+    let rpv = c.reg_n + 2
+    c = c with { reg_n: rpv }
+    c = push_line(c, "  %r{rpp} = getelementptr inbounds i8, ptr {val}, i64 24")
+    c = push_line(c, "  %r{rpv} = load {ill}, ptr %r{rpp}")
+    c = emit_json_push_val(c, buf, "%r{rpv}", ill, inner)
+    c = push_line(c, "  br label %jo_x_{l3}")
+    c = push_line(c, "jo_x_{l3}:")
+    return c
+  }
+  if bsty.starts_with("List<") {
+    let ety = list_elem_ty(bsty)
+    let ell = ty_to_ll(ety)
+    let sb = intern_str(c, "[")
+    let se = intern_str(sb.ctx, "]")
+    let sc = intern_str(se.ctx, ",")
+    c = push_line(sc.ctx, "  call void @bs_strbuf_push(ptr {buf}, ptr {sb.reg})")
+    let r1 = c.reg_n + 1
+    let r2 = c.reg_n + 2
+    let r3 = c.reg_n + 3
+    let r4 = c.reg_n + 4
+    let r5 = c.reg_n + 5
+    let ridx = c.reg_n + 6
+    let l1 = c.lbl_n + 1
+    let l2 = c.lbl_n + 2
+    let l3 = c.lbl_n + 3
+    let l4 = c.lbl_n + 4
+    let l5 = c.lbl_n + 5
+    c = c with { reg_n: ridx, lbl_n: l5 }
+    c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {val}, i64 12")
+    c = push_line(c, "  %r{r2} = load i32, ptr %r{r1}")
+    c = push_line(c, "  %r{r3} = zext i32 %r{r2} to i64")
+    c = push_line(c, "  %r{r4} = getelementptr inbounds i8, ptr {val}, i64 24")
+    c = push_line(c, "  %r{r5} = load ptr, ptr %r{r4}")
+    c = push_line(c, "  %r{ridx} = alloca i64")
+    c = push_line(c, "  store i64 0, ptr %r{ridx}")
+    c = push_line(c, "  br label %jl_c_{l1}")
+    c = push_line(c, "jl_c_{l1}:")
+    let rc1 = c.reg_n + 1
+    let rc2 = c.reg_n + 2
+    c = c with { reg_n: rc2 }
+    c = push_line(c, "  %r{rc1} = load i64, ptr %r{ridx}")
+    c = push_line(c, "  %r{rc2} = icmp slt i64 %r{rc1}, %r{r3}")
+    c = push_line(c, "  br i1 %r{rc2}, label %jl_b_{l2}, label %jl_e_{l3}")
+    c = push_line(c, "jl_b_{l2}:")
+    let rgt = c.reg_n + 1
+    c = push_line(c with { reg_n: rgt }, "  %r{rgt} = icmp sgt i64 %r{rc1}, 0")
+    c = push_line(c, "  br i1 %r{rgt}, label %jl_cm_{l4}, label %jl_el_{l5}")
+    c = push_line(c, "jl_cm_{l4}:")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {sc.reg})")
+    c = push_line(c, "  br label %jl_el_{l5}")
+    c = push_line(c, "jl_el_{l5}:")
+    let rep = c.reg_n + 1
+    let rev = c.reg_n + 2
+    c = c with { reg_n: rev }
+    c = push_line(c, "  %r{rep} = getelementptr inbounds i64, ptr %r{r5}, i64 %r{rc1}")
+    c = push_line(c, "  %r{rev} = load i64, ptr %r{rep}")
+    let ce = coerce(c, "%r{rev}", "i64", ell)
+    c = emit_json_push_val(ce.ctx, buf, ce.reg, ell, ety)
+    let rnxt = c.reg_n + 1
+    c = push_line(c with { reg_n: rnxt }, "  %r{rnxt} = add i64 %r{rc1}, 1")
+    c = push_line(c, "  store i64 %r{rnxt}, ptr %r{ridx}")
+    c = push_line(c, "  br label %jl_c_{l1}")
+    c = push_line(c, "jl_e_{l3}:")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr {se.reg})")
+    return c
+  }
+  if type_has_derive(c.all_types, bsty, "Json") {
+    let bn = base_type_name(bsty)
+    let rj = c.reg_n + 1
+    c = push_line(c with { reg_n: rj }, "  %r{rj} = call ptr @bs_derive_to_json_{bn}(ptr {val})")
+    c = push_line(c, "  call void @bs_strbuf_push(ptr {buf}, ptr %r{rj})")
+    return c
+  }
+  let sn = intern_str(c, "null")
+  push_line(sn.ctx, "  call void @bs_strbuf_push(ptr {buf}, ptr {sn.reg})")
+}
+
+type DeriveFnRes {
+  fn_ir: str
+  globals: List<str>
+  str_cache: Map<str, str>
+  str_n: int
+}
+
+fn emit_derive_to_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List<str>, str_cache: Map<str, str>, str_n: int) -> DeriveFnRes {
+  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
+  let rb = c.reg_n + 1
+  c = push_line(c with { reg_n: rb }, "  %r{rb} = call ptr @bs_strbuf_new()")
+  let sopen = intern_str(c, "{")
+  c = push_line(sopen.ctx, "  call void @bs_strbuf_push(ptr %r{rb}, ptr {sopen.reg})")
+  let mut i = 0
+  while i < td.fields.len() {
+    let fd = td.fields[i]
+    let pfx = if i > 0 { ",\"{fd.name}\":" } else { "\"{fd.name}\":" }
+    let sk = intern_str(c, pfx)
+    c = push_line(sk.ctx, "  call void @bs_strbuf_push(ptr %r{rb}, ptr {sk.reg})")
+    let fll = ty_to_ll(fd.ty)
+    let off = 16 + i * 8
+    let rp = c.reg_n + 1
+    let rv = c.reg_n + 2
+    c = c with { reg_n: rv }
+    c = push_line(c, "  %r{rp} = getelementptr inbounds i8, ptr %rec, i64 {off}")
+    c = push_line(c, "  %r{rv} = load {fll}, ptr %r{rp}")
+    c = emit_json_push_val(c, "%r{rb}", "%r{rv}", fll, fd.ty)
+    i = i + 1
+  }
+  let sclose = intern_str(c, "}")
+  c = push_line(sclose.ctx, "  call void @bs_strbuf_push(ptr %r{rb}, ptr {sclose.reg})")
+  let rout = c.reg_n + 1
+  c = push_line(c with { reg_n: rout }, "  %r{rout} = call ptr @bs_strbuf_to_str(ptr %r{rb})")
+  c = push_line(c, "  ret ptr %r{rout}")
+  let mut allocas: List<str> = []
+  let mut rest: List<str> = []
+  for ln in c.code {
+    if ln.contains(" = alloca ") { allocas = allocas.push(ln) } else { rest = rest.push(ln) }
+  }
+  let mut ordered: List<str> = []
+  for a in allocas { ordered = ordered.push(a) }
+  for r in rest { ordered = ordered.push(r) }
+  let body_txt = ordered.join("\n")
+  let linkage = if td.is_pub { "" } else { "internal " }
+  let fn_ir = "define {linkage}ptr @bs_derive_to_json_{td.name}(ptr %rec) {\nentry:\n{body_txt}\n}"
+  DeriveFnRes { fn_ir: fn_ir, globals: c.globals, str_cache: c.str_cache, str_n: c.str_n }
+}
+
+fn emit_derive_from_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List<str>, str_cache: Map<str, str>, str_n: int) -> DeriveFnRes {
+  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
+  let rv1 = c.reg_n + 1
+  let rv2 = c.reg_n + 2
+  let rrec = c.reg_n + 3
+  c = c with { reg_n: rrec }
+  c = push_line(c, "  %r{rv1} = call i8 @bs_json_is_valid(ptr %raw)")
+  c = push_line(c, "  %r{rv2} = icmp eq i8 %r{rv1}, 0")
+  c = push_line(c, "  br i1 %r{rv2}, label %dfj_fail, label %dfj_ok_0")
+  c = push_line(c, "dfj_ok_0:")
+  let rbytes = 16 + td.fields.len() * 8
+  c = push_line(c, "  %r{rrec} = call ptr @bs_alloc(i32 6, i32 {td.fields.len()}, i64 {rbytes})")
+  let mut i = 0
+  while i < td.fields.len() {
+    let fd = td.fields[i]
+    let sk = intern_str(c, fd.name)
+    c = sk.ctx
+    let off = 16 + i * 8
+    let nxt_lbl = "dfj_ok_{i + 1}"
+    if fd.ty == "str" || fd.ty == "int" || fd.ty == "bool" || fd.ty == "float" || fd.ty == "List<str>" {
+      let cfn = match fd.ty {
+        "str" => "bs_json_get_str"
+        "int" => "bs_json_get_int"
+        "bool" => "bs_json_get_bool"
+        "float" => "bs_json_get_float"
+        _ => "bs_json_get_list"
+      }
+      let fll = ty_to_ll(fd.ty)
+      let ropt = c.reg_n + 1
+      let rtp = c.reg_n + 2
+      let rtg = c.reg_n + 3
+      let rbad = c.reg_n + 4
+      c = c with { reg_n: rbad }
+      c = push_line(c, "  %r{ropt} = call ptr @{cfn}(ptr %raw, ptr {sk.reg})")
+      c = push_line(c, "  %r{rtp} = getelementptr inbounds i8, ptr %r{ropt}, i64 16")
+      c = push_line(c, "  %r{rtg} = load i64, ptr %r{rtp}")
+      c = push_line(c, "  %r{rbad} = icmp eq i64 %r{rtg}, 0")
+      c = push_line(c, "  br i1 %r{rbad}, label %dfj_fail, label %{nxt_lbl}")
+      c = push_line(c, "{nxt_lbl}:")
+      let rpp = c.reg_n + 1
+      let rpv = c.reg_n + 2
+      let rfp = c.reg_n + 3
+      c = c with { reg_n: rfp }
+      c = push_line(c, "  %r{rpp} = getelementptr inbounds i8, ptr %r{ropt}, i64 24")
+      if fd.ty == "bool" {
+        let rtr = c.reg_n + 1
+        c = c with { reg_n: rtr }
+        c = push_line(c, "  %r{rpv} = load i64, ptr %r{rpp}")
+        c = push_line(c, "  %r{rtr} = trunc i64 %r{rpv} to i1")
+        c = push_line(c, "  %r{rfp} = getelementptr inbounds i8, ptr %r{rrec}, i64 {off}")
+        c = push_line(c, "  store i1 %r{rtr}, ptr %r{rfp}")
+      } else {
+        c = push_line(c, "  %r{rpv} = load {fll}, ptr %r{rpp}")
+        if fll == "ptr" {
+          c = push_line(c, "  call void @bs_inc_rc(ptr %r{rpv})")
+        }
+        c = push_line(c, "  %r{rfp} = getelementptr inbounds i8, ptr %r{rrec}, i64 {off}")
+        c = push_line(c, "  store {fll} %r{rpv}, ptr %r{rfp}")
+      }
+    } else if fd.ty.starts_with("Option<") {
+      let inner = opt_res_inner(fd.ty)
+      let cfn = match inner {
+        "str" => "bs_json_get_str"
+        "int" => "bs_json_get_int"
+        "bool" => "bs_json_get_bool"
+        "float" => "bs_json_get_float"
+        "List<str>" => "bs_json_get_list"
+        _ => "bs_json_get_str"
+      }
+      let ropt = c.reg_n + 1
+      let rfp = c.reg_n + 2
+      c = c with { reg_n: rfp }
+      c = push_line(c, "  %r{ropt} = call ptr @{cfn}(ptr %raw, ptr {sk.reg})")
+      c = push_line(c, "  call void @bs_inc_rc(ptr %r{ropt})")
+      c = push_line(c, "  %r{rfp} = getelementptr inbounds i8, ptr %r{rrec}, i64 {off}")
+      c = push_line(c, "  store ptr %r{ropt}, ptr %r{rfp}")
+    } else if type_has_derive(all_types, fd.ty, "Json") {
+      let bn = base_type_name(fd.ty)
+      let ropt = c.reg_n + 1
+      let rtp = c.reg_n + 2
+      let rtg = c.reg_n + 3
+      let rbad = c.reg_n + 4
+      let mid_lbl = "dfj_sub_{i}"
+      c = c with { reg_n: rbad }
+      c = push_line(c, "  %r{ropt} = call ptr @bs_json_get_raw(ptr %raw, ptr {sk.reg})")
+      c = push_line(c, "  %r{rtp} = getelementptr inbounds i8, ptr %r{ropt}, i64 16")
+      c = push_line(c, "  %r{rtg} = load i64, ptr %r{rtp}")
+      c = push_line(c, "  %r{rbad} = icmp eq i64 %r{rtg}, 0")
+      c = push_line(c, "  br i1 %r{rbad}, label %dfj_fail, label %{mid_lbl}")
+      c = push_line(c, "{mid_lbl}:")
+      let rpp = c.reg_n + 1
+      let rsub = c.reg_n + 2
+      let ropt2 = c.reg_n + 3
+      let rtp2 = c.reg_n + 4
+      let rtg2 = c.reg_n + 5
+      let rbad2 = c.reg_n + 6
+      c = c with { reg_n: rbad2 }
+      c = push_line(c, "  %r{rpp} = getelementptr inbounds i8, ptr %r{ropt}, i64 24")
+      c = push_line(c, "  %r{rsub} = load ptr, ptr %r{rpp}")
+      c = push_line(c, "  %r{ropt2} = call ptr @bs_derive_from_json_{bn}(ptr %r{rsub})")
+      c = push_line(c, "  %r{rtp2} = getelementptr inbounds i8, ptr %r{ropt2}, i64 16")
+      c = push_line(c, "  %r{rtg2} = load i64, ptr %r{rtp2}")
+      c = push_line(c, "  %r{rbad2} = icmp eq i64 %r{rtg2}, 0")
+      c = push_line(c, "  br i1 %r{rbad2}, label %dfj_fail, label %{nxt_lbl}")
+      c = push_line(c, "{nxt_lbl}:")
+      let rpp2 = c.reg_n + 1
+      let rval = c.reg_n + 2
+      let rfp = c.reg_n + 3
+      c = c with { reg_n: rfp }
+      c = push_line(c, "  %r{rpp2} = getelementptr inbounds i8, ptr %r{ropt2}, i64 24")
+      c = push_line(c, "  %r{rval} = load ptr, ptr %r{rpp2}")
+      c = push_line(c, "  call void @bs_inc_rc(ptr %r{rval})")
+      c = push_line(c, "  %r{rfp} = getelementptr inbounds i8, ptr %r{rrec}, i64 {off}")
+      c = push_line(c, "  store ptr %r{rval}, ptr %r{rfp}")
+    } else {
+      let rfp = c.reg_n + 1
+      c = c with { reg_n: rfp }
+      c = push_line(c, "  %r{rfp} = getelementptr inbounds i8, ptr %r{rrec}, i64 {off}")
+      c = push_line(c, "  store i64 0, ptr %r{rfp}")
+    }
+    i = i + 1
+  }
+  let rbox = c.reg_n + 1
+  let rbp = c.reg_n + 2
+  c = c with { reg_n: rbp }
+  c = push_line(c, "  %r{rbox} = call ptr @bs_enum_new(i64 1, i64 0)")
+  c = push_line(c, "  %r{rbp} = getelementptr inbounds i8, ptr %r{rbox}, i64 24")
+  c = push_line(c, "  store ptr %r{rrec}, ptr %r{rbp}")
+  c = push_line(c, "  ret ptr %r{rbox}")
+  let rnone = c.reg_n + 1
+  c = c with { reg_n: rnone }
+  c = push_line(c, "dfj_fail:")
+  c = push_line(c, "  %r{rnone} = call ptr @bs_enum_new(i64 0, i64 0)")
+  c = push_line(c, "  ret ptr %r{rnone}")
+  let body_txt = c.code.join("\n")
+  let linkage = if td.is_pub { "" } else { "internal " }
+  let fn_ir = "define {linkage}ptr @bs_derive_from_json_{td.name}(ptr %raw) {\nentry:\n{body_txt}\n}"
+  DeriveFnRes { fn_ir: fn_ir, globals: c.globals, str_cache: c.str_cache, str_n: c.str_n }
 }
 
 fn is_generic_param(ty: str) -> bool {
@@ -877,10 +1582,33 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
   while i < n {
     if raw.byte_at(i) == 123 {
       let mut j = i + 1
-      while j < n && raw.byte_at(j) != 125 && raw.byte_at(j) != 123 {
+      let mut depth = 1
+      let mut in_q = false
+      while j < n && depth > 0 {
+        let jb = raw.byte_at(j)
+        if in_q {
+          if jb == 92 && j + 1 < n {
+            j = j + 2
+            continue
+          }
+          if jb == 34 {
+            in_q = false
+          }
+        } else {
+          if jb == 34 {
+            in_q = true
+          } else if jb == 123 {
+            depth = depth + 1
+          } else if jb == 125 {
+            depth = depth - 1
+            if depth == 0 {
+              break
+            }
+          }
+        }
         j = j + 1
       }
-      if j < n && raw.byte_at(j) == 125 {
+      if j < n && raw.byte_at(j) == 125 && depth == 0 {
         let cand = raw.slice(i + 1, j).trim()
         let segs = cand.split(".")
         if segs.len() >= 1 && c.locals_slot.has(segs[0]) {
@@ -963,6 +1691,7 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
           }
         }
         if cand.len() > 0 && cand.byte_at(0) != 34 && !cand.contains(":") {
+          let first_b = cand.byte_at(0)
           let mut lead_end = 0
           while lead_end < cand.len() {
             let lb = cand.byte_at(lead_end)
@@ -973,10 +1702,13 @@ fn emit_interp_str(ctx: IrCtx, raw: str) -> ExprEmit {
             }
           }
           let lead = cand.slice(0, lead_end)
-          let is_builtin_ns = lead == "Par" || lead == "Clock" || lead == "Json" || lead == "Math" || lead == "Crypto" || lead == "Simd" || lead == "Bytes" || lead == "IntBuf" || lead == "FloatBuf" || lead == "ByteBuf" || lead == "IntMap"
-          if lead != "" && (c.locals_slot.has(lead) || c.fn_syms.has(lead) || is_builtin_ns) {
+          let is_builtin_ns = lead == "Par" || lead == "Clock" || lead == "Json" || lead == "Math" || lead == "Crypto" || lead == "Simd" || lead == "Bytes" || lead == "IntBuf" || lead == "FloatBuf" || lead == "ByteBuf" || lead == "IntMap" || lead == "Env" || lead == "Fs" || lead == "File" || lead == "Os" || lead == "Net" || lead == "Http" || lead == "StrBuf" || lead == "BitSet" || lead == "Map" || lead == "List" || lead == "Channel" || lead == "Task" || lead == "Mmap" || lead == "RawPtr" || lead == "Option" || lead == "Result"
+          let is_expr_kw = lead == "if" || lead == "match" || lead == "true" || lead == "false"
+          let is_expr_punct = first_b == 40 || first_b == 33 || first_b == 45 || first_b == 91
+          let is_num_op = first_b >= 48 && first_b <= 57 && (cand.contains("+") || cand.contains("-") || cand.contains("*") || cand.contains("/") || cand.contains("%") || cand.contains("==") || cand.contains("!=") || cand.contains("<") || cand.contains(">"))
+          if (lead != "" && (c.locals_slot.has(lead) || c.fn_syms.has(lead) || c.var_tags.has(lead) || is_builtin_ns || is_expr_kw)) || is_expr_punct || is_num_op {
             let tmp_ast = parse_module_ast("__interp", "fn __i() -> int { {cand} }")
-            if tmp_ast.fns.len() > 0 && tmp_ast.fns[0].body.len() > 0 {
+            if tmp_ast.fns.len() > 0 && tmp_ast.fns[0].body.len() == 1 {
               match tmp_ast.fns[0].body[0] {
                 Stmt.SExpr(sub_ex) => {
                   if i > lit_start {
@@ -1551,6 +2283,46 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_par_run_workers(i64 {i0.reg}, ptr {p1.reg}, ptr @{fn_sym})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<{rty}>" }
           }
+          if ns == "Channel" && field == "new" {
+            let rn = c.reg_n + 1
+            c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_chan_new()")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Channel<Any>" }
+          }
+          if ns == "Task" && field == "spawn" && args.len() == 1 {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let ret_ty = if a0.bsty.contains("->") {
+              let ar = a0.bsty.index_of("->")
+              a0.bsty.slice(ar + 2, a0.bsty.len())
+            } else {
+              "int"
+            }
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_task_spawn(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Task<{ret_ty}>" }
+          }
+          if ns == "Task" && field == "all" && args.len() == 1 {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let t_ty = list_elem_ty(a0.bsty)
+            let inner = task_elem_ty(t_ty)
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_task_all(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<{inner}>" }
+          }
+          if ns == "Task" && field == "sleep_ms" && args.len() == 1 {
+            let a0 = emit_expr(c, args[0])
+            let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+            c = push_line(i0.ctx, "  call void @bs_sleep_ms(i64 {i0.reg})")
+            return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+          }
+          if field == "from_json" && args.len() == 1 && type_has_derive(c.all_types, ns, "Json") {
+            let a0 = emit_expr(c, args[0])
+            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+            let rn = p0.ctx.reg_n + 1
+            c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_derive_from_json_{ns}(ptr {p0.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<{ns}>" }
+          }
           if ns == "RawPtr" && field == "null" {
             return ExprEmit { ctx: c, reg: "null", ll: "ptr", bsty: "RawPtr" }
           }
@@ -1643,6 +2415,11 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       let tp = coerce(c, te.reg, te.ll, "ptr")
       c = tp.ctx
       if field == "len" {
+        if te.bsty.starts_with("Channel") {
+          let rn = c.reg_n + 1
+          c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_chan_len(ptr {tp.reg})")
+          return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+        }
         if te.bsty == "Mmap" {
           let r1 = c.reg_n + 1
           let r2 = c.reg_n + 2
@@ -2236,8 +3013,72 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(s1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_str_slice(ptr {tp.reg}, i64 {s0.reg}, i64 {s1.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
-      if (field == "map" || field == "filter") && args.len() >= 1 {
+      if field == "to_json" && type_has_derive(c.all_types, te.bsty, "Json") {
+        let bn = base_type_name(te.bsty)
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_derive_to_json_{bn}(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+      }
+      if field == "send" && te.bsty.starts_with("Channel") && args.len() == 1 {
+        let a0 = emit_expr(c, args[0])
+        c = a0.ctx
+        if a0.ll == "ptr" {
+          c = push_line(c, "  call void @bs_inc_rc(ptr {a0.reg})")
+        }
+        let ci = coerce(c, a0.reg, a0.ll, "i64")
+        let rn = ci.ctx.reg_n + 1
+        let rb = ci.ctx.reg_n + 2
+        c = ci.ctx with { reg_n: rb }
+        c = push_line(c, "  %r{rn} = call i64 @bs_chan_send(ptr {tp.reg}, i64 {ci.reg})")
+        c = push_line(c, "  %r{rb} = icmp ne i64 %r{rn}, 0")
+        return ExprEmit { ctx: c, reg: "%r{rb}", ll: "i1", bsty: "bool" }
+      }
+      if field == "recv" && te.bsty.starts_with("Channel") {
+        let ety = chan_elem_ty(te.bsty)
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_chan_recv(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<{ety}>" }
+      }
+      if field == "try_recv" && te.bsty.starts_with("Channel") {
+        let ety = chan_elem_ty(te.bsty)
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_chan_try_recv(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<{ety}>" }
+      }
+      if field == "recv_timeout" && te.bsty.starts_with("Channel") && args.len() == 1 {
+        let ety = chan_elem_ty(te.bsty)
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let rn = i0.ctx.reg_n + 1
+        c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_chan_recv_timeout(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<{ety}>" }
+      }
+      if field == "close" && te.bsty.starts_with("Channel") {
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_chan_close(ptr {tp.reg})")
+        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "await" && te.bsty.starts_with("Task") {
+        let ety = task_elem_ty(te.bsty)
+        let ell = ty_to_ll(ety)
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call i64 @bs_task_await(ptr {tp.reg})")
+        let co = coerce(c, "%r{rn}", "i64", ell)
+        return ExprEmit { ctx: co.ctx, reg: co.reg, ll: ell, bsty: ety }
+      }
+      if field == "await_timeout" && te.bsty.starts_with("Task") && args.len() == 1 {
+        let ety = task_elem_ty(te.bsty)
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let rn = i0.ctx.reg_n + 1
+        c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_task_await_timeout(ptr {tp.reg}, i64 {i0.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<{ety}>" }
+      }
+      if (field == "map" || field == "filter" || field == "any" || field == "all" || field == "each" || field == "find") && args.len() >= 1 {
         return emit_list_ho(c, target, field, args[0])
+      }
+      if field == "fold" && args.len() >= 2 {
+        return emit_list_fold(c, target, args[0], args[1])
       }
       if field == "replace" {
         let a0 = emit_expr(c, args[0])
@@ -2251,6 +3092,42 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "int" }
     }
     Expr.EIdent(name) => {
+      if c.locals_slot.has(name) {
+        let lty = c.locals_ty.get(name) ?? ""
+        if lty.starts_with("Fn(") {
+          let rty = if lty.contains("->") {
+            let ar = lty.index_of("->")
+            lty.slice(ar + 2, lty.len())
+          } else {
+            "int"
+          }
+          let rll = ty_to_ll(rty)
+          let slot = c.locals_slot.get(name) ?? ""
+          let rcl = c.reg_n + 1
+          let rg0 = c.reg_n + 2
+          let rfp = c.reg_n + 3
+          let rg1 = c.reg_n + 4
+          let renv = c.reg_n + 5
+          c = c with { reg_n: renv }
+          c = push_line(c, "  %r{rcl} = load ptr, ptr {slot}")
+          c = push_line(c, "  %r{rg0} = getelementptr inbounds i8, ptr %r{rcl}, i64 16")
+          c = push_line(c, "  %r{rfp} = load ptr, ptr %r{rg0}")
+          c = push_line(c, "  %r{rg1} = getelementptr inbounds i8, ptr %r{rcl}, i64 24")
+          c = push_line(c, "  %r{renv} = load ptr, ptr %r{rg1}")
+          let mut cargs: List<str> = ["ptr %r{renv}"]
+          for a in args {
+            let ae = emit_expr(c, a)
+            let ci = coerce(ae.ctx, ae.reg, ae.ll, "i64")
+            c = ci.ctx
+            cargs = cargs.push("i64 {ci.reg}")
+          }
+          let arg_str = cargs.join(", ")
+          let rres = c.reg_n + 1
+          c = push_line(c with { reg_n: rres }, "  %r{rres} = call i64 %r{rfp}({arg_str})")
+          let co = coerce(c, "%r{rres}", "i64", rll)
+          return ExprEmit { ctx: co.ctx, reg: co.reg, ll: rll, bsty: rty }
+        }
+      }
       if name == "todo" {
         let ir = intern_str(c, "not yet implemented")
         c = push_line(ir.ctx, "  call void @bs_todo(ptr {ir.reg})")
@@ -2860,8 +3737,11 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         Expr.ECall(callee, args) => {
           match callee {
             Expr.EIdent(fnm) => {
-              if (fnm == "map" || fnm == "filter") && args.len() >= 1 {
+              if (fnm == "map" || fnm == "filter" || fnm == "any" || fnm == "all" || fnm == "each" || fnm == "find") && args.len() >= 1 {
                 return emit_list_ho(c, left, fnm, args[0])
+              }
+              if fnm == "fold" && args.len() >= 2 {
+                return emit_list_fold(c, left, args[0], args[1])
               }
             }
             _ => {
@@ -2876,7 +3756,7 @@ fn emit_expr(ctx: IrCtx, e: Expr) -> ExprEmit {
         _ => emit_expr(c, left)
       }
     }
-    Expr.ELambda(_, _) => ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+    Expr.ELambda(pnames, body) => emit_closure_val(c, pnames, body)
     Expr.ECall(callee, args) => emit_call(c, callee, args)
     Expr.EIf(cond, then_s, else_s) => {
       let ce = emit_expr(c, cond)
@@ -3378,14 +4258,39 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       }
     }
   }
+  let mut local_types = Map.new()
+  for td in m.types {
+    local_types = local_types.set(td.name, "1")
+  }
+  for td in all_types {
+    if has_derive(td, "Json") && !local_types.has(td.name) {
+      decls = decls.push("declare ptr @bs_derive_to_json_{td.name}(ptr)")
+      decls = decls.push("declare ptr @bs_derive_from_json_{td.name}(ptr)")
+    }
+  }
   let mut globals: List<str> = []
   let mut str_cache = Map.new()
   let mut str_n = 0
+  let mut closure_n = 0
   let mut bodies: List<str> = []
+  for td in m.types {
+    if has_derive(td, "Json") {
+      let tj = emit_derive_to_json_fn(td, all_types, globals, str_cache, str_n)
+      globals = tj.globals
+      str_cache = tj.str_cache
+      str_n = tj.str_n
+      bodies = bodies.push(tj.fn_ir)
+      let fj = emit_derive_from_json_fn(td, all_types, globals, str_cache, str_n)
+      globals = fj.globals
+      str_cache = fj.str_cache
+      str_n = fj.str_n
+      bodies = bodies.push(fj.fn_ir)
+    }
+  }
   for fd in m.fns {
     let sym = fn_syms.get(fd.name) ?? "bs_main"
     let rll = if fd.is_export && fd.ret_ty == "Unit" { "void" } else { ty_to_ll(fd.ret_ty) }
-    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams, extern_void: extern_void }
+    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams, extern_void: extern_void, extra_fns: [], closure_n: closure_n, mod_prefix: my_sm }
     let mut psig: List<str> = []
     for p in fd.params {
       let pll = ty_to_ll(p.ty)
@@ -3410,6 +4315,10 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     globals = ctx.globals
     str_cache = ctx.str_cache
     str_n = ctx.str_n
+    closure_n = ctx.closure_n
+    for ef in ctx.extra_fns {
+      bodies = bodies.push(ef)
+    }
     let pstr = psig.join(", ")
     let mut allocas: List<str> = []
     let mut rest_code: List<str> = []

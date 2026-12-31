@@ -1,0 +1,8 @@
+[package]
+name = "tier1_smoke"
+version = "0.1.0"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
+env = true

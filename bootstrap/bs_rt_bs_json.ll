@@ -88,6 +88,18 @@ declare ptr @bs_map_get_ptr(ptr, ptr)
 declare i8 @bs_map_has(ptr, ptr)
 declare i64 @bs_map_len(ptr)
 declare ptr @bs_map_keys(ptr)
+declare ptr @bs_chan_new()
+declare i64 @bs_chan_send(ptr, i64)
+declare ptr @bs_chan_recv(ptr)
+declare ptr @bs_chan_try_recv(ptr)
+declare ptr @bs_chan_recv_timeout(ptr, i64)
+declare i64 @bs_chan_close(ptr)
+declare i64 @bs_chan_len(ptr)
+declare ptr @bs_task_spawn(ptr)
+declare i64 @bs_task_await(ptr)
+declare ptr @bs_task_await_timeout(ptr, i64)
+declare ptr @bs_task_all(ptr)
+declare void @bs_sleep_ms(i64)
 declare void @bs_cli_print(ptr)
 declare ptr @bs_cli_arg(i64)
 declare ptr @bs_cli_args()
@@ -139,6 +151,7 @@ declare double @llvm.log.f64(double)
 declare double @llvm.log2.f64(double)
 declare double @llvm.exp.f64(double)
 declare ptr @realloc(ptr, i64)
+declare double @strtod(ptr, ptr)
 declare void @free(ptr)
 declare i32 @memcmp(ptr, ptr, i64)
 declare ptr @malloc(i64)
@@ -1916,7 +1929,7 @@ if_e_64:
   br label %if_x_65
 if_x_65:
   %r304 = load i64, ptr %r197
-  %r305 = sub i64 %r304, 1
+  %r305 = sub i64 0, 1
   ret i64 %r305
 }
 
@@ -3064,4 +3077,203 @@ w_e_9:
   call void @free(ptr %r145)
   %r146 = load ptr, ptr %r144
   ret ptr %r146
+}
+
+define ptr @bs_json_get_raw(ptr %arg_raw_s, ptr %arg_key_s) {
+entry:
+  %r1 = alloca ptr
+  %r2 = alloca ptr
+  %r3 = alloca i1
+  %r9 = alloca i64
+  %r15 = alloca ptr
+  %r24 = alloca i64
+  %r27 = alloca i64
+  %r34 = alloca i64
+  %r41 = alloca i64
+  %r49 = alloca ptr
+  %r51 = alloca ptr
+  store ptr %arg_raw_s, ptr %r1
+  store ptr %arg_key_s, ptr %r2
+  %r4 = load ptr, ptr %r1
+  %r5 = icmp eq ptr %r4, null
+  store i1 %r5, ptr %r3
+  br i1 %r5, label %sc_end_2, label %sc_rhs_1
+sc_rhs_1:
+  %r6 = load ptr, ptr %r2
+  %r7 = icmp eq ptr %r6, null
+  store i1 %r7, ptr %r3
+  br label %sc_end_2
+sc_end_2:
+  %r8 = load i1, ptr %r3
+  store i64 0, ptr %r9
+  br i1 %r8, label %if_t_3, label %if_e_4
+if_t_3:
+  %r10 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r10
+if_e_4:
+  br label %if_x_5
+if_x_5:
+  %r11 = load i64, ptr %r9
+  %r12 = inttoptr i64 %r11 to ptr
+  %r13 = load ptr, ptr %r1
+  %r14 = getelementptr inbounds i8, ptr %r13, i64 16
+  store ptr %r14, ptr %r15
+  %r16 = load ptr, ptr %r15
+  %r17 = load ptr, ptr %r2
+  %r18 = getelementptr inbounds i8, ptr %r17, i64 16
+  %r19 = load ptr, ptr %r2
+  %r20 = getelementptr inbounds i8, ptr %r19, i64 12
+  %r21 = load i32, ptr %r20
+  %r22 = sext i32 %r21 to i64
+  %r23 = call i64 @bs_fn_runtime_bs_json_bs_json_lookup_path(ptr %r16, ptr %r18, i64 %r22)
+  store i64 %r23, ptr %r24
+  %r25 = load i64, ptr %r24
+  %r26 = icmp slt i64 %r25, 0
+  store i64 0, ptr %r27
+  br i1 %r26, label %if_t_6, label %if_e_7
+if_t_6:
+  %r28 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r28
+if_e_7:
+  br label %if_x_8
+if_x_8:
+  %r29 = load i64, ptr %r27
+  %r30 = inttoptr i64 %r29 to ptr
+  %r31 = load ptr, ptr %r15
+  %r32 = load i64, ptr %r24
+  %r33 = call i1 @bs_fn_runtime_bs_json_bs_match_lit4(ptr %r31, i64 %r32, i64 110, i64 117, i64 108, i64 108)
+  store i64 0, ptr %r34
+  br i1 %r33, label %if_t_9, label %if_e_10
+if_t_9:
+  %r35 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r35
+if_e_10:
+  br label %if_x_11
+if_x_11:
+  %r36 = load i64, ptr %r34
+  %r37 = inttoptr i64 %r36 to ptr
+  %r38 = load ptr, ptr %r15
+  %r39 = load i64, ptr %r24
+  %r40 = call i64 @bs_fn_runtime_bs_json_bs_json_skip_val(ptr %r38, i64 %r39)
+  store i64 %r40, ptr %r41
+  %r42 = load ptr, ptr %r15
+  %r43 = load i64, ptr %r24
+  %r44 = getelementptr inbounds i8, ptr %r42, i64 %r43
+  %r45 = load i64, ptr %r41
+  %r46 = load i64, ptr %r24
+  %r47 = sub i64 %r45, %r46
+  %r48 = call ptr @bs_str_new(ptr %r44, i64 %r47)
+  store ptr %r48, ptr %r49
+  %r50 = call ptr @bs_enum_new(i64 1, i64 0)
+  store ptr %r50, ptr %r51
+  %r52 = load ptr, ptr %r51
+  %r53 = getelementptr inbounds i8, ptr %r52, i64 24
+  %r54 = load ptr, ptr %r49
+  store ptr %r54, ptr %r53
+  %r55 = load ptr, ptr %r51
+  ret ptr %r55
+}
+
+define ptr @bs_json_get_float(ptr %arg_raw_s, ptr %arg_key_s) {
+entry:
+  %r1 = alloca ptr
+  %r2 = alloca ptr
+  %r3 = alloca i1
+  %r9 = alloca i64
+  %r15 = alloca ptr
+  %r24 = alloca i64
+  %r27 = alloca i64
+  %r36 = alloca i64
+  %r37 = alloca i1
+  %r45 = alloca i64
+  %r53 = alloca double
+  %r55 = alloca ptr
+  store ptr %arg_raw_s, ptr %r1
+  store ptr %arg_key_s, ptr %r2
+  %r4 = load ptr, ptr %r1
+  %r5 = icmp eq ptr %r4, null
+  store i1 %r5, ptr %r3
+  br i1 %r5, label %sc_end_2, label %sc_rhs_1
+sc_rhs_1:
+  %r6 = load ptr, ptr %r2
+  %r7 = icmp eq ptr %r6, null
+  store i1 %r7, ptr %r3
+  br label %sc_end_2
+sc_end_2:
+  %r8 = load i1, ptr %r3
+  store i64 0, ptr %r9
+  br i1 %r8, label %if_t_3, label %if_e_4
+if_t_3:
+  %r10 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r10
+if_e_4:
+  br label %if_x_5
+if_x_5:
+  %r11 = load i64, ptr %r9
+  %r12 = inttoptr i64 %r11 to ptr
+  %r13 = load ptr, ptr %r1
+  %r14 = getelementptr inbounds i8, ptr %r13, i64 16
+  store ptr %r14, ptr %r15
+  %r16 = load ptr, ptr %r15
+  %r17 = load ptr, ptr %r2
+  %r18 = getelementptr inbounds i8, ptr %r17, i64 16
+  %r19 = load ptr, ptr %r2
+  %r20 = getelementptr inbounds i8, ptr %r19, i64 12
+  %r21 = load i32, ptr %r20
+  %r22 = sext i32 %r21 to i64
+  %r23 = call i64 @bs_fn_runtime_bs_json_bs_json_lookup_path(ptr %r16, ptr %r18, i64 %r22)
+  store i64 %r23, ptr %r24
+  %r25 = load i64, ptr %r24
+  %r26 = icmp slt i64 %r25, 0
+  store i64 0, ptr %r27
+  br i1 %r26, label %if_t_6, label %if_e_7
+if_t_6:
+  %r28 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r28
+if_e_7:
+  br label %if_x_8
+if_x_8:
+  %r29 = load i64, ptr %r27
+  %r30 = inttoptr i64 %r29 to ptr
+  %r31 = load ptr, ptr %r15
+  %r32 = load i64, ptr %r24
+  %r33 = getelementptr inbounds i8, ptr %r31, i64 %r32
+  %r34 = load i8, ptr %r33
+  %r35 = zext i8 %r34 to i64
+  store i64 %r35, ptr %r36
+  %r38 = load i64, ptr %r36
+  %r39 = call i1 @bs_fn_runtime_bs_json_bs_is_digit(i64 %r38)
+  %r41 = xor i1 %r39, true
+  store i1 %r41, ptr %r37
+  br i1 %r41, label %sc_rhs_9, label %sc_end_10
+sc_rhs_9:
+  %r42 = load i64, ptr %r36
+  %r43 = icmp ne i64 %r42, 45
+  store i1 %r43, ptr %r37
+  br label %sc_end_10
+sc_end_10:
+  %r44 = load i1, ptr %r37
+  store i64 0, ptr %r45
+  br i1 %r44, label %if_t_11, label %if_e_12
+if_t_11:
+  %r46 = call ptr @bs_enum_new(i64 0, i64 0)
+  ret ptr %r46
+if_e_12:
+  br label %if_x_13
+if_x_13:
+  %r47 = load i64, ptr %r45
+  %r48 = inttoptr i64 %r47 to ptr
+  %r49 = load ptr, ptr %r15
+  %r50 = load i64, ptr %r24
+  %r51 = getelementptr inbounds i8, ptr %r49, i64 %r50
+  %r52 = call double @strtod(ptr %r51, ptr null)
+  store double %r52, ptr %r53
+  %r54 = call ptr @bs_enum_new(i64 1, i64 0)
+  store ptr %r54, ptr %r55
+  %r56 = load ptr, ptr %r55
+  %r57 = getelementptr inbounds i8, ptr %r56, i64 24
+  %r58 = load double, ptr %r53
+  store double %r58, ptr %r57
+  %r59 = load ptr, ptr %r55
+  ret ptr %r59
 }

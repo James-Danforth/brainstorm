@@ -1,0 +1,226 @@
+boundary allow { Ffi }
+
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+extern "C" fn bs_alloc(kind: i32, meta: i32, payload_bytes: int) -> RawPtr
+extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
+extern "C" fn bs_list_alloc(len: int) -> RawPtr
+extern "C" fn bs_list_push(list_ptr: RawPtr, val: int) -> RawPtr
+extern "C" fn bs_mutex_new() -> RawPtr
+extern "C" fn bs_mutex_lock(m: RawPtr)
+extern "C" fn bs_mutex_unlock(m: RawPtr)
+extern "C" fn bs_cond_new() -> RawPtr
+extern "C" fn bs_cond_wait(cv: RawPtr, m: RawPtr)
+extern "C" fn bs_cond_wait_ms(cv: RawPtr, m: RawPtr, ms: int) -> int
+extern "C" fn bs_cond_signal(cv: RawPtr)
+extern "C" fn bs_cond_broadcast(cv: RawPtr)
+extern "C" fn bs_thread_spawn(fn_ptr: RawPtr, arg: RawPtr) -> RawPtr
+extern "C" fn bs_thread_join(th: RawPtr) -> int
+extern "C" fn bs_thread_join_timeout(th: RawPtr, ms: int, out_val: RawPtr) -> int
+
+// Channel ARC object layout (16-byte BsHeader + 56-byte payload):
+//  16: mu (RawPtr)
+//  24: cv (RawPtr)
+//  32: buf (RawPtr to i64 array)
+//  40: cap (int)
+//  48: head (int)
+//  56: len (int)
+//  64: closed (int)
+
+export "C" fn bs_chan_new() -> RawPtr {
+  let ch = bs_alloc(15, 0, 56)
+  if ch.is_null() {
+    return RawPtr.null()
+  }
+  let cap = 16
+  let buf = malloc(cap * 8)
+  ch.offset(16).write_ptr(bs_mutex_new())
+  ch.offset(24).write_ptr(bs_cond_new())
+  ch.offset(32).write_ptr(buf)
+  ch.offset(40).write_i64(cap)
+  ch.offset(48).write_i64(0)
+  ch.offset(56).write_i64(0)
+  ch.offset(64).write_i64(0)
+  ch
+}
+
+export "C" fn bs_chan_send(ch: RawPtr, val: int) -> int {
+  if ch.is_null() {
+    return 0
+  }
+  let mu = ch.offset(16).read_ptr()
+  let cv = ch.offset(24).read_ptr()
+  bs_mutex_lock(mu)
+  if ch.offset(64).read_i64() != 0 {
+    bs_mutex_unlock(mu)
+    return 0
+  }
+  let mut buf = ch.offset(32).read_ptr()
+  let mut cap = ch.offset(40).read_i64()
+  let mut head = ch.offset(48).read_i64()
+  let len = ch.offset(56).read_i64()
+  if len >= cap {
+    let ncap = cap * 2
+    let nbuf = malloc(ncap * 8)
+    let mut i = 0
+    while i < len {
+      let src_idx = (head + i) % cap
+      let v = buf.offset(src_idx * 8).read_i64()
+      nbuf.offset(i * 8).write_i64(v)
+      i = i + 1
+    }
+    free(buf)
+    buf = nbuf
+    cap = ncap
+    head = 0
+    ch.offset(32).write_ptr(buf)
+    ch.offset(40).write_i64(cap)
+    ch.offset(48).write_i64(0)
+  }
+  let tail = (head + len) % cap
+  buf.offset(tail * 8).write_i64(val)
+  ch.offset(56).write_i64(len + 1)
+  bs_cond_signal(cv)
+  bs_mutex_unlock(mu)
+  1
+}
+
+export "C" fn bs_chan_recv(ch: RawPtr) -> RawPtr {
+  if ch.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let mu = ch.offset(16).read_ptr()
+  let cv = ch.offset(24).read_ptr()
+  bs_mutex_lock(mu)
+  while ch.offset(56).read_i64() == 0 && ch.offset(64).read_i64() == 0 {
+    bs_cond_wait(cv, mu)
+  }
+  let len = ch.offset(56).read_i64()
+  if len == 0 {
+    bs_mutex_unlock(mu)
+    return bs_enum_new(0, 0)
+  }
+  let buf = ch.offset(32).read_ptr()
+  let cap = ch.offset(40).read_i64()
+  let head = ch.offset(48).read_i64()
+  let val = buf.offset(head * 8).read_i64()
+  ch.offset(48).write_i64((head + 1) % cap)
+  ch.offset(56).write_i64(len - 1)
+  bs_mutex_unlock(mu)
+  bs_enum_new(1, val)
+}
+
+export "C" fn bs_chan_try_recv(ch: RawPtr) -> RawPtr {
+  if ch.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let mu = ch.offset(16).read_ptr()
+  bs_mutex_lock(mu)
+  let len = ch.offset(56).read_i64()
+  if len == 0 {
+    bs_mutex_unlock(mu)
+    return bs_enum_new(0, 0)
+  }
+  let buf = ch.offset(32).read_ptr()
+  let cap = ch.offset(40).read_i64()
+  let head = ch.offset(48).read_i64()
+  let val = buf.offset(head * 8).read_i64()
+  ch.offset(48).write_i64((head + 1) % cap)
+  ch.offset(56).write_i64(len - 1)
+  bs_mutex_unlock(mu)
+  bs_enum_new(1, val)
+}
+
+export "C" fn bs_chan_recv_timeout(ch: RawPtr, ms: int) -> RawPtr {
+  if ch.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let mu = ch.offset(16).read_ptr()
+  let cv = ch.offset(24).read_ptr()
+  bs_mutex_lock(mu)
+  if ch.offset(56).read_i64() == 0 && ch.offset(64).read_i64() == 0 && ms > 0 {
+    bs_cond_wait_ms(cv, mu, ms)
+  }
+  let len = ch.offset(56).read_i64()
+  if len == 0 {
+    bs_mutex_unlock(mu)
+    return bs_enum_new(0, 0)
+  }
+  let buf = ch.offset(32).read_ptr()
+  let cap = ch.offset(40).read_i64()
+  let head = ch.offset(48).read_i64()
+  let val = buf.offset(head * 8).read_i64()
+  ch.offset(48).write_i64((head + 1) % cap)
+  ch.offset(56).write_i64(len - 1)
+  bs_mutex_unlock(mu)
+  bs_enum_new(1, val)
+}
+
+export "C" fn bs_chan_close(ch: RawPtr) -> int {
+  if ch.is_null() {
+    return 0
+  }
+  let mu = ch.offset(16).read_ptr()
+  let cv = ch.offset(24).read_ptr()
+  bs_mutex_lock(mu)
+  ch.offset(64).write_i64(1)
+  bs_cond_broadcast(cv)
+  bs_mutex_unlock(mu)
+  1
+}
+
+export "C" fn bs_chan_len(ch: RawPtr) -> int {
+  if ch.is_null() {
+    return 0
+  }
+  let mu = ch.offset(16).read_ptr()
+  bs_mutex_lock(mu)
+  let len = ch.offset(56).read_i64()
+  bs_mutex_unlock(mu)
+  len
+}
+
+export "C" fn bs_task_spawn(closure: RawPtr) -> RawPtr {
+  if closure.is_null() {
+    return RawPtr.null()
+  }
+  let fn_ptr = closure.offset(16).read_ptr()
+  let env_ptr = closure.offset(24).read_ptr()
+  bs_thread_spawn(fn_ptr, env_ptr)
+}
+
+export "C" fn bs_task_await(task: RawPtr) -> int {
+  bs_thread_join(task)
+}
+
+export "C" fn bs_task_await_timeout(task: RawPtr, ms: int) -> RawPtr {
+  let slot = malloc(8)
+  if slot.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  slot.write_i64(0)
+  let ok = bs_thread_join_timeout(task, ms, slot)
+  let val = slot.read_i64()
+  free(slot)
+  if ok != 0 {
+    return bs_enum_new(1, val)
+  }
+  bs_enum_new(0, 0)
+}
+
+export "C" fn bs_task_all(tasks: RawPtr) -> RawPtr {
+  let mut out = bs_list_alloc(0)
+  if tasks.is_null() {
+    return out
+  }
+  let n = tasks.offset(12).read_i32()
+  let data = tasks.offset(24).read_ptr()
+  let mut i = 0
+  while i < n {
+    let th = data.offset(i * 8).read_ptr()
+    let val = bs_thread_join(th)
+    out = bs_list_push(out, val)
+    i = i + 1
+  }
+  out
+}

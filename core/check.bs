@@ -84,6 +84,15 @@ fn types_compatible(expected: str, actual: str) -> bool {
   if expected.starts_with("Result<") && actual.starts_with("Result<") {
     return true
   }
+  if expected.starts_with("Channel<") && actual.starts_with("Channel<") {
+    return true
+  }
+  if expected.starts_with("Task<") && actual.starts_with("Task<") {
+    return true
+  }
+  if expected.starts_with("Fn(") && actual.starts_with("Fn(") {
+    return true
+  }
   false
 }
 
@@ -305,11 +314,15 @@ fn check_expr(ctx: CheckCtx, e: Expr) -> ExprCheck {
         _ => check_expr(c, right)
       }
     }
-    Expr.ELambda(pname, body) => {
+    Expr.ELambda(pnames, body) => {
       let saved = c.locals
-      c = c with { locals: c.locals.set(pname, "Any") }
-      let be = check_expr(c, body)
-      ExprCheck { ctx: be.ctx with { locals: saved }, ty: be.ty }
+      let mut loc = c.locals
+      for pn in pnames {
+        loc = loc.set(pn, "Any")
+      }
+      let be = check_expr(c with { locals: loc }, body)
+      let fty = if pnames.len() == 0 { "Fn()->{be.ty}" } else { "Fn({pnames.len()})->{be.ty}" }
+      ExprCheck { ctx: be.ctx with { locals: saved }, ty: fty }
     }
     Expr.ECall(callee, args) => check_call(c, callee, args)
     Expr.EIf(cond, then_s, else_s) => {
@@ -421,6 +434,11 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "Arena" && method == "persist_str" { return ExprCheck { ctx: c, ty: "str" } }
           if ns == "Arena" && method == "persist_bytes" { return ExprCheck { ctx: c, ty: "Bytes" } }
           if ns == "Par" && method == "num_cpus" { return ExprCheck { ctx: c, ty: "int" } }
+          if ns == "Channel" && method == "new" { return ExprCheck { ctx: c, ty: "Channel<Any>" } }
+          if ns == "Task" && method == "spawn" { return ExprCheck { ctx: c, ty: "Task<Any>" } }
+          if ns == "Task" && method == "all" { return ExprCheck { ctx: c, ty: "List<Any>" } }
+          if ns == "Task" && method == "sleep_ms" { return ExprCheck { ctx: c, ty: "Unit" } }
+          if method == "from_json" && c.types.has(ns) { return ExprCheck { ctx: c, ty: "Option<{ns}>" } }
           if ns == "Simd" && (method == "dot_i64" || method == "dot_i8" || method == "sad_u8") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Simd" && method == "add_i64" { return ExprCheck { ctx: c, ty: "Unit" } }
           if ns == "Fs" && method == "read_bytes" { return ExprCheck { ctx: c, ty: "Result<Bytes, str>" } }
@@ -440,6 +458,16 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
         c = ae.ctx
       }
       if method == "len" || method == "byte_at" || method == "read_i32" || method == "index_of" || method == "last_index_of" { return ExprCheck { ctx: c, ty: "int" } }
+      if method == "to_json" { return ExprCheck { ctx: c, ty: "str" } }
+      if method == "send" && te.ty.starts_with("Channel") { return ExprCheck { ctx: c, ty: "bool" } }
+      if (method == "recv" || method == "try_recv" || method == "recv_timeout") && te.ty.starts_with("Channel") { return ExprCheck { ctx: c, ty: "Option<Any>" } }
+      if method == "close" && te.ty.starts_with("Channel") { return ExprCheck { ctx: c, ty: "Unit" } }
+      if method == "await" && te.ty.starts_with("Task") { return ExprCheck { ctx: c, ty: "Any" } }
+      if method == "await_timeout" && te.ty.starts_with("Task") { return ExprCheck { ctx: c, ty: "Option<Any>" } }
+      if method == "any" || method == "all" { return ExprCheck { ctx: c, ty: "bool" } }
+      if method == "each" { return ExprCheck { ctx: c, ty: "Unit" } }
+      if method == "find" { return ExprCheck { ctx: c, ty: "Option<Any>" } }
+      if method == "fold" { return ExprCheck { ctx: c, ty: "Any" } }
       if method == "get" && te.ty == "IntMap" { return ExprCheck { ctx: c, ty: "Option<int>" } }
       if method == "keys" && te.ty == "IntMap" { return ExprCheck { ctx: c, ty: "List<int>" } }
       if method == "get" && (te.ty == "Bytes" || te.ty == "IntBuf") { return ExprCheck { ctx: c, ty: "int" } }
@@ -462,6 +490,18 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
         let ae = check_expr(c, a)
         c = ae.ctx
         arg_tys = arg_tys.push(ae.ty)
+      }
+      if c.locals.has(name) {
+        let lty = c.locals.get(name) ?? ""
+        if lty.starts_with("Fn(") {
+          let rty = if lty.contains("->") {
+            let ar = lty.index_of("->")
+            lty.slice(ar + 2, lty.len())
+          } else {
+            "Any"
+          }
+          return ExprCheck { ctx: c, ty: rty }
+        }
       }
       if name == "todo" || name == "map" || name == "filter" {
         return ExprCheck { ctx: c, ty: "Any" }

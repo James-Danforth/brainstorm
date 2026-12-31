@@ -9,6 +9,7 @@ extern "C" fn malloc(n: int) -> RawPtr
 extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
 extern "C" fn free(p: RawPtr)
 extern "C" fn memcmp(a: RawPtr, b: RawPtr, n: int) -> i32
+extern "C" fn strtod(nptr: RawPtr, endptr: RawPtr) -> float
 
 fn is_ws(b: int) -> bool {
   b == 32 || b == 9 || b == 10 || b == 13 || b == 11 || b == 12
@@ -515,4 +516,42 @@ export "C" fn bs_json_escape(s_ptr: RawPtr) -> RawPtr {
   let out = bs_str_new(buf, w)
   free(buf)
   out
+}
+
+export "C" fn bs_json_get_raw(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let v = json_lookup_path(s, key_s.offset(16), key_s.offset(12).read_i32())
+  if v < 0 {
+    return bs_enum_new(0, 0)
+  }
+  if match_lit4(s, v, 110, 117, 108, 108) {
+    return bs_enum_new(0, 0)
+  }
+  let end = json_skip_val(s, v)
+  let res = bs_str_new(s.offset(v), end - v)
+  let box_p = bs_enum_new(1, 0)
+  box_p.offset(24).write_ptr(res)
+  box_p
+}
+
+export "C" fn bs_json_get_float(raw_s: RawPtr, key_s: RawPtr) -> RawPtr {
+  if raw_s.is_null() || key_s.is_null() {
+    return bs_enum_new(0, 0)
+  }
+  let s = raw_s.offset(16)
+  let v = json_lookup_path(s, key_s.offset(16), key_s.offset(12).read_i32())
+  if v < 0 {
+    return bs_enum_new(0, 0)
+  }
+  let c0 = s.offset(v).read_u8()
+  if !is_digit(c0) && c0 != 45 {
+    return bs_enum_new(0, 0)
+  }
+  let fv = strtod(s.offset(v), RawPtr.null())
+  let box_p = bs_enum_new(1, 0)
+  box_p.offset(24).write_f64(fv)
+  box_p
 }
