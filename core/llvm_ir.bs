@@ -1536,6 +1536,21 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_par_map_int(ptr {p0.reg}, ptr @{fn_sym})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<int>" }
           }
+          if ns == "Par" && field == "run_workers" && args.len() == 3 {
+            let a0 = emit_expr(c, args[0])
+            let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+            let a1 = emit_expr(i0.ctx, args[1])
+            let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
+            let fnm = match args[2] {
+              Expr.EIdent(nm) => nm
+              _ => ""
+            }
+            let fn_sym = p1.ctx.fn_syms.get(fnm) ?? ""
+            let rty = p1.ctx.fn_rets.get(fnm) ?? "int"
+            let rn = p1.ctx.reg_n + 1
+            c = push_line(p1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_par_run_workers(i64 {i0.reg}, ptr {p1.reg}, ptr @{fn_sym})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<{rty}>" }
+          }
           if ns == "RawPtr" && field == "null" {
             return ExprEmit { ctx: c, reg: "null", ll: "ptr", bsty: "RawPtr" }
           }
@@ -1867,6 +1882,64 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
       if field == "reset" && te.bsty == "BitSet" {
         c = push_line(c, "  call void @bs_bitset_reset(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
+      }
+      if field == "byte_at" && te.bsty == "Mmap" {
+        let a0 = emit_expr(c, args[0])
+        let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let r1 = ci.ctx.reg_n + 1
+        let r2 = ci.ctx.reg_n + 2
+        let r3 = ci.ctx.reg_n + 3
+        let r4 = ci.ctx.reg_n + 4
+        let r5 = ci.ctx.reg_n + 5
+        c = ci.ctx with { reg_n: r5 }
+        c = push_line(c, "  %r{r1} = getelementptr inbounds i8, ptr {tp.reg}, i64 16")
+        c = push_line(c, "  %r{r2} = load ptr, ptr %r{r1}")
+        c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr %r{r2}, i64 {ci.reg}")
+        c = push_line(c, "  %r{r4} = load i8, ptr %r{r3}")
+        c = push_line(c, "  %r{r5} = zext i8 %r{r4} to i64")
+        return ExprEmit { ctx: c, reg: "%r{r5}", ll: "i64", bsty: "int" }
+      }
+      if field == "find_range" && te.bsty == "Mmap" {
+        let a0 = emit_expr(c, args[0])
+        let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
+        let a1 = emit_expr(p0.ctx, args[1])
+        let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let a2 = emit_expr(i1.ctx, args[2])
+        let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+        let rn = i2.ctx.reg_n + 1
+        c = push_line(i2.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_mmap_find_range(ptr {tp.reg}, ptr {p0.reg}, i64 {i1.reg}, i64 {i2.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "find_byte" && te.bsty == "Mmap" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let a1 = emit_expr(i0.ctx, args[1])
+        let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let a2 = emit_expr(i1.ctx, args[2])
+        let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+        let rn = i2.ctx.reg_n + 1
+        c = push_line(i2.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_mmap_find_byte(ptr {tp.reg}, i64 {i0.reg}, i64 {i1.reg}, i64 {i2.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "count_byte" && te.bsty == "Mmap" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let a1 = emit_expr(i0.ctx, args[1])
+        let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let a2 = emit_expr(i1.ctx, args[2])
+        let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
+        let rn = i2.ctx.reg_n + 1
+        c = push_line(i2.ctx with { reg_n: rn }, "  %r{rn} = call i64 @bs_mmap_count_byte(ptr {tp.reg}, i64 {i0.reg}, i64 {i1.reg}, i64 {i2.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+      }
+      if field == "slice_str" && te.bsty == "Mmap" {
+        let a0 = emit_expr(c, args[0])
+        let i0 = coerce(a0.ctx, a0.reg, a0.ll, "i64")
+        let a1 = emit_expr(i0.ctx, args[1])
+        let i1 = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let rn = i1.ctx.reg_n + 1
+        c = push_line(i1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_mmap_slice_str(ptr {tp.reg}, i64 {i0.reg}, i64 {i1.reg})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
       if field == "is_null" && te.bsty == "RawPtr" {
         let rn = c.reg_n + 1
