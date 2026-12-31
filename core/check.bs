@@ -567,6 +567,10 @@ fn check_block(ctx: CheckCtx, stmts: List<Stmt>) -> ExprCheck {
 }
 
 pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str> {
+  check_modules_incremental(manifest, mods, Map.new())
+}
+
+pub fn check_modules_incremental(manifest: ManifestInfo, mods: List<ModuleAst>, skip_paths: Map<str, str>) -> List<str> {
   let mut diags: List<str> = []
   let mut boundary_mods: Map<str, str> = Map.new()
   let mut all_types: Map<str, List<FieldDecl>> = Map.new()
@@ -617,6 +621,9 @@ pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str>
   }
 
   for m in mods {
+    if skip_paths.has(m.rel_path) {
+      continue
+    }
     if m.is_pure {
       for imp in m.imports {
         if boundary_mods.has(imp.mod_path) {
