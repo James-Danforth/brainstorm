@@ -1,4 +1,4 @@
-use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ImportDef, ModuleAst, ParamDecl, Stmt, TypeDef, VariantDecl}
+use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ImplDef, ImportDef, ModuleAst, ParamDecl, Stmt, TraitDef, TraitMethodDecl, TypeDef, VariantDecl}
 use core.lexer.tokenize
 use core.tokens.{Token, TokenKind}
 
@@ -643,6 +643,8 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
   let mut imports: List<ImportDef> = []
   let mut types: List<TypeDef> = []
   let mut enums: List<EnumDef> = []
+  let mut traits: List<TraitDef> = []
+  let mut impls: List<ImplDef> = []
   let mut fns: List<FnDef> = []
   let mut externs: List<FnDef> = []
   let mut i = 0
@@ -931,6 +933,139 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
         kw = toks[i].text
       }
     }
+    if kw == "trait" && i + 1 < n {
+      let tr_name = toks[i + 1].text
+      i = skip_nl(toks, i + 2)
+      if i < n && toks[i].text == "{" {
+        i = i + 1
+      }
+      let mut tmethods: List<TraitMethodDecl> = []
+      while i < n {
+        i = skip_nl(toks, i)
+        if i >= n || toks[i].text == "}" {
+          break
+        }
+        if toks[i].text == "fn" && i + 1 < n {
+          let mname = toks[i + 1].text
+          i = skip_nl(toks, i + 2)
+          if i < n && toks[i].text == "(" {
+            i = i + 1
+          }
+          let mut mparams: List<ParamDecl> = []
+          while i < n {
+            i = skip_nl(toks, i)
+            if i >= n || toks[i].text == ")" {
+              break
+            }
+            let pnm = toks[i].text
+            i = i + 1
+            let mut pty = "Self"
+            if i < n && toks[i].text == ":" {
+              let tr = parse_type_str(toks, i + 1)
+              pty = tr.val
+              i = skip_nl(toks, tr.pos)
+            } else {
+              i = skip_nl(toks, i)
+            }
+            mparams = mparams.push(ParamDecl { name: pnm, ty: pty })
+            if i < n && toks[i].text == "," {
+              i = i + 1
+            }
+          }
+          if i < n && toks[i].text == ")" {
+            i = i + 1
+          }
+          let mut mrty = "Unit"
+          if i < n && toks[i].text == "->" {
+            let tr = parse_type_str(toks, i + 1)
+            mrty = tr.val
+            i = tr.pos
+          }
+          tmethods = tmethods.push(TraitMethodDecl { name: mname, params: mparams, ret_ty: mrty })
+          continue
+        }
+        i = i + 1
+      }
+      if i < n && toks[i].text == "}" {
+        i = i + 1
+      }
+      traits = traits.push(TraitDef { is_pub: is_pub, name: tr_name, methods: tmethods })
+      continue
+    }
+    if kw == "impl" && i + 1 < n {
+      let first_nm = toks[i + 1].text
+      i = skip_nl(toks, i + 2)
+      let mut tr_name = ""
+      let mut tgt_ty = first_nm
+      if i < n && toks[i].text == "for" && i + 1 < n {
+        tr_name = first_nm
+        tgt_ty = toks[i + 1].text
+        i = skip_nl(toks, i + 2)
+      }
+      if i < n && toks[i].text == "{" {
+        i = i + 1
+      }
+      let mut imethods: List<FnDef> = []
+      while i < n {
+        i = skip_nl(toks, i)
+        if i >= n || toks[i].text == "}" {
+          break
+        }
+        let mut m_pub = true
+        if toks[i].text == "pub" {
+          m_pub = true
+          i = i + 1
+        }
+        if i < n && toks[i].text == "fn" && i + 1 < n {
+          let mname = toks[i + 1].text
+          i = skip_nl(toks, i + 2)
+          if i < n && toks[i].text == "(" {
+            i = i + 1
+          }
+          let mut mparams: List<ParamDecl> = []
+          while i < n {
+            i = skip_nl(toks, i)
+            if i >= n || toks[i].text == ")" {
+              break
+            }
+            let pnm = toks[i].text
+            i = i + 1
+            let mut pty = tgt_ty
+            if i < n && toks[i].text == ":" {
+              let tr = parse_type_str(toks, i + 1)
+              pty = tr.val
+              i = skip_nl(toks, tr.pos)
+            } else {
+              i = skip_nl(toks, i)
+            }
+            mparams = mparams.push(ParamDecl { name: pnm, ty: pty })
+            if i < n && toks[i].text == "," {
+              i = i + 1
+            }
+          }
+          if i < n && toks[i].text == ")" {
+            i = i + 1
+          }
+          let mut mrty = "Unit"
+          i = skip_nl(toks, i)
+          if i < n && toks[i].text == "->" {
+            let tr = parse_type_str(toks, i + 1)
+            mrty = tr.val
+            i = tr.pos
+          }
+          let br = parse_block(toks, i)
+          imethods = imethods.push(FnDef { is_pub: m_pub, is_export: false, name: mname, type_params: [], params: mparams, ret_ty: mrty, body: br.stmts })
+          i = br.pos
+          continue
+        }
+        i = i + 1
+      }
+      if i < n && toks[i].text == "}" {
+        i = i + 1
+      }
+      impls = impls.push(ImplDef { trait_name: tr_name, target_ty: tgt_ty, methods: imethods })
+      continue
+    }
     if kw == "fn" && i + 1 < n {
       let fname = toks[i + 1].text
       i = skip_nl(toks, i + 2)
@@ -984,7 +1119,7 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
     }
     i = i + 1
   }
-  ModuleAst { rel_path: rel_path, is_pure: is_pure, caps: caps, imports: imports, types: types, enums: enums, fns: fns, externs: externs, hash: Crypto.sha256(src) }
+  ModuleAst { rel_path: rel_path, is_pure: is_pure, caps: caps, imports: imports, types: types, enums: enums, traits: traits, impls: impls, fns: fns, externs: externs, hash: Crypto.sha256(src) }
 }
 
 pub fn count_parsed_fns(src: str) -> int {

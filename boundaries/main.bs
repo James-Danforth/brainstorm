@@ -9,6 +9,7 @@ use core.graph.render_project_map
 use core.lexer.tokenize
 use core.llvm_ir.emit_module_ll
 use core.llvm_policy.{emit_policy_ll, safe_mod_name}
+use core.lsp.{lsp_definition_resp, lsp_diagnostics_notif, lsp_document_symbols_resp, lsp_frame, lsp_hover_resp, lsp_initialize_resp, lsp_word_at}
 use core.manifest.{ManifestInfo, parse_manifest}
 use core.parser.parse_module_summary
 use core.test_gen.{ExampleCase, VerifyBlock, extract_examples, extract_verifies, generate_test_harness, generate_test_harness_ex}
@@ -129,6 +130,35 @@ fn find_rt_bs_dir(root: str) -> str {
     return "./runtime/bs"
   }
   ""
+}
+
+fn find_rt_wasm_c(root: str) -> str {
+  let local_rt = join_path(root, "runtime/bs_rt_wasm.c")
+  if Fs.exists(local_rt) {
+    return local_rt
+  }
+  let env_dir = Env.get("BS_RUNTIME_DIR") ?? ""
+  if env_dir != "" {
+    let p = join_path(env_dir, "bs_rt_wasm.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  let up = Env.get("USERPROFILE") ?? ""
+  if up != "" {
+    let p = join_path(up, ".brainstorm/runtime/bs_rt_wasm.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  let hm = Env.get("HOME") ?? ""
+  if hm != "" {
+    let p = join_path(hm, ".brainstorm/runtime/bs_rt_wasm.c")
+    if Fs.exists(p) {
+      return p
+    }
+  }
+  "./runtime/bs_rt_wasm.c"
 }
 
 fn load_summaries(root: str) -> List<ModuleSummary> {
@@ -618,6 +648,11 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   rc
 }
 
+fn emit_and_write_ll(m: ModuleAst, entry_rel: str, mods: List<ModuleAst>, ll_path: str) {
+  let ll = emit_module_ll(m, entry_rel, mods)
+  let _ = Fs.write_text(ll_path, ll)
+}
+
 fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<ModuleAst>, out_bin: str, ir_subdir: str, release: bool, is_lib: bool, as_json: bool, extra_entry_path: str, extra_entry_src: str) -> int {
   let mut mods: List<ModuleAst> = []
   for bm in base_mods {
@@ -740,7 +775,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   let mut compiled = 0
   let mut cached = 0
   for m in mods {
-    if m.fns.len() == 0 {
+    if m.fns.len() == 0 && m.impls.len() == 0 {
       continue
     }
     let sm = safe_mod_name(m.rel_path)
@@ -749,9 +784,10 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
     if Fs.exists(obj_path) {
       cached = cached + 1
     } else {
-      let ll = emit_module_ll(m, entry_rel, mods)
       let ll_path = "{ir_dir}/{sm}.ll"
-      let _ = Fs.write_text(ll_path, ll)
+      Arena.begin()
+      emit_and_write_ll(m, entry_rel, mods, ll_path)
+      Arena.end()
       if batch_jobs > 0 {
         batch_args = batch_args.push("--bs-next")
       }
@@ -1226,6 +1262,8 @@ fn print_help() {
   Cli.print("  map [--apply]          Print dependency map or apply a map sketch")
   Cli.print("  show <sym>             Show symbol definition and callers")
   Cli.print("  impact <sym>           Show transitive dependents of a symbol")
+  Cli.print("  lsp                    Start JSON-RPC 2.0 Language Server over stdio")
+  Cli.print("  build [--target wasm]  Build native binary or WebAssembly (.wasm) module")
   Cli.print("  search <query>         Zero-decode search across the project")
   Cli.print("")
   Cli.print("EDITING & PACKAGING:")
@@ -1335,6 +1373,231 @@ fn cmd_upgrade() -> int {
   }
 }
 
+fn build_project_wasm(root: str, out_bin: str, release: bool, as_json: bool) -> int {
+  let toml_path = join_path(root, "brainstorm.toml")
+  let raw_toml = Fs.read_text(toml_path) ?? ""
+  if raw_toml == "" {
+    Cli.print("error: brainstorm.toml not found in {root}")
+    return 1
+  }
+  let manifest = parse_manifest(raw_toml)
+  let mods = load_asts(root)
+  let entry_rel = if manifest.entry != "" { manifest.entry } else { "boundaries/main.bs" }
+  let diags = check_modules(manifest, mods)
+  if diags.len() > 0 {
+    for d in diags { Cli.print("ERROR: {d}") }
+    return 1
+  }
+  let ir_dir = join_path(root, ".brainstorm/wasm_ir")
+  let obj_dir = join_path(root, ".brainstorm/wasm_obj")
+  let _ = Fs.mkdir(ir_dir)
+  let _ = Fs.mkdir(obj_dir)
+  let _ = Fs.mkdir(join_path(root, "dist"))
+  let clang = find_clang_cmd()
+  let opt_flag = if release { "-O3" } else { "-O1" }
+  let rt_wasm = find_rt_wasm_c(root)
+  let rt_obj = "{obj_dir}/bs_rt_wasm.o"
+  match Proc.exec(clang, ["--target=wasm32-unknown-unknown", "-O3", "-c", rt_wasm, "-o", rt_obj]) {
+    Ok(_) => {}
+    Err(e) => {
+      Cli.print("wasm runtime compile failed: {e}")
+      return 1
+    }
+  }
+  let mut objs: List<str> = [rt_obj]
+  let mut compiled = 0
+  for m in mods {
+    if m.fns.len() == 0 && m.impls.len() == 0 {
+      continue
+    }
+    let sm = safe_mod_name(m.rel_path)
+    let ll_path = "{ir_dir}/{sm}.ll"
+    let obj_path = "{obj_dir}/{sm}.o"
+    Arena.begin()
+    let ll = emit_module_ll(m, entry_rel, mods)
+    let _ = Fs.write_text(ll_path, ll)
+    Arena.end()
+    match Proc.exec(clang, ["--target=wasm32-unknown-unknown", opt_flag, "-Wno-override-module", "-c", ll_path, "-o", obj_path]) {
+      Ok(_) => {}
+      Err(e) => {
+        Cli.print("wasm compile failed ({sm}): {e}")
+        return 1
+      }
+    }
+    objs = objs.push(obj_path)
+    compiled = compiled + 1
+  }
+  let mut link_args: List<str> = ["--target=wasm32-unknown-unknown", "-nostdlib", "-Wl,--no-entry", "-Wl,--export-all", "-Wl,--allow-undefined"]
+  for o in objs {
+    link_args = link_args.push(o)
+  }
+  link_args = link_args.push("-o")
+  link_args = link_args.push(out_bin)
+  match Proc.exec(clang, link_args) {
+    Ok(_) => {
+      if as_json {
+        Cli.print("{\"ok\":true,\"target\":\"wasm32\",\"out\":\"{out_bin}\",\"compiled\":{compiled}}")
+      } else {
+        Cli.print("Built wasm32 {out_bin} ({compiled} modules, {opt_flag})")
+      }
+      0
+    }
+    Err(e) => {
+      Cli.print("wasm link failed: {e}")
+      1
+    }
+  }
+}
+
+fn lsp_extract_id(body: str) -> str {
+  let i_opt = Json.get_int(body, "id")
+  match i_opt {
+    Option.Some(n) => "{n}"
+    Option.None => {
+      let s_opt = Json.get_str(body, "id")
+      match s_opt {
+        Option.Some(s) => "\"{Json.escape(s)}\""
+        Option.None => "null"
+      }
+    }
+  }
+}
+
+fn lsp_uri_to_rel_path(uri: str) -> str {
+  let clean = uri.replace("\\", "/")
+  let bs_idx = clean.index_of("/core/")
+  if bs_idx >= 0 {
+    return clean.slice(bs_idx + 1, clean.len())
+  }
+  let bd_idx = clean.index_of("/boundaries/")
+  if bd_idx >= 0 {
+    return clean.slice(bd_idx + 1, clean.len())
+  }
+  let last_sl = clean.last_index_of("/")
+  if last_sl >= 0 {
+    return clean.slice(last_sl + 1, clean.len())
+  }
+  clean
+}
+
+fn cmd_lsp(root: str) -> int {
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let manifest = parse_manifest(raw_toml)
+  let mut src_by_rel: Map<str, str> = load_sources_map(root)
+  let mut uri_by_rel: Map<str, str> = Map.new()
+  let mut rel_by_uri: Map<str, str> = Map.new()
+  for rel in src_by_rel.keys() {
+    let u = "file:///{rel}"
+    uri_by_rel = uri_by_rel.set(rel, u)
+    rel_by_uri = rel_by_uri.set(u, rel)
+  }
+  while true {
+    let mut clen = -1
+    let mut got_eof = false
+    while true {
+      match Cli.read_line() {
+        Option.None => {
+          got_eof = true
+          break
+        }
+        Option.Some(line) => {
+          if line == "" {
+            break
+          }
+          if line.to_lower().starts_with("content-length:") {
+            let v = line.slice(15, line.len()).trim()
+            clen = v.to_int() ?? -1
+          }
+        }
+      }
+    }
+    if got_eof || clen <= 0 {
+      break
+    }
+    let body = Cli.read_exact(clen)
+    let method = Json.get_str(body, "method") ?? ""
+    let id_raw = lsp_extract_id(body)
+    if method == "initialize" {
+      Cli.write_raw(lsp_frame(lsp_initialize_resp(id_raw)))
+      continue
+    }
+    if method == "shutdown" {
+      Cli.write_raw(lsp_frame("{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":null}"))
+      continue
+    }
+    if method == "exit" {
+      break
+    }
+    if method == "textDocument/didOpen" || method == "textDocument/didSave" || method == "textDocument/didChange" {
+      let uri = Json.get_str(body, "params.textDocument.uri") ?? ""
+      let rel = if rel_by_uri.has(uri) { rel_by_uri.get(uri) ?? "" } else { lsp_uri_to_rel_path(uri) }
+      if uri != "" && rel != "" {
+        uri_by_rel = uri_by_rel.set(rel, uri)
+        rel_by_uri = rel_by_uri.set(uri, rel)
+        let txt_opt = Json.get_str(body, "params.textDocument.text")
+        match txt_opt {
+          Option.Some(t) => {
+            src_by_rel = src_by_rel.set(rel, t)
+          }
+          Option.None => {
+            if method == "textDocument/didChange" {
+              let clist = Json.get_list(body, "params.contentChanges") ?? []
+              if clist.len() > 0 {
+                let ctxt = Json.get_str(clist[0], "text")
+                match ctxt {
+                  Option.Some(t2) => { src_by_rel = src_by_rel.set(rel, t2) }
+                  Option.None => {}
+                }
+              }
+            }
+          }
+        }
+        let mut mods: List<ModuleAst> = []
+        for r in src_by_rel.keys() {
+          mods = mods.push(parse_module_ast(r, src_by_rel.get(r) ?? ""))
+        }
+        let diags = check_modules(manifest, mods)
+        let cur_src = src_by_rel.get(rel) ?? ""
+        Cli.write_raw(lsp_frame(lsp_diagnostics_notif(uri, rel, diags, cur_src)))
+      }
+      continue
+    }
+    if method == "textDocument/hover" {
+      let uri = Json.get_str(body, "params.textDocument.uri") ?? ""
+      let ln = Json.get_int(body, "params.position.line") ?? 0
+      let ch = Json.get_int(body, "params.position.character") ?? 0
+      let rel = rel_by_uri.get(uri) ?? lsp_uri_to_rel_path(uri)
+      let cur_src = src_by_rel.get(rel) ?? ""
+      let word = lsp_word_at(cur_src, ln, ch)
+      let mut mods: List<ModuleAst> = []
+      for r in src_by_rel.keys() {
+        mods = mods.push(parse_module_ast(r, src_by_rel.get(r) ?? ""))
+      }
+      Cli.write_raw(lsp_frame(lsp_hover_resp(id_raw, word, mods)))
+      continue
+    }
+    if method == "textDocument/definition" {
+      let uri = Json.get_str(body, "params.textDocument.uri") ?? ""
+      let ln = Json.get_int(body, "params.position.line") ?? 0
+      let ch = Json.get_int(body, "params.position.character") ?? 0
+      let rel = rel_by_uri.get(uri) ?? lsp_uri_to_rel_path(uri)
+      let cur_src = src_by_rel.get(rel) ?? ""
+      let word = lsp_word_at(cur_src, ln, ch)
+      Cli.write_raw(lsp_frame(lsp_definition_resp(id_raw, word, uri_by_rel, src_by_rel)))
+      continue
+    }
+    if method == "textDocument/documentSymbol" {
+      let uri = Json.get_str(body, "params.textDocument.uri") ?? ""
+      let rel = rel_by_uri.get(uri) ?? lsp_uri_to_rel_path(uri)
+      let cur_src = src_by_rel.get(rel) ?? ""
+      let m = parse_module_ast(rel, cur_src)
+      Cli.write_raw(lsp_frame(lsp_document_symbols_resp(id_raw, m, cur_src)))
+      continue
+    }
+  }
+  0
+}
+
 pub fn main() -> int {
   let raw_args = Cli.args()
   let mut root = "."
@@ -1350,6 +1613,7 @@ pub fn main() -> int {
   let mut frozen = false
   let mut do_update = false
   let mut out_opt = ""
+  let mut target_opt = ""
   let mut file_opt = ""
   let mut code_opt = ""
   let mut pos: List<str> = []
@@ -1375,6 +1639,11 @@ pub fn main() -> int {
     }
     if (a == "-o" || a == "--out") && i + 1 < raw_args.len() {
       out_opt = raw_args[i + 1]
+      i = i + 2
+      continue
+    }
+    if a == "--target" && i + 1 < raw_args.len() {
+      target_opt = raw_args[i + 1]
       i = i + 2
       continue
     }
@@ -1778,9 +2047,23 @@ pub fn main() -> int {
     return run_native_tests(root, sym, as_json, only_changed)
   }
 
+  if cmd == "lsp" {
+    return cmd_lsp(root)
+  }
+
   if cmd == "build" {
     let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
     let manifest = parse_manifest(raw_toml)
+    if target_opt == "wasm" || target_opt == "wasm32" {
+      let out_wasm = if out_opt != "" {
+        out_opt
+      } else if pos.len() > 1 {
+        pos[1]
+      } else {
+        join_path(root, "dist/{manifest.name}.wasm")
+      }
+      return build_project_wasm(root, out_wasm, release, as_json)
+    }
     let ext = if is_lib { ".dll" } else { ".exe" }
     let out_bin = if out_opt != "" {
       out_opt

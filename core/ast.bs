@@ -90,6 +90,24 @@ pub type FnDef {
   body: List<Stmt>
 }
 
+pub type TraitMethodDecl {
+  name: str
+  params: List<ParamDecl>
+  ret_ty: str
+}
+
+pub type TraitDef {
+  is_pub: bool
+  name: str
+  methods: List<TraitMethodDecl>
+}
+
+pub type ImplDef {
+  trait_name: str
+  target_ty: str
+  methods: List<FnDef>
+}
+
 pub type ImportDef {
   mod_path: str
   names: List<str>
@@ -102,6 +120,8 @@ pub type ModuleAst {
   imports: List<ImportDef>
   types: List<TypeDef>
   enums: List<EnumDef>
+  traits: List<TraitDef>
+  impls: List<ImplDef>
   fns: List<FnDef>
   externs: List<FnDef>
   hash: str

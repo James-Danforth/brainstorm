@@ -112,6 +112,9 @@ declare void @bs_cli_print(ptr)
 declare ptr @bs_cli_arg(i64)
 declare ptr @bs_cli_args()
 declare ptr @bs_cli_read_stdin()
+declare ptr @bs_cli_read_line()
+declare ptr @bs_cli_read_exact(i64)
+declare void @bs_cli_write_raw(ptr)
 declare i64 @bs_clock_now_unix()
 declare i64 @bs_clock_now_ms()
 declare ptr @bs_fs_read(ptr)
@@ -161,19 +164,25 @@ declare double @llvm.exp.f64(double)
 declare ptr @bs_fn_core_test_gen_bs_extract_examples(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr)
 declare ptr @bs_fn_core_llvm_ir_bs_emit_module_ll(ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_definition_resp(ptr, ptr, ptr, ptr)
 declare ptr @bs_fn_core_test_gen_bs_extract_verifies(ptr, ptr)
+declare i64 @bs_fn_core_lsp_bs_lsp_find_sym_line(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_policy_ll(ptr)
 declare ptr @bs_fn_core_editor_bs_format_bs_source(ptr)
 declare ptr @bs_fn_core_editor_bs_parse_map_sketch(ptr)
 declare ptr @bs_fn_boundaries_main_bs_join_path(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_diagnostics_notif(ptr, ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_word_at(ptr, i64, i64)
 declare ptr @bs_fn_core_parser_bs_parse_module_summary(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_bsi_lz77_compress(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_core_bs()
 declare ptr @bs_fn_core_graph_bs_render_module_map(ptr)
 declare ptr @bs_fn_core_editor_bs_splice_rm(ptr, ptr)
 declare ptr @bs_fn_core_lexer_bs_tokenize(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ll_zero(ptr)
 declare i1 @bs_fn_core_editor_bs_src_contains_ident(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_initialize_resp(ptr)
 declare ptr @bs_fn_core_tokens_bs_keyword_kind(ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_toml(ptr)
 declare ptr @bs_fn_core_check_bs_check_modules_incremental(ptr, ptr, ptr)
@@ -184,14 +193,16 @@ declare ptr @bs_fn_core_editor_bs_materialize_map_file(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_safe_mod_name(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_runtime_decls()
 declare ptr @bs_fn_core_bsc_index_bs_unpack_project_bspkg(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_frame(ptr)
 declare i1 @bs_fn_core_editor_bs_is_ident_byte(i64)
-declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
+declare ptr @bs_fn_core_lsp_bs_lsp_document_symbols_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_rename_in_source(ptr, ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_pack_project_bspkg(ptr)
 declare ptr @bs_fn_core_bsc_index_bs_build_index_bsc(ptr)
 declare ptr @bs_fn_core_editor_bs_auto_imports_for(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_main_bs()
 declare ptr @bs_fn_core_graph_bs_render_project_map(ptr)
+declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
 declare ptr @bs_fn_core_editor_bs_impact_symbol_report(ptr, ptr)
 declare ptr @bs_fn_core_test_gen_bs_generate_test_harness_ex(ptr, ptr, ptr, ptr, i1)
 declare ptr @bs_fn_core_editor_bs_parse_apply_ops(ptr)
@@ -202,6 +213,7 @@ declare ptr @bs_fn_core_bsc_index_bs_search_index_bsc(ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_extract_symbol_source(ptr, ptr)
 declare i64 @bs_fn_core_lexer_bs_count_tokens(ptr)
 declare ptr @bs_fn_core_editor_bs_show_symbol_report(ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_text(ptr, ptr)
 declare ptr @bs_fn_core_full_parser_bs_parse_module_ast(ptr, ptr)
 declare i64 @bs_fn_core_full_parser_bs_count_parsed_fns(ptr)
 declare ptr @bs_fn_core_bsc_index_bs_generate_embed_bs(ptr, ptr, ptr)
@@ -360,6 +372,7 @@ arc_d_14:
   br label %arc_s_15
 arc_s_15:
   ret ptr %r57
+
 }
 
 define internal ptr @bs_fn_core_manifest_bs_parse_str_array(ptr %arg_raw) {
@@ -494,6 +507,7 @@ arc_d_18:
   br label %arc_s_19
 arc_s_19:
   ret ptr %r67
+
 }
 
 define ptr @bs_fn_core_manifest_bs_parse_manifest(ptr %arg_toml_text) {
@@ -1232,6 +1246,7 @@ arc_d_103:
   br label %arc_s_104
 arc_s_104:
   ret ptr %r318
+
 }
 
 define i1 @bs_fn_core_manifest_bs_manifest_allows(ptr %arg_m, ptr %arg_cap) {
@@ -1369,4 +1384,5 @@ m_end_1:
   %r79 = load i64, ptr %r4
   %r80 = icmp ne i64 %r79, 0
   ret i1 %r80
+
 }

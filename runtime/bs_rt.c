@@ -207,6 +207,56 @@ void bs_rt_note_denial(const char* op, const char* arg) {
 
 // bs_cli_read_stdin and bs_clock_now_ms are implemented in runtime/bs/os_win.bs and runtime/bs/os_unix.bs
 
+void* bs_cli_read_line(void) {
+    size_t cap = 256, len = 0;
+    char* buf = (char*)malloc(cap);
+    if (!buf) return bs_enum_new(0, 0);
+    int ch = 0;
+    while ((ch = fgetc(stdin)) != EOF) {
+        if (ch == '\n') break;
+        if (len + 2 >= cap) {
+            cap *= 2;
+            char* nb = (char*)realloc(buf, cap);
+            if (!nb) { free(buf); return bs_enum_new(0, 0); }
+            buf = nb;
+        }
+        buf[len++] = (char)ch;
+    }
+    if (ch == EOF && len == 0) {
+        free(buf);
+        return bs_enum_new(0, 0);
+    }
+    while (len > 0 && buf[len - 1] == '\r') len--;
+    void* s = bs_str_new(buf, (int64_t)len);
+    free(buf);
+    return bs_enum_new(1, (int64_t)(uintptr_t)s);
+}
+
+void* bs_cli_read_exact(int64_t n) {
+    if (n <= 0) return bs_str_new("", 0);
+    char* buf = (char*)malloc((size_t)n);
+    if (!buf) return bs_str_new("", 0);
+    size_t got = 0;
+    while (got < (size_t)n) {
+        size_t r = fread(buf + got, 1, (size_t)n - got, stdin);
+        if (r == 0) break;
+        got += r;
+    }
+    void* s = bs_str_new(buf, (int64_t)got);
+    free(buf);
+    return s;
+}
+
+void bs_cli_write_raw(void* msg) {
+    if (!msg) return;
+    int64_t len = 0;
+    const char* p = bs_str_cstr(msg, &len);
+    if (p && len > 0) {
+        (void)fwrite(p, 1, (size_t)len, stdout);
+        fflush(stdout);
+    }
+}
+
 // ---- General-Purpose Read-Only Memory-Mapped File (`Fs.mmap` -> `Mmap`) ----
 void* bs_fs_mmap(void* path_s) {
     const char* p = bs_str_cstr(path_s, NULL);

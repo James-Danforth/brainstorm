@@ -1,0 +1,36 @@
+boundary allow { Cli }
+
+use core.tools.{Adder, Multiplier}
+
+fn assert_eq_int(label: str, got: int, want: int) -> int {
+  if got != want {
+    Cli.print("FAIL {label}: got={got}, want={want}")
+    return 1
+  }
+  0
+}
+
+fn assert_eq_str(label: str, got: str, want: str) -> int {
+  if got != want {
+    Cli.print("FAIL {label}: got=[{got}], want=[{want}]")
+    return 1
+  }
+  0
+}
+
+fn main() -> int {
+  let mut fails = 0
+  let add = Adder { label: "plus10", delta: 10 }
+  let mul = Multiplier { factor: 4 }
+
+  fails = fails + assert_eq_str("trait_adder_name", add.name(), "plus10")
+  fails = fails + assert_eq_int("trait_adder_run", add.run(5), 15)
+  fails = fails + assert_eq_int("inherent_scaled", add.scaled(5, 3), 45)
+  fails = fails + assert_eq_str("trait_mul_name", mul.name(), "mul")
+  fails = fails + assert_eq_int("trait_mul_run", mul.run(7), 28)
+
+  if fails == 0 {
+    Cli.print("TIER2 SMOKE OK: traits and impls passed")
+  }
+  fails
+}

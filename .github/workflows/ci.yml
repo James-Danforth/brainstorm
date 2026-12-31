@@ -66,6 +66,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\dist\brainstorm.exe --project "runtime\tier1_smoke" run --release
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\dist\brainstorm.exe --project "runtime\tier2_smoke" run --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node runtime/tier2_smoke/lsp_test.js "$PWD\dist\brainstorm.exe" runtime/tier2_smoke
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\dist\brainstorm.exe --project "runtime\wasm_smoke" build --target wasm --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 17 Stdlibs (Unix)
         if: runner.os != 'Windows'
@@ -97,3 +103,10 @@ jobs:
           done
           "$BIN" --project "runtime/ffi_smoke" run --release
           "$BIN" --project "runtime/tier1_smoke" run --release
+          "$BIN" --project "runtime/tier2_smoke" run --release
+          node runtime/tier2_smoke/lsp_test.js "$PWD/$BIN" runtime/tier2_smoke
+          if command -v wasm-ld >/dev/null 2>&1 || ls /usr/lib/llvm-*/bin/wasm-ld >/dev/null 2>&1; then
+            "$BIN" --project "runtime/wasm_smoke" build --target wasm --release
+          else
+            echo "wasm-ld not found; skipping wasm smoke"
+          fi

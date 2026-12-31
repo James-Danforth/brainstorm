@@ -112,6 +112,9 @@ declare void @bs_cli_print(ptr)
 declare ptr @bs_cli_arg(i64)
 declare ptr @bs_cli_args()
 declare ptr @bs_cli_read_stdin()
+declare ptr @bs_cli_read_line()
+declare ptr @bs_cli_read_exact(i64)
+declare void @bs_cli_write_raw(ptr)
 declare i64 @bs_clock_now_unix()
 declare i64 @bs_clock_now_ms()
 declare ptr @bs_fs_read(ptr)
@@ -161,18 +164,24 @@ declare double @llvm.exp.f64(double)
 declare ptr @bs_fn_core_test_gen_bs_extract_examples(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr)
 declare ptr @bs_fn_core_llvm_ir_bs_emit_module_ll(ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_definition_resp(ptr, ptr, ptr, ptr)
 declare ptr @bs_fn_core_test_gen_bs_extract_verifies(ptr, ptr)
+declare i64 @bs_fn_core_lsp_bs_lsp_find_sym_line(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_policy_ll(ptr)
 declare ptr @bs_fn_core_editor_bs_format_bs_source(ptr)
 declare ptr @bs_fn_core_editor_bs_parse_map_sketch(ptr)
 declare ptr @bs_fn_boundaries_main_bs_join_path(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_diagnostics_notif(ptr, ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_word_at(ptr, i64, i64)
 declare ptr @bs_fn_core_parser_bs_parse_module_summary(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_bsi_lz77_compress(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_core_bs()
 declare ptr @bs_fn_core_graph_bs_render_module_map(ptr)
 declare ptr @bs_fn_core_editor_bs_splice_rm(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ll_zero(ptr)
 declare i1 @bs_fn_core_editor_bs_src_contains_ident(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_initialize_resp(ptr)
 declare ptr @bs_fn_core_tokens_bs_keyword_kind(ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_toml(ptr)
 declare ptr @bs_fn_core_check_bs_check_modules_incremental(ptr, ptr, ptr)
@@ -183,6 +192,7 @@ declare ptr @bs_fn_core_editor_bs_materialize_map_file(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_safe_mod_name(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_runtime_decls()
 declare ptr @bs_fn_core_bsc_index_bs_unpack_project_bspkg(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_frame(ptr)
 declare i1 @bs_fn_core_editor_bs_is_ident_byte(i64)
 declare ptr @bs_fn_core_editor_bs_rename_in_source(ptr, ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_pack_project_bspkg(ptr)
@@ -190,8 +200,9 @@ declare ptr @bs_fn_core_bsc_index_bs_build_index_bsc(ptr)
 declare ptr @bs_fn_core_editor_bs_auto_imports_for(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_scaffold_main_bs()
 declare ptr @bs_fn_core_graph_bs_render_project_map(ptr)
-declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
+declare ptr @bs_fn_core_lsp_bs_lsp_document_symbols_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_manifest_bs_parse_manifest(ptr)
+declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
 declare ptr @bs_fn_core_editor_bs_impact_symbol_report(ptr, ptr)
 declare ptr @bs_fn_core_test_gen_bs_generate_test_harness_ex(ptr, ptr, ptr, ptr, i1)
 declare ptr @bs_fn_core_editor_bs_parse_apply_ops(ptr)
@@ -203,6 +214,7 @@ declare ptr @bs_fn_core_editor_bs_extract_symbol_source(ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_show_symbol_report(ptr, ptr, ptr)
 declare ptr @bs_fn_core_full_parser_bs_parse_module_ast(ptr, ptr)
 declare i64 @bs_fn_core_full_parser_bs_count_parsed_fns(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_text(ptr, ptr)
 declare i1 @bs_fn_core_manifest_bs_manifest_allows(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_generate_embed_bs(ptr, ptr, ptr)
 declare ptr @bs_fn_core_editor_bs_splice_put(ptr, ptr, ptr)
@@ -1169,6 +1181,7 @@ arc_d_129:
   br label %arc_s_130
 arc_s_130:
   ret ptr %r483
+
 }
 
 define internal i1 @bs_fn_core_lexer_bs_is_ident_start(i64 %arg_b) {
@@ -1218,6 +1231,7 @@ sc_rhs_7:
 sc_end_8:
   %r19 = load i1, ptr %r2
   ret i1 %r19
+
 }
 
 define internal i1 @bs_fn_core_lexer_bs_is_digit(i64 %arg_b) {
@@ -1237,6 +1251,7 @@ sc_rhs_1:
 sc_end_2:
   %r7 = load i1, ptr %r2
   ret i1 %r7
+
 }
 
 define internal i1 @bs_fn_core_lexer_bs_is_ident_cont(i64 %arg_b) {
@@ -1256,6 +1271,7 @@ sc_rhs_1:
 sc_end_2:
   %r7 = load i1, ptr %r2
   ret i1 %r7
+
 }
 
 define i64 @bs_fn_core_lexer_bs_count_tokens(ptr %arg_src) {
@@ -1268,4 +1284,5 @@ entry:
   %r5 = load i32, ptr %r4
   %r6 = zext i32 %r5 to i64
   ret i64 %r6
+
 }

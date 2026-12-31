@@ -112,6 +112,9 @@ declare void @bs_cli_print(ptr)
 declare ptr @bs_cli_arg(i64)
 declare ptr @bs_cli_args()
 declare ptr @bs_cli_read_stdin()
+declare ptr @bs_cli_read_line()
+declare ptr @bs_cli_read_exact(i64)
+declare void @bs_cli_write_raw(ptr)
 declare i64 @bs_clock_now_unix()
 declare i64 @bs_clock_now_ms()
 declare ptr @bs_fs_read(ptr)
@@ -161,14 +164,20 @@ declare double @llvm.exp.f64(double)
 declare ptr @bs_fn_core_test_gen_bs_extract_examples(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ty_to_ll(ptr)
 declare ptr @bs_fn_core_llvm_ir_bs_emit_module_ll(ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_definition_resp(ptr, ptr, ptr, ptr)
 declare ptr @bs_fn_core_test_gen_bs_extract_verifies(ptr, ptr)
+declare i64 @bs_fn_core_lsp_bs_lsp_find_sym_line(ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_policy_ll(ptr)
 declare ptr @bs_fn_boundaries_main_bs_join_path(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_diagnostics_notif(ptr, ptr, ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_word_at(ptr, i64, i64)
 declare ptr @bs_fn_core_parser_bs_parse_module_summary(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_bsi_lz77_compress(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_graph_bs_render_module_map(ptr)
 declare ptr @bs_fn_core_lexer_bs_tokenize(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_ll_zero(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_initialize_resp(ptr)
 declare ptr @bs_fn_core_tokens_bs_keyword_kind(ptr)
 declare ptr @bs_fn_core_check_bs_check_modules_incremental(ptr, ptr, ptr)
 declare i64 @bs_main()
@@ -177,18 +186,21 @@ declare ptr @bs_fn_core_bsc_index_bs_bsi_lz77_decompress(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_safe_mod_name(ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_emit_runtime_decls()
 declare ptr @bs_fn_core_bsc_index_bs_unpack_project_bspkg(ptr)
-declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
+declare ptr @bs_fn_core_lsp_bs_lsp_frame(ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_document_symbols_resp(ptr, ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_pack_project_bspkg(ptr)
 declare ptr @bs_fn_core_bsc_index_bs_build_index_bsc(ptr)
 declare ptr @bs_fn_core_graph_bs_render_project_map(ptr)
+declare ptr @bs_fn_core_test_gen_bs_generate_test_harness(ptr, ptr, i1)
 declare ptr @bs_fn_core_manifest_bs_parse_manifest(ptr)
 declare ptr @bs_fn_core_test_gen_bs_generate_test_harness_ex(ptr, ptr, ptr, ptr, i1)
 declare ptr @bs_fn_boundaries_main_bs_discover_bs_files_in(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_search_index_bsc(ptr, ptr)
 declare i64 @bs_fn_core_lexer_bs_count_tokens(ptr)
-declare i1 @bs_fn_core_manifest_bs_manifest_allows(ptr, ptr)
+declare ptr @bs_fn_core_lsp_bs_lsp_hover_text(ptr, ptr)
 declare ptr @bs_fn_core_full_parser_bs_parse_module_ast(ptr, ptr)
 declare i64 @bs_fn_core_full_parser_bs_count_parsed_fns(ptr)
+declare i1 @bs_fn_core_manifest_bs_manifest_allows(ptr, ptr)
 declare ptr @bs_fn_core_bsc_index_bs_generate_embed_bs(ptr, ptr, ptr)
 declare ptr @bs_fn_core_llvm_policy_bs_llvm_escape_bytes(ptr)
 
@@ -311,6 +323,7 @@ sc_rhs_11:
 sc_end_12:
   %r27 = load i1, ptr %r2
   ret i1 %r27
+
 }
 
 define internal i64 @bs_fn_core_editor_bs_count_braces_delta(ptr %arg_line) {
@@ -494,6 +507,7 @@ if_x_22:
 w_e_3:
   %r86 = load i64, ptr %r9
   ret i64 %r86
+
 }
 
 define internal i1 @bs_fn_core_editor_bs_line_declares_symbol(ptr %arg_line, ptr %arg_sym_name) {
@@ -668,6 +682,7 @@ if_x_18:
   %r104 = load ptr, ptr %r5
   call void @bs_dec_rc(ptr %r104)
   ret i1 %r102
+
 }
 
 define ptr @bs_fn_core_editor_bs_extract_symbol_source(ptr %arg_src, ptr %arg_sym_name) {
@@ -855,6 +870,7 @@ arc_d_29:
   br label %arc_s_30
 arc_s_30:
   ret ptr @.str_2
+
 }
 
 define ptr @bs_fn_core_editor_bs_splice_put(ptr %arg_src, ptr %arg_sym_name, ptr %arg_new_code) {
@@ -1112,6 +1128,7 @@ arc_d_34:
   br label %arc_s_35
 arc_s_35:
   ret ptr %r131
+
 }
 
 define ptr @bs_fn_core_editor_bs_splice_rm(ptr %arg_src, ptr %arg_sym_name) {
@@ -1285,6 +1302,7 @@ arc_d_24:
   br label %arc_s_25
 arc_s_25:
   ret ptr %r82
+
 }
 
 define ptr @bs_fn_core_editor_bs_rename_in_source(ptr %arg_src, ptr %arg_old_name, ptr %arg_new_name) {
@@ -1552,6 +1570,7 @@ arc_d_33:
   br label %arc_s_34
 arc_s_34:
   ret ptr %r150
+
 }
 
 define i1 @bs_fn_core_editor_bs_src_contains_ident(ptr %arg_src, ptr %arg_ident) {
@@ -1760,6 +1779,7 @@ if_x_21:
   br label %w_c_4
 w_e_6:
   ret i1 false
+
 }
 
 define ptr @bs_fn_core_editor_bs_mod_path_from_rel(ptr %arg_rel) {
@@ -1772,6 +1792,7 @@ entry:
   %r5 = call ptr @bs_str_replace(ptr %r4, ptr @.str_12, ptr @.str_2)
   %r6 = call ptr @bs_str_replace(ptr %r5, ptr @.str_10, ptr @.str_13)
   ret ptr %r6
+
 }
 
 define ptr @bs_fn_core_editor_bs_auto_imports_for(ptr %arg_rel, ptr %arg_src, ptr %arg_mods) {
@@ -2232,6 +2253,7 @@ arc_d_65:
   br label %arc_s_66
 arc_s_66:
   ret ptr %r249
+
 }
 
 define internal i1 @bs_fn_core_editor_bs_line_declares_symbol_anywhere(ptr %arg_src, ptr %arg_sym_name) {
@@ -2280,6 +2302,7 @@ f_s_3:
   br label %f_c_1
 f_e_4:
   ret i1 false
+
 }
 
 define ptr @bs_fn_core_editor_bs_parse_apply_ops(ptr %arg_raw) {
@@ -2574,6 +2597,7 @@ arc_d_32:
   br label %arc_s_33
 arc_s_33:
   ret ptr %r152
+
 }
 
 define ptr @bs_fn_core_editor_bs_parse_map_sketch(ptr %arg_raw) {
@@ -2940,6 +2964,7 @@ arc_d_47:
   br label %arc_s_48
 arc_s_48:
   ret ptr %r183
+
 }
 
 define ptr @bs_fn_core_editor_bs_materialize_map_file(ptr %arg_spec) {
@@ -3192,6 +3217,7 @@ arc_d_26:
   br label %arc_s_27
 arc_s_27:
   ret ptr %r130
+
 }
 
 define ptr @bs_fn_core_editor_bs_show_symbol_report(ptr %arg_mods, ptr %arg_raw_sources, ptr %arg_query) {
@@ -3571,6 +3597,7 @@ arc_d_49:
   br label %arc_s_50
 arc_s_50:
   ret ptr %r215
+
 }
 
 define ptr @bs_fn_core_editor_bs_impact_symbol_report(ptr %arg_mods, ptr %arg_query) {
@@ -3806,6 +3833,7 @@ arc_d_30:
   br label %arc_s_31
 arc_s_31:
   ret ptr %r124
+
 }
 
 define i64 @bs_fn_core_editor_bs_count_callers(ptr %arg_mods, ptr %arg_sym_name) {
@@ -3928,6 +3956,7 @@ f_s_3:
 f_e_4:
   %r66 = load i64, ptr %r3
   ret i64 %r66
+
 }
 
 define ptr @bs_fn_core_editor_bs_format_bs_source(ptr %arg_src) {
@@ -4113,6 +4142,7 @@ arc_d_26:
   br label %arc_s_27
 arc_s_27:
   ret ptr %r84
+
 }
 
 define ptr @bs_fn_core_editor_bs_scaffold_toml(ptr %arg_name) {
@@ -4123,14 +4153,17 @@ entry:
   %r3 = call ptr @bs_str_concat(ptr @.str_48, ptr %r2)
   %r4 = call ptr @bs_str_concat(ptr %r3, ptr @.str_49)
   ret ptr %r4
+
 }
 
 define ptr @bs_fn_core_editor_bs_scaffold_core_bs() {
 entry:
   ret ptr @.str_50
+
 }
 
 define ptr @bs_fn_core_editor_bs_scaffold_main_bs() {
 entry:
   ret ptr @.str_51
+
 }

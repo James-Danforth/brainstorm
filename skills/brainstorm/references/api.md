@@ -144,6 +144,19 @@ Import directly via `use std.<pkg>.<mod>.{...}`:
   - `ch.send(val) -> bool`, `ch.recv() -> Option<T>`, `ch.try_recv() -> Option<T>`, `ch.recv_timeout(ms: int) -> Option<T>`, `ch.close()`, `ch.len() -> int`.
   - `Task.spawn(|| expr) -> Task<T>` (captures outer locals & channels), `t.await() -> T`, `t.await_timeout(ms: int) -> Option<T>`, `Task.all(tasks: List<Task<T>>) -> List<T>`, `Task.sleep_ms(ms: int)`.
 
+### Tier 2: Traits, LSP, WASM, Arena
+
+- **Traits & `impl` blocks** (static dispatch on the receiver's concrete type):
+  ```
+  pub trait Tool { fn name(self) -> str  fn run(self, input: int) -> int }
+  impl Tool for Adder { fn name(self) -> str { self.label }  fn run(self, input: int) -> int { input + self.delta } }
+  impl Adder { fn scaled(self, x: int, k: int) -> int { self.run(x) * k } }   // inherent methods
+  ```
+  Call as `add.run(5)`. `self` takes the impl target type. `check` emits `E0209` for unknown traits, missing required methods, or param-count mismatch. Methods compile to `bs_impl_<mod>_<Type>_<method>` and work across modules. (Generic trait bounds and dynamic dispatch are not supported yet.)
+- **`brainstorm lsp`**: JSON-RPC 2.0 over stdio (`Content-Length` framing). Supports `initialize`, `didOpen/didChange/didSave` (publishes `check` diagnostics), `hover`, `definition`, `documentSymbol`, `shutdown`, `exit`. New Cli host calls: `Cli.read_line() -> Option<str>`, `Cli.read_exact(n) -> str`, `Cli.write_raw(s)` (no trailing newline).
+- **`brainstorm build --target wasm`** (alias `wasm32`): emits `dist/<name>.wasm` via `wasm32-unknown-unknown` + `runtime/bs_rt_wasm.c` (freestanding bump allocator, no libc). Requires clang with `wasm-ld`. Use `export "C" fn` to expose functions; `int` is `i64` (BigInt in JS). Host capabilities (Fs/Net/Proc/Cli) are not available in wasm.
+- **Compile memory:** per-module IR emission is wrapped in `Arena.begin()/end()`; self-compile peak RSS dropped from ~1.65 GB to ~120 MB.
+
 ### External Packages
 
 External packages live in their own GitHub repos, are added under `[dependencies]` in `brainstorm.toml`, resolved via `brainstorm --project <dir> deps`, and import their pure `core/*.bs` modules under `<dep_key>.<module>`:

@@ -1,0 +1,39 @@
+pub trait Tool {
+  fn name(self) -> str
+  fn run(self, input: int) -> int
+}
+
+pub type Adder {
+  label: str
+  delta: int
+}
+
+impl Tool for Adder {
+  fn name(self) -> str {
+    self.label
+  }
+
+  fn run(self, input: int) -> int {
+    input + self.delta
+  }
+}
+
+impl Adder {
+  fn scaled(self, input: int, factor: int) -> int {
+    self.run(input) * factor
+  }
+}
+
+pub type Multiplier {
+  factor: int
+}
+
+impl Tool for Multiplier {
+  fn name(self) -> str {
+    "mul"
+  }
+
+  fn run(self, input: int) -> int {
+    input * self.factor
+  }
+}

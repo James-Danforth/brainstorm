@@ -69,6 +69,7 @@ jobs:
           New-Item -ItemType Directory -Force "pkg\runtime\bs", "pkg\stdlib" | Out-Null
           Copy-Item "dist\brainstorm.exe" "pkg\"
           Copy-Item "runtime\bs_rt.c" "pkg\runtime\"
+          Copy-Item "runtime\bs_rt_wasm.c" "pkg\runtime\"
           Copy-Item "runtime\bs\*.bs" "pkg\runtime\bs\"
           Copy-Item -Recurse -Force "stdlib\*" "pkg\stdlib\"
           Copy-Item "skills\brainstorm\SKILL.md", "LICENSE", "README.md" "pkg\"
@@ -104,6 +105,7 @@ jobs:
           mkdir -p pkg/runtime/bs pkg/stdlib
           cp "$BIN" pkg/brainstorm
           cp runtime/bs_rt.c pkg/runtime/
+          cp runtime/bs_rt_wasm.c pkg/runtime/
           cp runtime/bs/*.bs pkg/runtime/bs/
           cp -r stdlib/* pkg/stdlib/
           cp skills/brainstorm/SKILL.md LICENSE README.md pkg/

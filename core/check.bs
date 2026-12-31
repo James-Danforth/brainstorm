@@ -1,4 +1,4 @@
-use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ModuleAst, ParamDecl, Stmt, TypeDef}
+use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ImplDef, ModuleAst, ParamDecl, Stmt, TraitDef, TraitMethodDecl, TypeDef}
 use core.manifest.{ManifestInfo, manifest_allows}
 
 type CheckCtx {
@@ -14,6 +14,7 @@ type CheckCtx {
   types: Map<str, List<FieldDecl>>
   variants: Map<str, str>
   enum_variants: Map<str, List<str>>
+  impl_rets: Map<str, str>
   diags: List<str>
 }
 
@@ -402,6 +403,9 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
           if ns == "Cli" && method == "arg" { return ExprCheck { ctx: c, ty: "Option<str>" } }
           if ns == "Cli" && method == "args" { return ExprCheck { ctx: c, ty: "List<str>" } }
           if ns == "Cli" && method == "read_stdin" { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Cli" && method == "read_line" { return ExprCheck { ctx: c, ty: "Option<str>" } }
+          if ns == "Cli" && method == "read_exact" { return ExprCheck { ctx: c, ty: "str" } }
+          if ns == "Cli" && method == "write_raw" { return ExprCheck { ctx: c, ty: "Unit" } }
           if ns == "Env" && method == "get" { return ExprCheck { ctx: c, ty: "Option<str>" } }
           if ns == "Clock" && (method == "now_unix" || method == "now_ms") { return ExprCheck { ctx: c, ty: "int" } }
           if ns == "Proc" && (method == "exec" || method == "exec_batch") { return ExprCheck { ctx: c, ty: "Result<str, str>" } }
@@ -458,6 +462,10 @@ fn check_call(ctx: CheckCtx, callee: Expr, args: List<Expr>) -> ExprCheck {
         c = ae.ctx
       }
       if method == "len" || method == "byte_at" || method == "read_i32" || method == "index_of" || method == "last_index_of" { return ExprCheck { ctx: c, ty: "int" } }
+      let impl_key = "{base_ty(te.ty)}.{method}"
+      if c.impl_rets.has(impl_key) {
+        return ExprCheck { ctx: c, ty: c.impl_rets.get(impl_key) ?? "Any" }
+      }
       if method == "to_json" { return ExprCheck { ctx: c, ty: "str" } }
       if method == "send" && te.ty.starts_with("Channel") { return ExprCheck { ctx: c, ty: "bool" } }
       if (method == "recv" || method == "try_recv" || method == "recv_timeout") && te.ty.starts_with("Channel") { return ExprCheck { ctx: c, ty: "Option<Any>" } }
@@ -616,6 +624,8 @@ pub fn check_modules_incremental(manifest: ManifestInfo, mods: List<ModuleAst>, 
   let mut all_types: Map<str, List<FieldDecl>> = Map.new()
   let mut all_variants: Map<str, str> = Map.new().set("Some", "Option<Any>").set("None", "Option<Any>").set("Ok", "Result<Any, Any>").set("Err", "Result<Any, Any>").set("Option.Some", "Option<Any>").set("Option.None", "Option<Any>").set("Result.Ok", "Result<Any, Any>").set("Result.Err", "Result<Any, Any>")
   let mut all_enum_variants: Map<str, List<str>> = Map.new()
+  let mut all_traits: Map<str, List<TraitMethodDecl>> = Map.new()
+  let mut all_impl_rets: Map<str, str> = Map.new()
   let mut pub_fn_params: Map<str, List<ParamDecl>> = Map.new()
   let mut pub_fn_rets: Map<str, str> = Map.new()
 
@@ -642,6 +652,14 @@ pub fn check_modules_incremental(manifest: ManifestInfo, mods: List<ModuleAst>, 
         all_variants = all_variants.set(v.name, ed.name).set("{ed.name}.{v.name}", ed.name)
       }
       all_enum_variants = all_enum_variants.set(ed.name, vnames)
+    }
+    for tr in m.traits {
+      all_traits = all_traits.set(tr.name, tr.methods)
+    }
+    for imp in m.impls {
+      for md in imp.methods {
+        all_impl_rets = all_impl_rets.set("{imp.target_ty}.{md.name}", md.ret_ty)
+      }
     }
     for fd in m.fns {
       if fd.is_pub {
@@ -686,9 +704,42 @@ pub fn check_modules_incremental(manifest: ManifestInfo, mods: List<ModuleAst>, 
       for p in fd.params {
         locals = locals.set(p.name, p.ty)
       }
-      let ctx = CheckCtx { rel_path: m.rel_path, fn_name: fd.name, is_pure: m.is_pure, caps: m.caps, ret_ty: fd.ret_ty, locals: locals, muts: Map.new(), fn_params: mod_fn_params, fn_rets: mod_fn_rets, types: all_types, variants: all_variants, enum_variants: all_enum_variants, diags: diags }
+      let ctx = CheckCtx { rel_path: m.rel_path, fn_name: fd.name, is_pure: m.is_pure, caps: m.caps, ret_ty: fd.ret_ty, locals: locals, muts: Map.new(), fn_params: mod_fn_params, fn_rets: mod_fn_rets, types: all_types, variants: all_variants, enum_variants: all_enum_variants, impl_rets: all_impl_rets, diags: diags }
       let res = check_block(ctx, fd.body)
       diags = res.ctx.diags
+    }
+    for imp in m.impls {
+      if imp.trait_name != "" {
+        if !all_traits.has(imp.trait_name) {
+          diags = diags.push("E0209 {m.rel_path}: unknown trait `{imp.trait_name}` in `impl {imp.trait_name} for {imp.target_ty}`")
+        } else {
+          let req_ms: List<TraitMethodDecl> = all_traits.get(imp.trait_name) ?? []
+          for rm in req_ms {
+            let mut found = false
+            for md in imp.methods {
+              if md.name == rm.name {
+                found = true
+                if md.params.len() != rm.params.len() {
+                  diags = diags.push("E0209 {m.rel_path}: `impl {imp.trait_name} for {imp.target_ty}` method `{md.name}` has {md.params.len()} params, trait requires {rm.params.len()}")
+                }
+                break
+              }
+            }
+            if !found {
+              diags = diags.push("E0209 {m.rel_path}: `impl {imp.trait_name} for {imp.target_ty}` missing required method `{rm.name}`")
+            }
+          }
+        }
+      }
+      for md in imp.methods {
+        let mut locals: Map<str, str> = Map.new()
+        for p in md.params {
+          locals = locals.set(p.name, p.ty)
+        }
+        let ctx = CheckCtx { rel_path: m.rel_path, fn_name: "{imp.target_ty}.{md.name}", is_pure: m.is_pure, caps: m.caps, ret_ty: md.ret_ty, locals: locals, muts: Map.new(), fn_params: mod_fn_params, fn_rets: mod_fn_rets, types: all_types, variants: all_variants, enum_variants: all_enum_variants, impl_rets: all_impl_rets, diags: diags }
+        let res = check_block(ctx, md.body)
+        diags = res.ctx.diags
+      }
     }
   }
   diags

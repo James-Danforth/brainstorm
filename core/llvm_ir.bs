@@ -1,4 +1,4 @@
-use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ModuleAst, ParamDecl, Stmt, TypeDef, VariantDecl}
+use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ImplDef, ModuleAst, ParamDecl, Stmt, TypeDef, VariantDecl}
 use core.llvm_policy.{emit_runtime_decls, ll_zero, llvm_escape_bytes, safe_mod_name, ty_to_ll}
 use core.full_parser.parse_module_ast
 
@@ -6,7 +6,8 @@ type IrCtx {
   reg_n: int
   lbl_n: int
   str_n: int
-  code: List<str>
+  allocas: StrBuf
+  code: StrBuf
   globals: List<str>
   str_cache: Map<str, str>
   locals_slot: Map<str, str>
@@ -26,6 +27,9 @@ type IrCtx {
   fn_params: Map<str, List<ParamDecl>>
   fn_tparams: Map<str, List<str>>
   extern_void: Map<str, str>
+  impl_syms: Map<str, str>
+  impl_rets: Map<str, str>
+  impl_params: Map<str, List<ParamDecl>>
   extra_fns: List<str>
   closure_n: int
   mod_prefix: str
@@ -39,7 +43,12 @@ type ExprEmit {
 }
 
 fn push_line(ctx: IrCtx, line: str) -> IrCtx {
-  ctx with { code: ctx.code.push(line) }
+  if line.contains(" = alloca ") {
+    ctx.allocas.push_line(line)
+  } else {
+    ctx.code.push_line(line)
+  }
+  ctx
 }
 
 fn is_borrowed_ast(e: Expr) -> bool {
@@ -549,7 +558,7 @@ fn emit_closure_val(ctx: IrCtx, pnames: List<str>, body: Expr) -> ExprEmit {
   } else {
     "null"
   }
-  let mut fctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: c.str_n, code: [], globals: c.globals, str_cache: c.str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "i64", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: c.all_types, all_enums: c.all_enums, var_tags: c.var_tags, var_enums: c.var_enums, fn_syms: c.fn_syms, fn_rets: c.fn_rets, fn_params: c.fn_params, fn_tparams: c.fn_tparams, extern_void: c.extern_void, extra_fns: c.extra_fns, closure_n: c.closure_n, mod_prefix: c.mod_prefix }
+  let mut fctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: c.str_n, allocas: StrBuf.new(), code: StrBuf.new(), globals: c.globals, str_cache: c.str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "i64", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: c.all_types, all_enums: c.all_enums, var_tags: c.var_tags, var_enums: c.var_enums, fn_syms: c.fn_syms, fn_rets: c.fn_rets, fn_params: c.fn_params, fn_tparams: c.fn_tparams, extern_void: c.extern_void, impl_syms: c.impl_syms, impl_rets: c.impl_rets, impl_params: c.impl_params, extra_fns: c.extra_fns, closure_n: c.closure_n, mod_prefix: c.mod_prefix }
   let mut k2 = 0
   while k2 < caps.len() {
     let cnm = caps[k2]
@@ -587,19 +596,7 @@ fn emit_closure_val(ctx: IrCtx, pnames: List<str>, body: Expr) -> ExprEmit {
     let cr = coerce(fctx, be.reg, be.ll, "i64")
     fctx = push_line(cr.ctx, "  ret i64 {cr.reg}")
   }
-  let mut allocas: List<str> = []
-  let mut rest_code: List<str> = []
-  for ln in fctx.code {
-    if ln.contains(" = alloca ") {
-      allocas = allocas.push(ln)
-    } else {
-      rest_code = rest_code.push(ln)
-    }
-  }
-  let mut ordered: List<str> = []
-  for a in allocas { ordered = ordered.push(a) }
-  for r in rest_code { ordered = ordered.push(r) }
-  let body_txt = ordered.join("\n")
+  let body_txt = "{fctx.allocas.to_str()}{fctx.code.to_str()}"
   let pstr = psig.join(", ")
   let fn_ir = "define internal i64 @{cl_sym}({pstr}) {\nentry:\n{body_txt}\n}"
   c = c with { globals: fctx.globals, str_cache: fctx.str_cache, str_n: fctx.str_n, extra_fns: fctx.extra_fns.push(fn_ir), closure_n: fctx.closure_n }
@@ -761,7 +758,7 @@ type DeriveFnRes {
 }
 
 fn emit_derive_to_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List<str>, str_cache: Map<str, str>, str_n: int) -> DeriveFnRes {
-  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
+  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, allocas: StrBuf.new(), code: StrBuf.new(), globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), impl_syms: Map.new(), impl_rets: Map.new(), impl_params: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
   let rb = c.reg_n + 1
   c = push_line(c with { reg_n: rb }, "  %r{rb} = call ptr @bs_strbuf_new()")
   let sopen = intern_str(c, "{")
@@ -787,22 +784,14 @@ fn emit_derive_to_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List<s
   let rout = c.reg_n + 1
   c = push_line(c with { reg_n: rout }, "  %r{rout} = call ptr @bs_strbuf_to_str(ptr %r{rb})")
   c = push_line(c, "  ret ptr %r{rout}")
-  let mut allocas: List<str> = []
-  let mut rest: List<str> = []
-  for ln in c.code {
-    if ln.contains(" = alloca ") { allocas = allocas.push(ln) } else { rest = rest.push(ln) }
-  }
-  let mut ordered: List<str> = []
-  for a in allocas { ordered = ordered.push(a) }
-  for r in rest { ordered = ordered.push(r) }
-  let body_txt = ordered.join("\n")
+  let body_txt = "{c.allocas.to_str()}{c.code.to_str()}"
   let linkage = if td.is_pub { "" } else { "internal " }
   let fn_ir = "define {linkage}ptr @bs_derive_to_json_{td.name}(ptr %rec) {\nentry:\n{body_txt}\n}"
   DeriveFnRes { fn_ir: fn_ir, globals: c.globals, str_cache: c.str_cache, str_n: c.str_n }
 }
 
 fn emit_derive_from_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List<str>, str_cache: Map<str, str>, str_n: int) -> DeriveFnRes {
-  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
+  let mut c = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, allocas: StrBuf.new(), code: StrBuf.new(), globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: "ptr", terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: [], var_tags: Map.new(), var_enums: Map.new(), fn_syms: Map.new(), fn_rets: Map.new(), fn_params: Map.new(), fn_tparams: Map.new(), extern_void: Map.new(), impl_syms: Map.new(), impl_rets: Map.new(), impl_params: Map.new(), extra_fns: [], closure_n: 0, mod_prefix: "" }
   let rv1 = c.reg_n + 1
   let rv2 = c.reg_n + 2
   let rrec = c.reg_n + 3
@@ -935,7 +924,7 @@ fn emit_derive_from_json_fn(td: TypeDef, all_types: List<TypeDef>, globals: List
   c = push_line(c, "dfj_fail:")
   c = push_line(c, "  %r{rnone} = call ptr @bs_enum_new(i64 0, i64 0)")
   c = push_line(c, "  ret ptr %r{rnone}")
-  let body_txt = c.code.join("\n")
+  let body_txt = "{c.allocas.to_str()}{c.code.to_str()}"
   let linkage = if td.is_pub { "" } else { "internal " }
   let fn_ir = "define {linkage}ptr @bs_derive_from_json_{td.name}(ptr %raw) {\nentry:\n{body_txt}\n}"
   DeriveFnRes { fn_ir: fn_ir, globals: c.globals, str_cache: c.str_cache, str_n: c.str_n }
@@ -1819,6 +1808,24 @@ fn emit_host_call(ctx: IrCtx, cap: str, method: str, args: List<Expr>) -> ExprEm
     let rn = c.reg_n + 1
     c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_cli_read_stdin()")
     return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+  }
+  if cap == "Cli" && method == "read_line" {
+    let rn = c.reg_n + 1
+    c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_cli_read_line()")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Option<str>" }
+  }
+  if cap == "Cli" && method == "read_exact" {
+    let a = emit_expr(c, args[0])
+    let ci = coerce(a.ctx, a.reg, a.ll, "i64")
+    let rn = ci.ctx.reg_n + 1
+    c = push_line(ci.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_cli_read_exact(i64 {ci.reg})")
+    return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
+  }
+  if cap == "Cli" && method == "write_raw" {
+    let a = emit_expr(c, args[0])
+    let p = coerce(a.ctx, a.reg, a.ll, "ptr")
+    c = push_line(p.ctx, "  call void @bs_cli_write_raw(ptr {p.reg})")
+    return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
   }
   if cap == "Clock" && method == "now_unix" {
     let rn = c.reg_n + 1
@@ -3013,6 +3020,30 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(s1.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_str_slice(ptr {tp.reg}, i64 {s0.reg}, i64 {s1.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
+      let impl_key = "{base_type_name(te.bsty)}.{field}"
+      if c.impl_syms.has(impl_key) {
+        let sym = c.impl_syms.get(impl_key) ?? ""
+        let rty = c.impl_rets.get(impl_key) ?? "int"
+        let rll = ty_to_ll(rty)
+        let ps: List<ParamDecl> = c.impl_params.get(impl_key) ?? []
+        let self_ll = if ps.len() > 0 { ty_to_ll(ps[0].ty) } else { "ptr" }
+        let cs = coerce(c, te.reg, te.ll, self_ll)
+        c = cs.ctx
+        let mut cargs: List<str> = ["{self_ll} {cs.reg}"]
+        let mut ai = 0
+        while ai < args.len() {
+          let ae = emit_expr(c, args[ai])
+          let pll = if ai + 1 < ps.len() { ty_to_ll(ps[ai + 1].ty) } else { ae.ll }
+          let ca = coerce(ae.ctx, ae.reg, ae.ll, pll)
+          c = ca.ctx
+          cargs = cargs.push("{pll} {ca.reg}")
+          ai = ai + 1
+        }
+        let arg_str = cargs.join(", ")
+        let rn = c.reg_n + 1
+        c = push_line(c with { reg_n: rn }, "  %r{rn} = call {rll} @{sym}({arg_str})")
+        return ExprEmit { ctx: c, reg: "%r{rn}", ll: rll, bsty: rty }
+      }
       if field == "to_json" && type_has_derive(c.all_types, te.bsty, "Json") {
         let bn = base_type_name(te.bsty)
         let rn = c.reg_n + 1
@@ -4204,6 +4235,25 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
     }
   }
   let my_sm = safe_mod_name(m.rel_path)
+  let mut impl_syms = Map.new()
+  let mut impl_rets = Map.new()
+  let mut impl_params: Map<str, List<ParamDecl>> = Map.new()
+  let mut local_impl_keys = Map.new()
+  for am in all_mods {
+    let asm = safe_mod_name(am.rel_path)
+    for imp in am.impls {
+      for md in imp.methods {
+        let ikey = "{imp.target_ty}.{md.name}"
+        let isym = "bs_impl_{asm}_{imp.target_ty}_{md.name}"
+        impl_syms = impl_syms.set(ikey, isym)
+        impl_rets = impl_rets.set(ikey, md.ret_ty)
+        impl_params = impl_params.set(ikey, md.params)
+        if am.rel_path == m.rel_path {
+          local_impl_keys = local_impl_keys.set(ikey, "1")
+        }
+      }
+    }
+  }
   let mut local_names = Map.new()
   let mut local_syms = Map.new()
   for fd in m.fns {
@@ -4258,6 +4308,19 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       }
     }
   }
+  for ik in impl_syms.keys() {
+    if !local_impl_keys.has(ik) {
+      let isym = impl_syms.get(ik) ?? ""
+      let irll = ty_to_ll(impl_rets.get(ik) ?? "int")
+      let ips: List<ParamDecl> = impl_params.get(ik) ?? []
+      let mut iplls: List<str> = []
+      for p in ips {
+        iplls = iplls.push(ty_to_ll(p.ty))
+      }
+      let ipstr = iplls.join(", ")
+      decls = decls.push("declare {irll} @{isym}({ipstr})")
+    }
+  }
   let mut local_types = Map.new()
   for td in m.types {
     local_types = local_types.set(td.name, "1")
@@ -4287,10 +4350,44 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       bodies = bodies.push(fj.fn_ir)
     }
   }
+  for imp in m.impls {
+    for md in imp.methods {
+      let isym = "bs_impl_{my_sm}_{imp.target_ty}_{md.name}"
+      let rll = ty_to_ll(md.ret_ty)
+      let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, allocas: StrBuf.new(), code: StrBuf.new(), globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams, extern_void: extern_void, impl_syms: impl_syms, impl_rets: impl_rets, impl_params: impl_params, extra_fns: [], closure_n: closure_n, mod_prefix: my_sm }
+      let mut psig: List<str> = []
+      for p in md.params {
+        let pll = ty_to_ll(p.ty)
+        let aname = "%arg_{p.name}"
+        psig = psig.push("{pll} {aname}")
+        let rn = ctx.reg_n + 1
+        let slot = "%r{rn}"
+        ctx = push_line(ctx with { reg_n: rn }, "  {slot} = alloca {pll}")
+        ctx = push_line(ctx, "  store {pll} {aname}, ptr {slot}")
+        ctx = ctx with { locals_slot: ctx.locals_slot.set(p.name, slot), locals_ll: ctx.locals_ll.set(p.name, pll), locals_ty: ctx.locals_ty.set(p.name, p.ty) }
+      }
+      let be = emit_block(ctx, md.body)
+      ctx = be.ctx
+      if !ctx.terminated {
+        let cr = coerce(ctx, be.reg, be.ll, rll)
+        ctx = push_line(cr.ctx, "  ret {rll} {cr.reg}")
+      }
+      globals = ctx.globals
+      str_cache = ctx.str_cache
+      str_n = ctx.str_n
+      closure_n = ctx.closure_n
+      for ef in ctx.extra_fns {
+        bodies = bodies.push(ef)
+      }
+      let pstr = psig.join(", ")
+      let body_txt = "{ctx.allocas.to_str()}{ctx.code.to_str()}"
+      bodies = bodies.push("define {rll} @{isym}({pstr}) {\nentry:\n{body_txt}\n}")
+    }
+  }
   for fd in m.fns {
     let sym = fn_syms.get(fd.name) ?? "bs_main"
     let rll = if fd.is_export && fd.ret_ty == "Unit" { "void" } else { ty_to_ll(fd.ret_ty) }
-    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, code: [], globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams, extern_void: extern_void, extra_fns: [], closure_n: closure_n, mod_prefix: my_sm }
+    let mut ctx = IrCtx { reg_n: 0, lbl_n: 0, str_n: str_n, allocas: StrBuf.new(), code: StrBuf.new(), globals: globals, str_cache: str_cache, locals_slot: Map.new(), locals_ll: Map.new(), locals_ty: Map.new(), ret_ll: rll, terminated: false, loop_cont: [], loop_brk: [], owned_ptrs: [], all_types: all_types, all_enums: all_enums, var_tags: var_tags, var_enums: var_enums, fn_syms: fn_syms, fn_rets: fn_rets, fn_params: fn_params, fn_tparams: fn_tparams, extern_void: extern_void, impl_syms: impl_syms, impl_rets: impl_rets, impl_params: impl_params, extra_fns: [], closure_n: closure_n, mod_prefix: my_sm }
     let mut psig: List<str> = []
     for p in fd.params {
       let pll = ty_to_ll(p.ty)
@@ -4320,19 +4417,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       bodies = bodies.push(ef)
     }
     let pstr = psig.join(", ")
-    let mut allocas: List<str> = []
-    let mut rest_code: List<str> = []
-    for ln in ctx.code {
-      if ln.contains(" = alloca ") {
-        allocas = allocas.push(ln)
-      } else {
-        rest_code = rest_code.push(ln)
-      }
-    }
-    let mut ordered: List<str> = []
-    for a in allocas { ordered = ordered.push(a) }
-    for r in rest_code { ordered = ordered.push(r) }
-    let body_txt = ordered.join("\n")
+    let body_txt = "{ctx.allocas.to_str()}{ctx.code.to_str()}"
     let linkage = if !fd.is_pub && !fd.is_export && sym != "bs_main" { "internal " } else { "" }
     bodies = bodies.push("define {linkage}{rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
   }

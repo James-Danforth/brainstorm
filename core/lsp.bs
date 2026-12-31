@@ -1,0 +1,215 @@
+use core.ast.{EnumDef, FnDef, ImplDef, ModuleAst, ParamDecl, TraitDef, TypeDef}
+
+pub fn lsp_frame(body: str) -> str {
+  "Content-Length: {body.len()}\r\n\r\n{body}"
+}
+
+fn is_ident_b(b: int) -> bool {
+  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95
+}
+
+pub fn lsp_word_at(src: str, line0: int, col0: int) -> str {
+  let ls = src.lines()
+  if line0 < 0 || line0 >= ls.len() {
+    return ""
+  }
+  let ln = ls[line0]
+  let n = ln.len()
+  if n == 0 {
+    return ""
+  }
+  let mut c = col0
+  if c >= n {
+    c = n - 1
+  }
+  if c < 0 {
+    c = 0
+  }
+  if !is_ident_b(ln.byte_at(c)) && c > 0 && is_ident_b(ln.byte_at(c - 1)) {
+    c = c - 1
+  }
+  if !is_ident_b(ln.byte_at(c)) {
+    return ""
+  }
+  let mut s = c
+  while s > 0 && is_ident_b(ln.byte_at(s - 1)) {
+    s = s - 1
+  }
+  let mut e = c + 1
+  while e < n && is_ident_b(ln.byte_at(e)) {
+    e = e + 1
+  }
+  ln.slice(s, e)
+}
+
+pub fn lsp_find_sym_line(src: str, sym: str) -> int {
+  if sym == "" {
+    return -1
+  }
+  let ls = src.lines()
+  let mut i = 0
+  while i < ls.len() {
+    let t = ls[i].trim()
+    if t.starts_with("pub fn {sym}(") || t.starts_with("pub fn {sym}<") || t.starts_with("fn {sym}(") || t.starts_with("fn {sym}<") || t.starts_with("pub type {sym}") || t.starts_with("type {sym}") || t.starts_with("pub enum {sym}") || t.starts_with("enum {sym}") || t.starts_with("pub trait {sym}") || t.starts_with("trait {sym}") || t.starts_with("export \"C\" fn {sym}(") || t.starts_with("extern \"C\" fn {sym}(") {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+fn fmt_params(ps: List<ParamDecl>) -> str {
+  let mut out: List<str> = []
+  for p in ps {
+    out = out.push("{p.name}: {p.ty}")
+  }
+  out.join(", ")
+}
+
+pub fn lsp_hover_text(word: str, mods: List<ModuleAst>) -> str {
+  if word == "" {
+    return ""
+  }
+  for m in mods {
+    for fd in m.fns {
+      if fd.name == word {
+        let pfx = if fd.is_pub { "pub fn " } else { "fn " }
+        let ps = fmt_params(fd.params)
+        return "```brainstorm\n{pfx}{fd.name}({ps}) -> {fd.ret_ty}\n```\nDefined in `{m.rel_path}`"
+      }
+    }
+    for td in m.types {
+      if td.name == word {
+        let mut flds: List<str> = []
+        for f in td.fields {
+          flds = flds.push("  {f.name}: {f.ty}")
+        }
+        let body = flds.join("\n")
+        return "```brainstorm\ntype {td.name} {\n{body}\n}\n```\nDefined in `{m.rel_path}`"
+      }
+    }
+    for ed in m.enums {
+      if ed.name == word {
+        let mut vs: List<str> = []
+        for v in ed.variants {
+          vs = vs.push("  {v.name}")
+        }
+        let body = vs.join("\n")
+        return "```brainstorm\nenum {ed.name} {\n{body}\n}\n```\nDefined in `{m.rel_path}`"
+      }
+    }
+    for tr in m.traits {
+      if tr.name == word {
+        let mut ms: List<str> = []
+        for tm in tr.methods {
+          let ps = fmt_params(tm.params)
+          ms = ms.push("  fn {tm.name}({ps}) -> {tm.ret_ty}")
+        }
+        let body = ms.join("\n")
+        return "```brainstorm\ntrait {tr.name} {\n{body}\n}\n```\nDefined in `{m.rel_path}`"
+      }
+    }
+    for imp in m.impls {
+      for md in imp.methods {
+        if md.name == word {
+          let ps = fmt_params(md.params)
+          return "```brainstorm\nimpl {imp.target_ty} :: fn {md.name}({ps}) -> {md.ret_ty}\n```\nDefined in `{m.rel_path}`"
+        }
+      }
+    }
+  }
+  ""
+}
+
+pub fn lsp_initialize_resp(id_raw: str) -> str {
+  "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"hoverProvider\":true,\"definitionProvider\":true,\"documentSymbolProvider\":true},\"serverInfo\":{\"name\":\"brainstorm-lsp\",\"version\":\"0.1.10\"}}}"
+}
+
+pub fn lsp_hover_resp(id_raw: str, word: str, mods: List<ModuleAst>) -> str {
+  let md = lsp_hover_text(word, mods)
+  if md == "" {
+    return "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":null}"
+  }
+  let esc = Json.escape(md)
+  "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":{\"contents\":{\"kind\":\"markdown\",\"value\":\"{esc}\"}}}"
+}
+
+pub fn lsp_definition_resp(id_raw: str, word: str, uri_by_rel: Map<str, str>, src_by_rel: Map<str, str>) -> str {
+  if word == "" {
+    return "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":null}"
+  }
+  for rel in src_by_rel.keys() {
+    let src = src_by_rel.get(rel) ?? ""
+    let ln = lsp_find_sym_line(src, word)
+    if ln >= 0 {
+      let uri = uri_by_rel.get(rel) ?? "file:///{rel}"
+      let uesc = Json.escape(uri)
+      return "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":{\"uri\":\"{uesc}\",\"range\":{\"start\":{\"line\":{ln},\"character\":0},\"end\":{\"line\":{ln},\"character\":{word.len()}}}}}"
+    }
+  }
+  "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":null}"
+}
+
+pub fn lsp_document_symbols_resp(id_raw: str, m: ModuleAst, src: str) -> str {
+  let mut items: List<str> = []
+  for td in m.types {
+    let ln = lsp_find_sym_line(src, td.name)
+    let l0 = if ln >= 0 { ln } else { 0 }
+    let nm = Json.escape(td.name)
+    items = items.push("{\"name\":\"{nm}\",\"kind\":23,\"range\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}},\"selectionRange\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}}}")
+  }
+  for ed in m.enums {
+    let ln = lsp_find_sym_line(src, ed.name)
+    let l0 = if ln >= 0 { ln } else { 0 }
+    let nm = Json.escape(ed.name)
+    items = items.push("{\"name\":\"{nm}\",\"kind\":10,\"range\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}},\"selectionRange\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}}}")
+  }
+  for tr in m.traits {
+    let ln = lsp_find_sym_line(src, tr.name)
+    let l0 = if ln >= 0 { ln } else { 0 }
+    let nm = Json.escape(tr.name)
+    items = items.push("{\"name\":\"{nm}\",\"kind\":11,\"range\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}},\"selectionRange\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}}}")
+  }
+  for fd in m.fns {
+    let ln = lsp_find_sym_line(src, fd.name)
+    let l0 = if ln >= 0 { ln } else { 0 }
+    let nm = Json.escape(fd.name)
+    items = items.push("{\"name\":\"{nm}\",\"kind\":12,\"range\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}},\"selectionRange\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}}}")
+  }
+  let arr = items.join(",")
+  "{\"jsonrpc\":\"2.0\",\"id\":{id_raw},\"result\":[{arr}]}"
+}
+
+pub fn lsp_diagnostics_notif(uri: str, rel_path: str, diags: List<str>, src: str) -> str {
+  let mut items: List<str> = []
+  for d in diags {
+    if d.contains(rel_path) {
+      let mut l0 = 0
+      let sep = d.index_of("::")
+      if sep >= 0 {
+        let rest = d.slice(sep + 2, d.len())
+        let col_i = rest.index_of(":")
+        if col_i > 0 {
+          let fnm = rest.slice(0, col_i).trim()
+          let fl = lsp_find_sym_line(src, fnm)
+          if fl >= 0 {
+            l0 = fl
+          }
+        }
+      }
+      let mesc = Json.escape(d)
+      items = items.push("{\"range\":{\"start\":{\"line\":{l0},\"character\":0},\"end\":{\"line\":{l0},\"character\":1}},\"severity\":1,\"source\":\"brainstorm\",\"message\":\"{mesc}\"}")
+    }
+  }
+  let uesc = Json.escape(uri)
+  let arr = items.join(",")
+  "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":\"{uesc}\",\"diagnostics\":[{arr}]}}"
+}
+
+example lsp_word_at {
+  given ("fn add(a: int) -> int { a + 1 }", 0, 4) -> "add"
+}
+
+example lsp_find_sym_line {
+  given ("type Foo {\n  x: int\n}\npub fn bar() -> int { 1 }", "bar") -> 3
+}
