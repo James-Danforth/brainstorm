@@ -6,6 +6,8 @@ Complete reference documentation for the **Brainstorm** programming language, gr
 
 ## Documentation Map
 
+[Benchmarking Brainstorm with Wave](benchmarking.md)
+
 | Guide | What You Will Learn |
 |---|---|
 | **[1. Getting Started](getting-started.md)** | Prerequisites, installation (AI agent, script, or from-source bootstrap), `brainstorm init`, `brainstorm.toml`, pure `core/` + `example` tests, `boundaries/main.bs`, `--release` builds, and `use std.*`. |

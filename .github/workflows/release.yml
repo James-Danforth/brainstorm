@@ -62,7 +62,7 @@ jobs:
           Remove-Item -Recurse -Force ".brainstorm\self_obj", ".brainstorm\self_ir" -ErrorAction SilentlyContinue
           .\stage1.exe --project . build --release
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls")) {
+          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls", "bench")) {
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
@@ -98,7 +98,7 @@ jobs:
           ./stage1 --project . build --release
           BIN=$(ls dist/brainstorm* | head -n 1)
           chmod +x "$BIN"
-          for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls; do
+          for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls bench; do
             "$BIN" --project "stdlib/$pkg" test --strict
           done
           mkdir -p pkg/runtime/bs pkg/stdlib
