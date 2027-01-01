@@ -1,4 +1,4 @@
-use core.binpack.{ints_to_bytes, pack_token_stream, unpack_token_stream}
+use core.binpack.{encode_tokens, decode_tokens}
 
 pub fn tokenize_json(src: str) -> List<str> {
   let n = src.len()
@@ -51,27 +51,11 @@ pub fn tokenize_json(src: str) -> List<str> {
 }
 
 pub fn encode_json_chunk(chunk: str, tok_to_id: Map<str, int>) -> List<int> {
-  let toks = tokenize_json(chunk)
-  let mut ids: List<int> = []
-  for t in toks {
-    ids = ids.push(tok_to_id.get(t) ?? 0)
-  }
-  pack_token_stream(ids)
+  encode_tokens(tokenize_json(chunk), tok_to_id)
 }
 
 pub fn decode_json_chunk(raw_bytes: List<int>, dict: List<str>) -> str {
-  if raw_bytes.len() == 0 {
-    return ""
-  }
-  let b = ints_to_bytes(raw_bytes)
-  let ids = unpack_token_stream(b, 0, b.len())
-  let mut out: List<str> = []
-  for idx in ids {
-    if idx >= 0 && idx < dict.len() {
-      out = out.push(dict[idx])
-    }
-  }
-  out.join("")
+  decode_tokens(raw_bytes, dict)
 }
 
 pub fn tokenize_json_count(src: str) -> int {

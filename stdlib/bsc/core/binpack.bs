@@ -30,6 +30,20 @@ pub fn read_varint(raw: Bytes, pos: int) -> VarintRead {
   VarintRead { val: val, next_pos: p }
 }
 
+pub fn write_number(buf: ByteBuf,value: int) {
+  let mut n = value
+  while n >= 128 {
+    buf.push((n & 127) | 128)
+    n = n >> 7
+  }
+  buf.push(n)
+}
+
+pub fn write_section(buf: ByteBuf,data: List<int>) {
+  write_number(buf,data.len())
+  for b in data { buf.push(b) }
+}
+
 pub fn zigzag_enc(v: int) -> int {
   if v >= 0 { v * 2 } else { (0 - v) * 2 - 1 }
 }
@@ -277,4 +291,27 @@ example zigzag_dec {
   given 1 -> -1
   given 2 -> 1
   given 3 -> -2
+}
+
+pub fn encode_tokens(toks: List<str>, tok_to_id: Map<str, int>) -> List<int> {
+  let mut ids: List<int> = []
+  for t in toks {
+    ids = ids.push(tok_to_id.get(t) ?? 0)
+  }
+  pack_token_stream(ids)
+}
+
+pub fn decode_tokens(raw_bytes: List<int>, dict: List<str>) -> str {
+  if raw_bytes.len() == 0 {
+    return ""
+  }
+  let b = ints_to_bytes(raw_bytes)
+  let ids = unpack_token_stream(b, 0, b.len())
+  let mut out: List<str> = []
+  for idx in ids {
+    if idx >= 0 && idx < dict.len() {
+      out = out.push(dict[idx])
+    }
+  }
+  out.join("")
 }

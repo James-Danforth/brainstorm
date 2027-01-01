@@ -1,3 +1,4 @@
+use core.binpack.{write_number, write_section}
 use core.ingest_audio.{tokenize_audio, encode_audio_stream}
 use core.ingest_binary.{tokenize_binary, encode_binary_stream}
 use core.ingest_audio.decode_audio_stream
@@ -307,20 +308,6 @@ pub fn decompress_archive(arc: BscArchive) -> str {
     parts = parts.push(decode_chunk_for_domain(arc.domain, ch.bytes, arc.dict))
   }
   parts.join("\n")
-}
-
-fn write_number(buf: ByteBuf,value: int) {
-  let mut n = value
-  while n >= 128 {
-    buf.push((n & 127) | 128)
-    n = n >> 7
-  }
-  buf.push(n)
-}
-
-fn write_section(buf: ByteBuf,data: List<int>) {
-  write_number(buf,data.len())
-  for b in data { buf.push(b) }
 }
 
 pub fn serialize_bsc(arc: BscArchive) -> Bytes {

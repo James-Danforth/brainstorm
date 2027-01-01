@@ -11,12 +11,14 @@ pub fn mcp_route(line: str, server: str, version: str, tools: List<str>) -> McpR
   let raw = req.get("params") ?? "{}"
   if !raw.starts_with("{") { return mcp_immediate(mcp_failure(id,-32602,"Invalid params")) }
   let p = mcp_fields(raw)
-  let meta = mcp_fields(p.get("_meta") ?? "")
-  let modern = mcp_decode(meta.get("io.modelcontextprotocol/protocolVersion") ?? "") == "2026-07-28"
-  let info = "\"serverInfo\":{\"name\":" + mcp_quote(server) + ",\"version\":" + mcp_quote(version) + "},\"capabilities\":{\"tools\":{}}}"
-  if method == "server/discover" { return mcp_immediate(mcp_success(id,"{\"supportedVersions\":[\"2026-07-28\",\"2025-11-25\"]," + info)) }
-  if method == "initialize" && modern { return mcp_immediate("") }
-  if method == "initialize" && !modern { return mcp_immediate(mcp_success(id,"{\"protocolVersion\":\"2025-11-25\"," + info)) }
+  let meta = p.get("_meta") ?? ""
+  let modern = meta != "" && mcp_decode(mcp_fields(meta).get("io.modelcontextprotocol/protocolVersion") ?? "") == "2026-07-28"
+  if method == "server/discover" || method == "initialize" {
+    if method == "initialize" && modern { return mcp_immediate("") }
+    let info = "\"serverInfo\":{\"name\":" + mcp_quote(server) + ",\"version\":" + mcp_quote(version) + "},\"capabilities\":{\"tools\":{}}}"
+    if method == "server/discover" { return mcp_immediate(mcp_success(id,"{\"supportedVersions\":[\"2026-07-28\",\"2025-11-25\"]," + info)) }
+    return mcp_immediate(mcp_success(id,"{\"protocolVersion\":\"2025-11-25\"," + info))
+  }
   if method == "ping" { return mcp_immediate(mcp_success(id,"{}")) }
   if method == "tools/list" {
     let hints = if modern { "\"resultType\":\"complete\",\"ttlMs\":86400000,\"cacheScope\":\"public\"," } else { "" }

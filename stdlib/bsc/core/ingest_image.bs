@@ -1,3 +1,4 @@
+use core.rangecoder.{encode_residual, decode_residual}
 use core.rangecoder.arith_dec_new
 use core.rangecoder.{arith_enc_new, arith_enc_bit, arith_enc_finish, arith_dec_bit}
 use core.binpack.{ints_to_bytes, pack_delta_ints, push_varint, read_varint, unpack_delta_ints}
@@ -87,94 +88,6 @@ fn grad_bucket(a: int, b: int, c: int) -> int {
   7
 }
 
-fn cabac_enc_err(enc: ArithEnc, ch_base: int, gb: int, err: int) -> ArithEnc {
-  let base = ch_base + gb * 24
-  if err == 0 {
-    return arith_enc_bit(enc, base, 0)
-  }
-  let mut e = arith_enc_bit(enc, base, 1)
-  let sign = if err < 0 { 1 } else { 0 }
-  e = arith_enc_bit(e, base + 1, sign)
-  let mag = (if err < 0 { 0 - err } else { err }) - 1
-  if mag < 6 {
-    let mut k = 0
-    while k < mag {
-      e = arith_enc_bit(e, base + 2 + k, 1)
-      k = k + 1
-    }
-    return arith_enc_bit(e, base + 2 + mag, 0)
-  }
-  let mut k = 0
-  while k < 6 {
-    e = arith_enc_bit(e, base + 2 + k, 1)
-    k = k + 1
-  }
-  let rem = mag - 6
-  let mut msb = 0
-  let mut tmp = rem + 1
-  while tmp > 1 {
-    tmp = tmp >> 1
-    msb = msb + 1
-  }
-  let mut m = 0
-  while m < msb {
-    e = arith_enc_bit(e, base + 8 + m, 1)
-    m = m + 1
-  }
-  e = arith_enc_bit(e, base + 8 + msb, 0)
-  let mut bi = msb - 1
-  while bi >= 0 {
-    e = arith_enc_bit(e, base + 16 + bi, ((rem + 1) >> bi) & 1)
-    bi = bi - 1
-  }
-  e
-}
-
-type DecErr {
-  dec: ArithDec
-  err: int
-}
-
-fn cabac_dec_err(dec: ArithDec, ch_base: int, gb: int) -> DecErr {
-  let base = ch_base + gb * 24
-  let r0 = arith_dec_bit(dec, base)
-  if r0.bit == 0 {
-    return DecErr { dec: r0.dec, err: 0 }
-  }
-  let rs = arith_dec_bit(r0.dec, base + 1)
-  let mut d = rs.dec
-  let sign = rs.bit
-  let mut mag = 0
-  while mag < 6 {
-    let rk = arith_dec_bit(d, base + 2 + mag)
-    d = rk.dec
-    if rk.bit == 0 {
-      let val = mag + 1
-      return DecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
-    }
-    mag = mag + 1
-  }
-  let mut msb = 0
-  while msb < 7 {
-    let rm = arith_dec_bit(d, base + 8 + msb)
-    d = rm.dec
-    if rm.bit == 0 {
-      break
-    }
-    msb = msb + 1
-  }
-  let mut v = 1
-  let mut bi = msb - 1
-  while bi >= 0 {
-    let rb = arith_dec_bit(d, base + 16 + bi)
-    d = rb.dec
-    v = (v << 1) | rb.bit
-    bi = bi - 1
-  }
-  let val = (v - 1) + 6 + 1
-  DecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
-}
-
 fn encode_rgb_qoi_med(rs: List<int>, gs: List<int>, bs: List<int>, width: int) -> List<int> {
   let n = rs.len()
   let w = if width > 0 { width } else { 1 }
@@ -215,9 +128,9 @@ fn encode_rgb_qoi_med(rs: List<int>, gs: List<int>, bs: List<int>, width: int) -
     let eg = signed8(g - med_pred(ag, bg, ug))
     let er = signed8(dr - med_pred(ar, br, ur))
     let eb = signed8(db - med_pred(ab, bb, ub))
-    enc = cabac_enc_err(enc, 0, g_b, eg)
-    enc = cabac_enc_err(enc, 192, r_b, er)
-    enc = cabac_enc_err(enc, 384, b_b, eb)
+    enc = encode_residual(enc, 0 + g_b * 24, eg)
+    enc = encode_residual(enc, 192 + r_b * 24, er)
+    enc = encode_residual(enc, 384 + b_b * 24, eb)
     i = i + 1
   }
   arith_enc_finish(enc)
@@ -270,9 +183,9 @@ fn decode_rgb_qoi_med(raw: Bytes, start: int, end: int, npixels: int, width: int
       i = i + 1
       continue
     }
-    let rg = cabac_dec_err(dec, 0, g_b)
-    let rr = cabac_dec_err(rg.dec, 192, r_b)
-    let rb = cabac_dec_err(rr.dec, 384, b_b)
+    let rg = decode_residual(dec, 0 + g_b * 24, 7)
+    let rr = decode_residual(rg.dec, 192 + r_b * 24, 7)
+    let rb = decode_residual(rr.dec, 384 + b_b * 24, 7)
     dec = rb.dec
     og_b.set(i, (med_pred(ag, bg, ug) + rg.err) & 255)
     odr_b.set(i, (med_pred(ar, br, ur) + rr.err) & 255)
