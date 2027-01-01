@@ -148,24 +148,47 @@ pub fn search_index_bsc(idx: Bytes, query: str) -> List<str> {
   let mut hits: List<str> = []
   let mut t = 0
   while t < vt.val {
-    let st = bsi_read_str(idx, pos)
-    let term = st.val
-    let vc = bsi_read_varint(idx, st.next_pos)
+    let size = bsi_read_varint(idx,pos)
+    let start = size.next_pos
+    let stop = start+size.val
+    if stop >= idx.len() { break }
+    let vc = bsi_read_varint(idx,stop)
     pos = vc.next_pos
-    let is_match = term == q || term.contains(q)
+    // Compare directly in the encoded dictionary. Most terms miss.
+    let mut at = start
+    let mut found = false
+    while at+q.len() <= stop {
+      if idx.get(at) == q.byte_at(0) {
+        let mut j = 1
+        while j < q.len() && idx.get(at+j) == q.byte_at(j) { j += 1 }
+        if j == q.len() { found = true
+          break }
+      }
+      at += 1
+    }
+    // A terminal byte (<128) ends each delta. Skip nonmatching
+    // postings without constructing a BsiVar for every source line.
+    if !found {
+      let mut left = vc.val
+      while left > 0 && pos < idx.len() {
+        if idx.get(pos) < 128 { left -= 1 }
+        pos += 1
+      }
+      t += 1
+      continue
+    }
+    let term = idx.slice(start,stop).to_str()
     let mut prev = 0
     let mut k = 0
     while k < vc.val {
       let vd = bsi_read_varint(idx, pos)
       pos = vd.next_pos
       prev += vd.val
-      if is_match {
-        let fid = prev >> 20
-        let lno = prev & 1048575
-        if fid >= 0 && fid < files.len() {
-          let fname = files[fid]
-          hits = hits.push("{fname}:{lno} ({term})")
-        }
+      let fid = prev >> 20
+      let lno = prev & 1048575
+      if fid >= 0 && fid < files.len() {
+        let fname = files[fid]
+        hits = hits.push("{fname}:{lno} ({term})")
       }
       k += 1
     }
@@ -179,23 +202,19 @@ pub fn bsi_lz77_compress(raw: Bytes) -> Bytes {
   let n = raw.len()
   let bb = ByteBuf.new()
   bsi_push_varint(bb, n)
-  let head = IntBuf.alloc(4096)
-  let mut hi = 0
-  while hi < 4096 {
-    head.set(hi, -1)
-    hi += 1
-  }
+  let mask = if n < 4096 { 1023 } else { 16383 }
+  let head = IntBuf.alloc(mask+1)
   let mut i = 0
   while i < n {
     let mut best_len = 0
     let mut best_dist = 0
     if i + 3 < n {
-      let h = ((raw.get(i) * 31 + raw.get(i + 1) * 17 + raw.get(i + 2)) & 4095)
-      let prev = head.get(h)
-      head.set(h, i)
-      if prev >= 0 && i - prev <= 8192 {
+      let h = ((raw.get(i)*131+raw.get(i+1))*131+raw.get(i+2)) & mask
+      let prev = head.get(h)-1
+      head.set(h, i+1)
+      if prev >= 0 && i - prev <= 32767 {
         let mut ml = 0
-        while ml < 63 && i + ml < n && raw.get(prev + ml) == raw.get(i + ml) {
+        while ml < 127 && i + ml < n && raw.get(prev + ml) == raw.get(i + ml) {
           ml += 1
         }
         if ml >= 4 {
@@ -213,12 +232,12 @@ pub fn bsi_lz77_compress(raw: Bytes) -> Bytes {
       let mut lit_len = 0
       while i < n && lit_len < 127 {
         if i + 3 < n && lit_len > 0 {
-          let h = ((raw.get(i) * 31 + raw.get(i + 1) * 17 + raw.get(i + 2)) & 4095)
-          let prev = head.get(h)
-          if prev >= 0 && i - prev <= 8192 && raw.get(prev) == raw.get(i) && raw.get(prev + 1) == raw.get(i + 1) && raw.get(prev + 2) == raw.get(i + 2) && raw.get(prev + 3) == raw.get(i + 3) {
+          let h = ((raw.get(i)*131+raw.get(i+1))*131+raw.get(i+2)) & mask
+          let prev = head.get(h)-1
+          if prev >= 0 && i - prev <= 32767 && raw.get(prev) == raw.get(i) && raw.get(prev + 1) == raw.get(i + 1) && raw.get(prev + 2) == raw.get(i + 2) && raw.get(prev + 3) == raw.get(i + 3) {
             break
           }
-          head.set(h, i)
+          head.set(h, i+1)
         }
         i += 1
         lit_len += 1
@@ -379,4 +398,18 @@ pub fn generate_embed_bs(sym_name: str, asset_name: str, raw: Bytes) -> str {
   lines = lines.push("  out")
   lines = lines.push("}")
   lines.join("\n")
+}
+verify index_roundtrip {
+  let mut files: Map<str,str> = Map.new()
+  let buf = StrBuf.new()
+  for i in 0..320 { buf.push_line("let repeated = 1") }
+  buf.push_line("let needleToken = repeated")
+  files = files.set("demo.bs",buf.to_str())
+  let idx = build_index_bsc(files)
+  let hits = search_index_bsc(idx,"NEEDLE")
+  assert(hits.len() == 1)
+  assert(hits[0] == "demo.bs:321 (needletoken)")
+  assert(search_index_bsc(idx,"missing").len() == 0)
+  let input = Bytes.from_str(buf.to_str())
+  assert(bsi_lz77_decompress(bsi_lz77_compress(input)).to_str() == buf.to_str())
 }

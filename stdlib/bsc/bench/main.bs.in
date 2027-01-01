@@ -1,0 +1,49 @@
+boundary allow { Cli, Fs, Clock }
+pub fn main() -> int {
+  let path = Cli.arg(0) ?? ""
+  let src = Fs.read_text(path) ?? ""
+  let name = Cli.arg(1) ?? "input.txt"
+  let rounds = (Cli.arg(2) ?? "1").to_int() ?? 1
+  if src.len() == 0 { return 1 }
+  let start = Clock.now_ms()
+  let mut packed = Bytes.alloc(0)
+  for i in 0..rounds { packed = serialize_bsc(compress_document(name,src,256)) }
+  let mid = Clock.now_ms()
+  let mut restored = ""
+  for i in 0..rounds {
+    match deserialize_bsc(packed) {
+      Ok(a) => { restored = decompress_archive(a) }
+      Err(_) => { return 2 }
+    }
+  }
+  let finish = Clock.now_ms()
+  if restored != src { return 3 }
+  let _ = Fs.write_bytes("out.bsc",packed)
+  Cli.print("archive {src.len()} {packed.len()} {mid-start} {finish-mid} {rounds}")
+  let doc = compress_document(name,src,256)
+  let mut sources: Map<str,str> = Map.new()
+  sources = sources.set(name,src)
+  let idx = build_index_bsc(sources)
+  let mut n = 0
+  let mut m = 0
+  let t = Clock.now_ms()
+  for i in 0..10 {
+    for q in ["the","http","content","the content","absent_xyz"] {
+      n += search_compressed(doc,q).hits.len()
+    }
+  }
+  let u = Clock.now_ms()
+  for i in 0..10 {
+    for q in ["the","http","content","type","absent_xyz"] {
+      m += search_index_bsc(idx,q).len()
+    }
+  }
+  let v = Clock.now_ms()
+  let mut output = Bytes.alloc(0)
+  let bytes = Bytes.from_str(src)
+  for i in 0..10 { output = bsi_lz77_compress(bytes) }
+  let w = Clock.now_ms()
+  if bsi_lz77_decompress(output).to_str() != src { return 4 }
+  Cli.print("search {u-t} {n} {v-u} {m} pack {w-v} {output.len()}")
+  0
+}
