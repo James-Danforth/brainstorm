@@ -1,0 +1,12 @@
+boundary allow { Cli, Proc, Ffi }
+
+extern "C" fn bs_rt_reserve_stdout()
+extern "C" fn bs_rt_serve_stdio(cmd: RawPtr, args: List<str>) -> int
+
+pub fn reserve_stdout() {
+  bs_rt_reserve_stdout()
+}
+
+pub fn serve_stdio(exe: str, args: List<str>) -> int {
+  bs_rt_serve_stdio(RawPtr.from_str(exe), args)
+}

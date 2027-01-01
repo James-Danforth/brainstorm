@@ -7,16 +7,13 @@ pub fn huff_compress(data: List<int>) -> List<int> {
     for b in data { raw_out = raw_out.push(b) }
     return raw_out
   }
-  let mut f_map: Map<str, int> = Map.new()
-  for b in data {
-    let k = "{b}"
-    f_map = f_map.set(k, (f_map.get(k) ?? 0) + 1)
-  }
+  let freq = IntBuf.alloc(256)
+  for b in data { freq.set(b,freq.get(b)+1) }
   let mut syms: List<int> = []
   let mut weights: List<int> = []
   let mut s = 0
   while s < 256 {
-    let c = f_map.get("{s}") ?? 0
+    let c = freq.get(s)
     if c > 0 {
       syms = syms.push(s)
       weights = weights.push(c)
@@ -139,18 +136,13 @@ pub fn huff_compress(data: List<int>) -> List<int> {
   for b in data {
     let bl = len_b.get(b)
     let c = (code_2.get(b) << 16) | (code_1.get(b) << 8) | code_0.get(b)
-    let mut bi = bl - 1
-    while bi >= 0 {
-      let bit = (c >> bi) & 1
-      cur_byte = (cur_byte << 1) | bit
-      bit_cnt = bit_cnt + 1
-      if bit_cnt == 8 {
-        out = out.push(cur_byte)
-        cur_byte = 0
-        bit_cnt = 0
-      }
-      bi = bi - 1
+    cur_byte = (cur_byte << bl) | c
+    bit_cnt += bl
+    while bit_cnt >= 8 {
+      bit_cnt -= 8
+      out = out.push((cur_byte >> bit_cnt) & 255)
     }
+    cur_byte = cur_byte & ((1 << bit_cnt)-1)
   }
   if bit_cnt > 0 {
     cur_byte = cur_byte << (8 - bit_cnt)
@@ -205,6 +197,8 @@ pub fn huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
     p = p + 2
     i = i + 1
   }
+  // Replicate short canonical codes into a ten-bit lookahead table.
+  let fast = IntBuf.alloc(1024)
   let l_child_lo = Bytes.alloc(1024)
   let l_child_hi = Bytes.alloc(1024)
   let r_child_lo = Bytes.alloc(1024)
@@ -218,6 +212,12 @@ pub fn huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
     let mut sym = 0
     while sym < 256 {
       if len_b.get(sym) == bits {
+        if bits <= 10 {
+          let first = code << (10-bits)
+          let until = (code+1) << (10-bits)
+          if until > 1024 { return [] }
+          for slot in first..until { fast.set(slot,(bits << 8) | sym) }
+        }
         let mut node = 0
         let mut bi = bits - 1
         while bi >= 0 {
@@ -259,6 +259,17 @@ pub fn huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
   let mut bpos = p
   let mut bit_idx = 7
   while out.len() < total && bpos < end {
+    if cur_node == 0 && bpos+2 < end {
+      let window = (raw.get(bpos) << 16) | (raw.get(bpos+1) << 8) | raw.get(bpos+2)
+      let entry = fast.get((window >> (7+bit_idx)) & 1023)
+      if entry > 0 {
+        out = out.push(entry & 255)
+        let consumed = 7-bit_idx+(entry >> 8)
+        bpos += consumed/8
+        bit_idx = 7-(consumed%8)
+        continue
+      }
+    }
     let bit = (raw.get(bpos) >> bit_idx) & 1
     if bit_idx == 0 {
       bit_idx = 7
@@ -280,20 +291,16 @@ pub fn huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
 }
 
 pub fn lz77_huff_compress(data: List<int>) -> List<int> {
-  let n = data.len()
-  if n == 0 {
-    return []
-  }
-  let raw = ints_to_bytes(data)
-  let h0_lo = Bytes.alloc(4096)
-  let h0_hi = Bytes.alloc(4096)
-  let h1_lo = Bytes.alloc(4096)
-  let h1_hi = Bytes.alloc(4096)
-  let h2_lo = Bytes.alloc(4096)
-  let h2_hi = Bytes.alloc(4096)
-  let h3_lo = Bytes.alloc(4096)
-  let h3_hi = Bytes.alloc(4096)
-  let h_cnt = Bytes.alloc(4096)
+  compress_bytes(ints_to_bytes(data))
+}
+
+pub fn compress_bytes(raw: Bytes) -> List<int> {
+  let n = raw.len()
+  if n == 0 { return [] }
+  // A ring of previous positions keeps a bounded 64 KiB history.
+  let slots = if n < 4096 { 1024 } else { 32768 }
+  let head = IntBuf.alloc(slots)
+  let prev = IntBuf.alloc(if n < 65536 { n } else { 65536 })
   let mut ctrl: List<int> = []
   let mut lits: List<int> = []
   let mut dists_lo: List<int> = []
@@ -307,50 +314,36 @@ pub fn lz77_huff_compress(data: List<int>) -> List<int> {
       let b0 = raw.get(i)
       let b1 = raw.get(i + 1)
       let b2 = raw.get(i + 2)
-      let h = ((b0 * 131 + b1) * 131 + b2) & 4095
-      let cnt = h_cnt.get(h)
-      if cnt >= 1 {
-        let p0 = (h0_hi.get(h) << 8) | h0_lo.get(h)
-        let d0 = i - p0
-        if d0 > 0 && d0 <= 32767 {
-          let mut l = 0
-          while l < 130 && i + l < n && raw.get(p0 + l) == raw.get(i + l) { l = l + 1 }
-          if l > best_len { best_len = l; best_dist = d0 }
+      let h = ((b0 * 131 + b1) * 131 + b2) & (slots-1)
+      let mut pos = head.get(h)-1
+      let mut probes = 0
+      while pos >= 0 && i-pos <= 65535 && probes < 24 && best_len < 130 && i+best_len < n {
+        if raw.get(pos+best_len) == raw.get(i+best_len) {
+          let mut len = 0
+          while len < 130 && i+len < n && raw.get(pos+len) == raw.get(i+len) { len += 1 }
+          if len > best_len { best_len = len
+            best_dist = i-pos }
         }
+        pos = prev.get(pos & 65535)-1
+        probes += 1
       }
-      if cnt >= 2 && best_len < 130 {
-        let p1 = (h1_hi.get(h) << 8) | h1_lo.get(h)
-        let d1 = i - p1
-        if d1 > 0 && d1 <= 32767 {
-          let mut l = 0
-          while l < 130 && i + l < n && raw.get(p1 + l) == raw.get(i + l) { l = l + 1 }
-          if l > best_len { best_len = l; best_dist = d1 }
+      prev.set(i & 65535,head.get(h))
+      head.set(h,i+1)
+    }
+    // Spend a literal when the next match saves more than it costs.
+    if best_len >= 3 && best_len < 32 && i+best_len+2 < n {
+      let h = ((raw.get(i+1)*131+raw.get(i+2))*131+raw.get(i+3)) & (slots-1)
+      let mut pos = head.get(h)-1
+      let mut probes = 0
+      while pos >= 0 && i+1-pos <= 65535 && probes < 8 {
+        if raw.get(pos+best_len+1) == raw.get(i+best_len+2) {
+          let mut len = 0
+          while len <= best_len+1 && raw.get(pos+len) == raw.get(i+1+len) { len += 1 }
+          if len > best_len+1 { best_len = 0
+            break }
         }
-      }
-      if cnt >= 3 && best_len < 130 {
-        let p2 = (h2_hi.get(h) << 8) | h2_lo.get(h)
-        let d2 = i - p2
-        if d2 > 0 && d2 <= 32767 {
-          let mut l = 0
-          while l < 130 && i + l < n && raw.get(p2 + l) == raw.get(i + l) { l = l + 1 }
-          if l > best_len { best_len = l; best_dist = d2 }
-        }
-      }
-      if cnt >= 4 && best_len < 130 {
-        let p3 = (h3_hi.get(h) << 8) | h3_lo.get(h)
-        let d3 = i - p3
-        if d3 > 0 && d3 <= 32767 {
-          let mut l = 0
-          while l < 130 && i + l < n && raw.get(p3 + l) == raw.get(i + l) { l = l + 1 }
-          if l > best_len { best_len = l; best_dist = d3 }
-        }
-      }
-      if i < 65535 {
-        h3_lo.set(h, h2_lo.get(h)); h3_hi.set(h, h2_hi.get(h))
-        h2_lo.set(h, h1_lo.get(h)); h2_hi.set(h, h1_hi.get(h))
-        h1_lo.set(h, h0_lo.get(h)); h1_hi.set(h, h0_hi.get(h))
-        h0_lo.set(h, i & 255); h0_hi.set(h, i >> 8)
-        if cnt < 4 { h_cnt.set(h, cnt + 1) }
+        pos = prev.get(pos & 65535)-1
+        probes += 1
       }
     }
     if best_len >= 4 || (best_len == 3 && best_dist < 512) {
@@ -362,15 +355,11 @@ pub fn lz77_huff_compress(data: List<int>) -> List<int> {
       dists_lo = dists_lo.push(best_dist & 255)
       dists_hi = dists_hi.push(best_dist >> 8)
       let mut s = 1
-      while s < best_len && i + s + 3 <= n && i + s < 65535 {
+      while s < best_len && i + s + 3 <= n {
         let idx = i + s
-        let hh = ((raw.get(idx) * 131 + raw.get(idx + 1)) * 131 + raw.get(idx + 2)) & 4095
-        let cc = h_cnt.get(hh)
-        h3_lo.set(hh, h2_lo.get(hh)); h3_hi.set(hh, h2_hi.get(hh))
-        h2_lo.set(hh, h1_lo.get(hh)); h2_hi.set(hh, h1_hi.get(hh))
-        h1_lo.set(hh, h0_lo.get(hh)); h1_hi.set(hh, h0_hi.get(hh))
-        h0_lo.set(hh, idx & 255); h0_hi.set(hh, idx >> 8)
-        if cc < 4 { h_cnt.set(hh, cc + 1) }
+        let hh = ((raw.get(idx) * 131 + raw.get(idx + 1)) * 131 + raw.get(idx + 2)) & (slots-1)
+        prev.set(idx & 65535,head.get(hh))
+        head.set(hh,idx+1)
         s = s + 1
       }
       i = i + best_len
@@ -402,24 +391,35 @@ pub fn lz77_huff_compress(data: List<int>) -> List<int> {
   out
 }
 
-pub fn lz77_huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
+pub fn lz77_huff_bytes(raw: Bytes, start: int, end: int) -> Bytes {
   if start >= end {
-    return []
+    return Bytes.alloc(0)
   }
   let vc = read_varint(raw, start)
   let c_end = vc.next_pos + vc.val
+  if c_end > end { return Bytes.alloc(0) }
   let ctrl = huff_decompress(raw, vc.next_pos, c_end)
   let vl = read_varint(raw, c_end)
   let l_end = vl.next_pos + vl.val
+  if l_end > end { return Bytes.alloc(0) }
   let lits = huff_decompress(raw, vl.next_pos, l_end)
   let vdl = read_varint(raw, l_end)
   let dl_end = vdl.next_pos + vdl.val
+  if dl_end > end { return Bytes.alloc(0) }
   let dlo = huff_decompress(raw, vdl.next_pos, dl_end)
   let vdh = read_varint(raw, dl_end)
   let dh_end = vdh.next_pos + vdh.val
+  if dh_end != end { return Bytes.alloc(0) }
   let dhi = huff_decompress(raw, vdh.next_pos, dh_end)
 
-  let mut out: List<int> = []
+  // The control stream specifies the exact output size. Do not impose
+  // the web reader's page limit on general-purpose archives.
+  let mut capacity = 0
+  for tag in ctrl {
+    capacity += if tag < 128 { tag+1 } else { tag-125 }
+  }
+  let out = Bytes.alloc(capacity)
+  let mut used = 0
   let mut li = 0
   let mut di = 0
   for c in ctrl {
@@ -427,23 +427,36 @@ pub fn lz77_huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
       let cnt = c + 1
       let mut k = 0
       while k < cnt && li < lits.len() {
-        out = out.push(lits[li])
+        if used >= capacity { return Bytes.alloc(0) }
+        out.set(used,lits[li])
+        used += 1
         li = li + 1
         k = k + 1
       }
     } else {
       let mlen = (c - 128) + 3
+      if di >= dhi.len() || di >= dlo.len() { return Bytes.alloc(0) }
       let dist = (dhi[di] << 8) | dlo[di]
       di = di + 1
-      let base = out.len() - dist
+      if dist < 1 || dist > used || used+mlen > capacity { return Bytes.alloc(0) }
+      let base = used - dist
       let mut k = 0
       while k < mlen {
-        out = out.push(out[base + k])
+        out.set(used,out.get(base+k))
+        used += 1
         k = k + 1
       }
     }
   }
+  if used != capacity { return Bytes.alloc(0) }
   out
+}
+
+pub fn lz77_huff_decompress(raw: Bytes, start: int, end: int) -> List<int> {
+  let bytes = lz77_huff_bytes(raw,start,end)
+  let mut result: List<int> = []
+  for i in 0..bytes.len() { result = result.push(bytes.get(i)) }
+  result
 }
 
 pub fn entropy_roundtrip_ok(s: str) -> bool {
@@ -455,12 +468,10 @@ pub fn entropy_roundtrip_ok(s: str) -> bool {
   }
   let cmp = lz77_huff_compress(bs)
   let cb = ints_to_bytes(cmp)
-  let dec = lz77_huff_decompress(cb, 0, cb.len())
-  ints_to_bytes(dec).to_str() == s
+  let dec = lz77_huff_bytes(cb, 0, cb.len())
+  dec.to_str() == s
 }
 
 example entropy_roundtrip_ok {
   given "brainstorm compression engine brainstorm compression engine 1234567890" -> true
 }
-
-

@@ -5,8 +5,8 @@ use core.ingest_binary.decode_binary_stream
 use core.ingest_video.{tokenize_video, encode_video_stream}
 use core.ingest_video.decode_video_stream
 use core.ingest_image.encode_image_chunk_q
-use core.entropy.lz77_huff_decompress
-use core.entropy.lz77_huff_compress
+use core.entropy.lz77_huff_bytes
+use core.entropy.compress_bytes
 use core.ingest_image.decode_image_chunk
 use core.ingest_image.encode_image_chunk
 use core.ingest_image.tokenize_image
@@ -190,17 +190,65 @@ pub fn compress_document_q(filename: str, content: str, lines_per_chunk: int, qs
   }
   let all_tokens = tokenize_for_domain(dom, content)
   let db = build_freq_dict(all_tokens)
-  let raw_chunks = split_into_chunks(content, lines_per_chunk)
+  let chunk_size = if lines_per_chunk > 0 { lines_per_chunk } else { 1 }
+  let is_text = match dom { Domain.Text => true
+    _ => false }
+  let raw_chunks = if is_text { [] } else { split_into_chunks(content,chunk_size) }
   let mut postings: Map<str, List<int>> = Map.new()
+  // Chain occurrences by token ID instead of copying a growing posting
+  // list each time another line mentions the same token.
+  let heads = IntBuf.alloc(db.tokens.len()+1)
+  let mut previous: List<int> = []
+  let mut numbers: List<int> = []
   let mut chunk_bins: List<ChunkBin> = []
   let mut cid = 0
   let mut line_base = 1
+  // Text tokenization emits each LF separately. Reuse the same token
+  // stream for postings and payloads while preserving chunk separators.
+  if is_text {
+    let last_line = IntBuf.alloc(db.tokens.len()+1)
+    let canonical = IntBuf.alloc(db.tokens.len()+1)
+    let mut folded: Map<str,int> = Map.new()
+    for id in 0..db.tokens.len() {
+      let token = db.tokens[id]
+      if is_indexable_tok(token) {
+        let lower = token.to_lower()
+        let key = folded.get(lower) ?? (id+1)
+        canonical.set(id,key)
+        folded = folded.set(lower,key)
+      }
+    }
+    let mut ids: List<int> = []
+    let mut current = 1
+    for t in all_tokens {
+      let id = db.tok_to_id.get(t) ?? 0
+      if t == "\n" {
+        let boundary = current%chunk_size == 0
+        current += 1
+        if boundary {
+          chunk_bins = chunk_bins.push(ChunkBin { id:cid,bytes:pack_token_stream(ids) })
+          cid += 1
+          ids = []
+          continue
+        }
+      }
+      ids = ids.push(id)
+      let key = canonical.get(id)
+      if key != 0 && last_line.get(key) != current {
+        last_line.set(key,current)
+        previous = previous.push(heads.get(id))
+        numbers = numbers.push(current)
+        heads.set(id,numbers.len())
+      }
+    }
+    chunk_bins = chunk_bins.push(ChunkBin {id:cid,bytes:pack_token_stream(ids)})
+  }
   for ch in raw_chunks {
     let ch_lines = ch.lines()
     let mut li = 0
     while li < ch_lines.len() {
       let line_no = line_base + li
-      let ltoks = tokenize_for_domain(dom, ch_lines[li])
+      let ltoks = if ch_lines.len() == 1 && raw_chunks.len() == 1 && ch_lines[li] == content { all_tokens } else { tokenize_for_domain(dom, ch_lines[li]) }
       let mut seen: Map<str, int> = Map.new()
       for t in ltoks {
         if is_indexable_tok(t) {
@@ -209,15 +257,9 @@ pub fn compress_document_q(filename: str, content: str, lines_per_chunk: int, qs
             seen = seen.set(k, 1)
             match db.tok_to_id.get(t) {
               Some(tid) => {
-                let tk = "{tid}"
-                match postings.get(tk) {
-                  Some(xs) => {
-                    postings = postings.set(tk, xs.push(line_no))
-                  }
-                  None => {
-                    postings = postings.set(tk, [line_no])
-                  }
-                }
+                previous = previous.push(heads.get(tid))
+                numbers = numbers.push(line_no)
+                heads.set(tid,numbers.len())
               }
               None => {
                 let _ = 0
@@ -232,6 +274,18 @@ pub fn compress_document_q(filename: str, content: str, lines_per_chunk: int, qs
     let payload = encode_chunk_for_domain(dom, ch, db.tok_to_id)
     chunk_bins = chunk_bins.push(ChunkBin { id: cid, bytes: payload })
     cid = cid + 1
+  }
+  for tid in 0..db.tokens.len() {
+    let mut cursor = heads.get(tid)
+    if cursor == 0 { continue }
+    let mut backwards: List<int> = []
+    while cursor > 0 {
+      backwards = backwards.push(numbers[cursor-1])
+      cursor = previous[cursor-1]
+    }
+    let mut lines: List<int> = []
+    for j in 0..backwards.len() { lines = lines.push(backwards[backwards.len()-1-j]) }
+    postings = postings.set("{tid}",lines)
   }
   BscArchive {
     domain: dom,
@@ -255,49 +309,56 @@ pub fn decompress_archive(arc: BscArchive) -> str {
   parts.join("\n")
 }
 
+fn write_number(buf: ByteBuf,value: int) {
+  let mut n = value
+  while n >= 128 {
+    buf.push((n & 127) | 128)
+    n = n >> 7
+  }
+  buf.push(n)
+}
+
+fn write_section(buf: ByteBuf,data: List<int>) {
+  write_number(buf,data.len())
+  for b in data { buf.push(b) }
+}
+
 pub fn serialize_bsc(arc: BscArchive) -> Bytes {
-  let mut out: List<int> = [66, 83, 67, 53]
-  out = out.push(domain_to_id(arc.domain))
-  out = push_varint(out, arc.raw_len)
-  out = push_hex32(out, arc.sha256)
-  let mut dict_raw: List<int> = push_varint([], arc.dict.len())
+  let out = ByteBuf.new()
+  out.push_bytes(Bytes.from_str("BSC5"))
+  out.push(domain_to_id(arc.domain))
+  write_number(out,arc.raw_len)
+  out.push_bytes(Bytes.from_hex(arc.sha256))
+  let dict = ByteBuf.new()
+  write_number(dict,arc.dict.len())
   for tok in arc.dict {
-    dict_raw = push_str(dict_raw, tok)
+    write_number(dict,tok.len())
+    dict.push_bytes(Bytes.from_str(tok))
   }
-  let dict_packed = lz77_huff_compress(dict_raw)
-  out = push_varint(out, dict_packed.len())
-  for b in dict_packed { out = out.push(b) }
-  let pkeys = arc.postings.keys()
-  let mut post_raw: List<int> = push_varint([], pkeys.len())
-  for k in pkeys {
-    let tid = k.to_int() ?? 0
-    let cids: List<int> = arc.postings.get(k) ?? []
-    let pbytes = pack_delta_ints(cids)
-    post_raw = push_varint(post_raw, tid)
-    post_raw = push_varint(post_raw, pbytes.len())
-    for b in pbytes { post_raw = post_raw.push(b) }
+  write_section(out,compress_bytes(dict.to_bytes()))
+  let keys = arc.postings.keys()
+  let posts = ByteBuf.new()
+  write_number(posts,keys.len())
+  for key in keys {
+    let lines: List<int> = arc.postings.get(key) ?? []
+    write_number(posts,key.to_int() ?? 0)
+    write_section(posts,pack_delta_ints(lines))
   }
-  let post_packed = lz77_huff_compress(post_raw)
-  out = push_varint(out, post_packed.len())
-  for b in post_packed { out = out.push(b) }
-  let mut chunks_raw: List<int> = push_varint([], arc.chunks.len())
-  for ch in arc.chunks {
-    chunks_raw = push_varint(chunks_raw, ch.bytes.len())
-    for b in ch.bytes {
-      chunks_raw = chunks_raw.push(b)
-    }
-  }
-  let chunks_packed = lz77_huff_compress(chunks_raw)
-  if chunks_packed.len() < chunks_raw.len() {
-    out = out.push(1)
-    out = push_varint(out, chunks_packed.len())
-    for b in chunks_packed { out = out.push(b) }
+  write_section(out,compress_bytes(posts.to_bytes()))
+  let chunks = ByteBuf.new()
+  write_number(chunks,arc.chunks.len())
+  for ch in arc.chunks { write_section(chunks,ch.bytes) }
+  let raw = chunks.to_bytes()
+  let packed = compress_bytes(raw)
+  if packed.len() < raw.len() {
+    out.push(1)
+    write_section(out,packed)
   } else {
-    out = out.push(0)
-    out = push_varint(out, chunks_raw.len())
-    for b in chunks_raw { out = out.push(b) }
+    out.push(0)
+    write_number(out,raw.len())
+    out.push_bytes(raw)
   }
-  ints_to_bytes(out)
+  out.to_bytes()
 }
 
 pub fn deserialize_bsc(raw: Bytes) -> Result<BscArchive, str> {
@@ -313,7 +374,7 @@ pub fn deserialize_bsc(raw: Bytes) -> Result<BscArchive, str> {
 
   let vr_dplen = read_varint(raw, p)
   let d_end = vr_dplen.next_pos + vr_dplen.val
-  let d_bytes = ints_to_bytes(lz77_huff_decompress(raw, vr_dplen.next_pos, d_end))
+  let d_bytes = lz77_huff_bytes(raw, vr_dplen.next_pos, d_end)
   p = d_end
   let vr_dc = read_varint(d_bytes, 0)
   let dcount = vr_dc.val
@@ -330,7 +391,7 @@ pub fn deserialize_bsc(raw: Bytes) -> Result<BscArchive, str> {
 
   let vr_pplen = read_varint(raw, p)
   let p_end = vr_pplen.next_pos + vr_pplen.val
-  let p_bytes = ints_to_bytes(lz77_huff_decompress(raw, vr_pplen.next_pos, p_end))
+  let p_bytes = lz77_huff_bytes(raw, vr_pplen.next_pos, p_end)
   p = p_end
   let vr_pc = read_varint(p_bytes, 0)
   let pcount = vr_pc.val
@@ -353,7 +414,7 @@ pub fn deserialize_bsc(raw: Bytes) -> Result<BscArchive, str> {
   let vr_cplen = read_varint(raw, p + 1)
   let c_end = vr_cplen.next_pos + vr_cplen.val
   let c_bytes = if cmode == 1 {
-    ints_to_bytes(lz77_huff_decompress(raw, vr_cplen.next_pos, c_end))
+    lz77_huff_bytes(raw, vr_cplen.next_pos, c_end)
   } else {
     let mut raw_c: List<int> = []
     let mut ri = vr_cplen.next_pos
@@ -408,23 +469,9 @@ example verify_roundtrip {
   given ("sample.csv", "id,env,status\n100,prod,ok\n101,prod,ok\n102,prod,ok") -> true
   given ("sample.log", "1700000001 [INFO] api ready\n1700000002 [INFO] api ready") -> true
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+verify text_chunks {
+  let src = "alpha alpha\nBeta\n\ngamma\n"
+  let doc = compress_document("sample.md",src,2)
+  assert(decompress_archive(doc) == src)
+  assert(doc.chunks.len() == 3)
+}

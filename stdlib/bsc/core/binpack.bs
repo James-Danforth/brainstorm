@@ -112,7 +112,9 @@ pub fn ints_to_bytes(xs: List<int>) -> Bytes {
 pub fn pack_token_stream(ids: List<int>) -> List<int> {
   let n = ids.len()
   let mut out: List<int> = []
-  let mut head: Map<str, int> = Map.new()
+  if n == 1 && ids[0] >= 0 && ids[0] < 128 { return [ids[0]] }
+  let slots = if n < 64 { 16 } else if n < 1024 { 512 } else { 16384 }
+  let head = IntBuf.alloc(slots)
   let mut i = 0
   while i < n {
     let mut best_len = 0
@@ -120,10 +122,10 @@ pub fn pack_token_stream(ids: List<int>) -> List<int> {
     if i + 2 < n {
       let a = ids[i]
       let b = ids[i + 1]
-      let key = "{a},{b}"
-      let prev = head.get(key) ?? -1
-      head = head.set(key, i)
-      if prev >= 0 && i - prev <= 8191 {
+      let key = (a*131+b) & (slots-1)
+      let prev = head.get(key)-1
+      head.set(key,i+1)
+      if prev >= 0 && i-prev <= 8191 && ids[prev] == a && ids[prev+1] == b {
         let d = i - prev
         let mut l = 2
         while i + l < n && ids[prev + l] == ids[i + l] {

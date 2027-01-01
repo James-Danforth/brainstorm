@@ -1,5 +1,6 @@
 boundary allow { Fs, Cli, Proc, Env }
 
+use boundaries.mcp_stdio.{reserve_stdout, serve_stdio}
 use core.ast.{ModuleAst, ModuleSummary}
 use core.bsc_index.{build_index_bsc, generate_embed_bs, pack_project_bspkg, search_index_bsc, unpack_project_bspkg}
 use core.check.{check_modules, check_modules_incremental}
@@ -9,6 +10,7 @@ use core.graph.render_project_map
 use core.lexer.tokenize
 use core.llvm_ir.emit_module_ll
 use core.llvm_policy.{emit_policy_ll, safe_mod_name}
+use core.mcp.{mcp_entry, mcp_example}
 use core.manifest.{ManifestInfo, parse_manifest}
 use core.parser.parse_module_summary
 use core.test_gen.{ExampleCase, VerifyBlock, extract_examples, extract_verifies, generate_test_harness, generate_test_harness_ex}
@@ -421,10 +423,18 @@ fn collect_deps_rec(cur_root: str, force_update: bool, visited: Map<str, str>, a
 fn load_asts(root: str) -> List<ModuleAst> {
   let files = discover_bs_files_in(root, "")
   let mut mods: List<ModuleAst> = []
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+  let manifest = parse_manifest(raw_toml)
+  let mut generate_mcp = false
   let mut pkgs: List<str> = []
   let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls"]
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
+    if f == manifest.entry && src.trim() == "@mcp" {
+      generate_mcp = true
+      pkgs = pkgs.push("mcp")
+      continue
+    }
     for sp in std_names {
       if src.contains("use std.{sp}.") {
         let mut seen = false
@@ -433,6 +443,19 @@ fn load_asts(root: str) -> List<ModuleAst> {
       }
     }
     mods = mods.push(parse_module_ast(f, src))
+  }
+  if generate_mcp {
+    let sdk = join_path(find_stdlib_dir(root), "mcp")
+    let server = Fs.read_text(join_path(sdk, "boundaries/server.bs")) ?? ""
+    let entry = mcp_entry(manifest, mods, server)
+    mods = mods.push(parse_module_ast(manifest.entry, entry))
+    let stdio = Fs.read_text(join_path(sdk, "boundaries/stdio.bs")) ?? ""
+    let boundary = parse_module_ast("std/mcp/stdio.bs", stdio)
+    if stdio == "" || server == "" || !Fs.exists(join_path(sdk, "core/router.bs")) || !Fs.exists(join_path(sdk, "core/jsonrpc.bs")) || !Fs.exists(join_path(sdk, "core/schema.bs")) {
+      mods = mods.push(boundary with { tool_errors: ["E0404 MCP SDK missing: install matching stdlib or set BS_STDLIB_DIR"] })
+    } else {
+      mods = mods.push(boundary)
+    }
   }
   if pkgs.len() > 0 {
     let std_dir = find_stdlib_dir(root)
@@ -449,7 +472,6 @@ fn load_asts(root: str) -> List<ModuleAst> {
       }
     }
   }
-  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
   if raw_toml.contains("[dependencies]") {
     let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
     let locked = if lock_raw != "" { parse_lockfile(lock_raw) } else { Map.new() }
@@ -546,6 +568,13 @@ fn rt_bs_matches_os(rf: str, is_win: bool) -> bool {
   true
 }
 
+fn mcp_fingerprint(root: str) -> str {
+  let sdk = join_path(find_stdlib_dir(root), "mcp")
+  let transport = Fs.read_text(join_path(sdk, "boundaries/stdio.bs")) ?? ""
+  let server = Fs.read_text(join_path(sdk, "boundaries/server.bs")) ?? ""
+  "mcp-v1:" + hash_dep_core(sdk) + Crypto.sha256(transport + server)
+}
+
 fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_lib: bool) -> str {
   let files = sort_strs(discover_bs_files_in(root, ""))
   let mut parts: List<str> = [out_bin, if release { "O3" } else { "O0" }, if is_lib { "lib" } else { "bin" }, Crypto.sha256(raw_toml).slice(0, 16)]
@@ -579,6 +608,9 @@ fn compute_build_fp(root: str, raw_toml: str, out_bin: str, release: bool, is_li
   }
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
+    if src.trim() == "@mcp" {
+      parts = parts.push(mcp_fingerprint(root))
+    }
     let fh = Crypto.sha256(src).slice(0, 16)
     parts = parts.push("{f}:{fh}")
   }
@@ -597,6 +629,7 @@ fn build_project_ex(root: str, out_bin: str, ir_subdir: str, release: bool, is_l
   if extra_entry_path == "" && Fs.exists(out_bin) {
     cur_fp = compute_build_fp(root, raw_toml, out_bin, release, is_lib)
     if (Fs.read_text(fp_path) ?? "") == cur_fp {
+      if ir_subdir == "mcp_ir" { return 0 }
       let opt_flag = if release { "-O3" } else { "-O0" }
       if as_json {
         Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":0,\"cached\":true}")
@@ -780,7 +813,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   let link_hash = Crypto.sha256("{out_bin}:{lib_tag}:{opt_flag}:{objs_key}").slice(0, 16)
   let lh_path = "{ir_dir}/link.hash"
   if compiled == 0 && Fs.exists(out_bin) && (Fs.read_text(lh_path) ?? "") == link_hash {
-    if extra_entry_path == "" {
+    if extra_entry_path == "" && ir_subdir != "mcp_ir" {
       if as_json {
         Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":0,\"cached\":{cached}}")
       } else {
@@ -839,7 +872,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
         let h_path = out_bin.replace(".dll", ".h").replace(".so", ".h").replace(".dylib", ".h")
         let _ = Fs.write_text(h_path, hlines.join("\n") + "\n")
       }
-      if extra_entry_path == "" {
+      if extra_entry_path == "" && ir_subdir != "mcp_ir" {
         if as_json {
           Cli.print("{\"ok\":true,\"out\":\"{out_bin}\",\"compiled\":{compiled},\"cached\":{cached}}")
         } else {
@@ -897,6 +930,7 @@ fn compute_check_fp(root: str, raw_toml: str) -> str {
   }
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
+    if src.trim() == "@mcp" { parts = parts.push(mcp_fingerprint(root)) }
     parts = parts.push("{f}:" + Crypto.sha256(src).slice(0, 16))
   }
   Crypto.sha256(parts.join("|")).slice(0, 24)
@@ -997,7 +1031,7 @@ fn compute_affected_modules(root: str, files: List<str>) -> Map<str, str> {
   affected
 }
 
-fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: bool) -> int {
+fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: bool, quiet: bool) -> int {
   let files = discover_bs_files_in(root, "")
   let mut affected: Map<str, str> = Map.new()
   if only_changed {
@@ -1044,11 +1078,11 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: boo
       mod_exports = mod_exports.set(f, exps)
       for c in cs {
         if !pub_fns.has(c.fn_name) {
-          priv_errs = priv_errs.push("ERROR: E0209 {f}::{c.fn_name}: example block targets private function — mark it `pub fn`")
+          priv_errs = priv_errs.push("ERROR: E0209 {f}::{c.fn_name}: example block targets private function â€” mark it `pub fn`")
         }
         for pf in priv_fns {
           if expr_calls_ident(c.args_src, pf) || expr_calls_ident(c.exp_src, pf) {
-            priv_errs = priv_errs.push("ERROR: E0210 {f}::{c.fn_name}: example references private helper `{pf}` — mark it `pub fn` or inline it")
+            priv_errs = priv_errs.push("ERROR: E0210 {f}::{c.fn_name}: example references private helper `{pf}` â€” mark it `pub fn` or inline it")
           }
         }
         all_cases = all_cases.push(c)
@@ -1057,7 +1091,7 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: boo
         for bl in v.body_lines {
           for pf in priv_fns {
             if expr_calls_ident(bl, pf) {
-              priv_errs = priv_errs.push("ERROR: E0210 {f}::verify({v.name}): references private helper `{pf}` — mark it `pub fn` or inline it")
+              priv_errs = priv_errs.push("ERROR: E0210 {f}::verify({v.name}): references private helper `{pf}` â€” mark it `pub fn` or inline it")
             }
           }
         }
@@ -1072,6 +1106,7 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: boo
     return 1
   }
   if all_cases.len() == 0 && all_verifies.len() == 0 {
+    if quiet { return 0 }
     if as_json {
       Cli.print("{\"ok\":true,\"passed\":0,\"failed\":0,\"cached\":0}")
     } else {
@@ -1088,7 +1123,7 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: boo
   match Proc.exec(test_bin, []) {
     Ok(out) => {
       let t = out.trim()
-      if t != "" {
+      if !quiet && t != "" {
         Cli.print(t)
       }
       if filter_sym == "" {
@@ -1101,6 +1136,53 @@ fn run_native_tests(root: str, filter_sym: str, as_json: bool, only_changed: boo
       return 1
     }
   }
+}
+
+fn init_mcp(dir: str) -> int {
+  let parts = dir.replace("\\", "/").split("/")
+  let name = parts[parts.len()-1]
+  if Fs.is_dir(dir) || Fs.exists(dir) || name == "" || name.contains("\"") || name.contains("\n") || name.contains("\r") {
+    Cli.print("error: expected a new MCP project directory")
+    return 1
+  }
+  let _ = Fs.mkdir(dir)
+  let _ = Fs.mkdir("{dir}/core")
+  let _ = Fs.mkdir("{dir}/boundaries")
+  let manifest = scaffold_toml(name) + "ffi = true\nclock = true\n"
+  let _ = Fs.write_text("{dir}/brainstorm.toml", manifest)
+  let _ = Fs.write_text("{dir}/core/tools.bs", mcp_example())
+  let _ = Fs.write_text("{dir}/boundaries/main.bs", "@mcp\n")
+  if !Fs.exists("{dir}/brainstorm.toml") || !Fs.exists("{dir}/core/tools.bs") || !Fs.exists("{dir}/boundaries/main.bs") {
+    Cli.print("error: could not scaffold {dir}")
+    return 1
+  }
+  Cli.print("Initialized {name}. Edit core/tools.bs, then run brainstorm mcp test")
+  0
+}
+
+fn cmd_mcp(root: str, pos: List<str>, release: bool, as_json: bool, from_apply: bool) -> int {
+  let mode = if pos.len() > 1 { pos[1] } else { "" }
+  if mode == "serve" { reserve_stdout() }
+  let manifest = parse_manifest(Fs.read_text(join_path(root, "brainstorm.toml")) ?? "")
+  if (Fs.read_text(join_path(root, manifest.entry)) ?? "").trim() != "@mcp" {
+    Cli.print("error: expected an @mcp entry. Use brainstorm init <dir> --mcp")
+    return 1
+  }
+  let mut args = [mode]
+  if mode == "call" && (pos.len() == 3 || pos.len() == 4) {
+    args = args.push(pos[2])
+    if pos.len() == 4 { args = args.push(pos[3]) }
+  } else if pos.len() != 2 || (mode != "list" && mode != "test" && mode != "bench" && mode != "serve") {
+    Cli.print("usage: brainstorm mcp list | call <tool> [json] | test | bench | serve")
+    return 2
+  }
+  let exe = join_path(root, ".brainstorm/mcp-server.exe")
+  if build_project_ex(root, exe, "mcp_ir", release, false, as_json, "", "") != 0 { return 1 }
+  if mode == "test" && !from_apply {
+    let rc = run_native_tests(root, "", as_json, false, true)
+    if rc != 0 { return rc }
+  }
+  serve_stdio(exe, args)
 }
 
 fn cmd_init(name: str) -> int {
@@ -1152,7 +1234,11 @@ fn apply_write(originals: Map<str, Option<Bytes>>, path: str, content: str) -> R
   }
 }
 
-fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> int {
+fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool, mcp_test: bool) -> int {
+  if mcp_test && do_run {
+    Cli.print("error: choose --run or --mcp-test")
+    return 2
+  }
   let ops = parse_apply_ops(raw)
   let mut applied = 0
   let mut originals: Map<str, Option<Bytes>> = Map.new()
@@ -1231,10 +1317,15 @@ fn cmd_apply(root: str, raw: str, strict: bool, do_run: bool, as_json: bool) -> 
     }
     return 1
   }
-  let test_rc = run_native_tests(root, "", as_json, false)
+  let test_rc = run_native_tests(root, "", as_json, false, mcp_test)
   if test_rc != 0 {
     restore_apply(originals)
     return test_rc
+  }
+  if mcp_test {
+    let smoke = cmd_mcp(root, ["mcp", "test"], false, as_json, true)
+    if smoke != 0 { restore_apply(originals) }
+    return smoke
   }
   if do_run {
     let out_bin = join_path(root, "dist/{manifest.name}.exe")
@@ -1276,7 +1367,7 @@ fn print_help() {
   Cli.print("  brainstorm [--project <dir>] <command> [options]")
   Cli.print("")
   Cli.print("PROJECT & GRAPH:")
-  Cli.print("  init <dir>             Scaffold a new Brainstorm project")
+  Cli.print("  init <dir> [--mcp]     Scaffold an app or typed MCP server")
   Cli.print("  brief                  Compact map + [todo] + failing test traces")
   Cli.print("  map [--apply]          Print dependency map or apply a map sketch")
   Cli.print("  show <sym>             Show symbol definition and callers")
@@ -1294,6 +1385,8 @@ fn print_help() {
   Cli.print("  embed <file> <out.bs>  Embed a static asset as a pure .bs byte constant")
   Cli.print("")
   Cli.print("BUILD, TEST & RUN:")
+  Cli.print("  mcp list|test|bench|serve|call <tool> [json]   Build and exercise a server")
+  Cli.print("  apply --mcp-test       Check, run examples and smoke-test MCP atomically")
   Cli.print("  check [--json]         Type, purity, and capability check")
   Cli.print("  test [--strict|--changed] Run co-located example tests (or only affected modules)")
   Cli.print("  build [--release|--lib] Compile native binary (-O3) or C-ABI library")
@@ -1396,6 +1489,8 @@ pub fn main() -> int {
   let mut as_json = false
   let mut release = false
   let mut is_lib = false
+  let mut init_server = false
+  let mut mcp_test = false
   let mut do_apply = false
   let mut strict = false
   let mut only_changed = false
@@ -1424,7 +1519,11 @@ pub fn main() -> int {
       continue
     }
     if a == "--project" && i + 1 < raw_args.len() {
-      root = raw_args[i + 1]
+      root = raw_args[i + 1].replace("\\", "/")
+      // CreateProcess needs an explicit relative path for nested binaries.
+      if root != "." && !root.starts_with("/") && !root.starts_with("./") && !root.starts_with("../") && !root.contains(":") {
+        root = "./" + root
+      }
       i = i + 2
       continue
     }
@@ -1456,6 +1555,11 @@ pub fn main() -> int {
     if a == "--lib" {
       is_lib = true
       i = i + 1
+      continue
+    }
+    if a == "--mcp" || a == "--mcp-test" {
+      if a == "--mcp" { init_server = true } else { mcp_test = true }
+      i += 1
       continue
     }
     if a == "--apply" {
@@ -1532,8 +1636,11 @@ pub fn main() -> int {
 
   if cmd == "init" {
     let name = if pos.len() > 1 { pos[1] } else { "my-app" }
+    if init_server { return init_mcp(name) }
     return cmd_init(name)
   }
+
+  if cmd == "mcp" { return cmd_mcp(root, pos, release, as_json, false) }
 
   if cmd == "info" {
     let raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
@@ -1641,14 +1748,14 @@ pub fn main() -> int {
       Cli.read_stdin()
     }
     let block = "=== put {target} ===\n{body}\n"
-    return cmd_apply(root, block, strict, false, as_json)
+    return cmd_apply(root, block, strict, false, as_json, false)
   }
 
   if cmd == "rename" {
     let old_sym = if pos.len() > 1 { pos[1] } else { "" }
     let new_nm = if pos.len() > 2 { pos[2] } else { "" }
     let block = "=== rename {old_sym} {new_nm} ===\n"
-    return cmd_apply(root, block, strict, false, as_json)
+    return cmd_apply(root, block, strict, false, as_json, false)
   }
 
   if cmd == "rm" {
@@ -1658,11 +1765,11 @@ pub fn main() -> int {
     let mods = load_summaries(root)
     let callers = count_callers(mods, sym)
     if callers > 0 {
-      Cli.print("error: cannot remove `{target}` — {callers} caller(s) still reference it")
+      Cli.print("error: cannot remove `{target}` â€” {callers} caller(s) still reference it")
       return 1
     }
     let block = "=== rm {target} ===\n"
-    return cmd_apply(root, block, strict, false, as_json)
+    return cmd_apply(root, block, strict, false, as_json, false)
   }
 
   if cmd == "apply" {
@@ -1671,7 +1778,7 @@ pub fn main() -> int {
     } else {
       Cli.read_stdin()
     }
-    return cmd_apply(root, raw, strict, do_run, as_json)
+    return cmd_apply(root, raw, strict, do_run, as_json, mcp_test)
   }
 
   if cmd == "fmt" {
@@ -1830,7 +1937,7 @@ pub fn main() -> int {
 
   if cmd == "test" {
     let sym = if pos.len() > 1 { pos[1] } else { "" }
-    return run_native_tests(root, sym, as_json, only_changed)
+    return run_native_tests(root, sym, as_json, only_changed, false)
   }
 
   if cmd == "build" {

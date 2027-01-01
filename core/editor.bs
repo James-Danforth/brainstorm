@@ -79,6 +79,7 @@ pub fn extract_symbol_source(src: str, sym_name: str) -> str {
   while i < n {
     if line_declares_symbol(lines[i], sym_name) {
       let mut out: List<str> = []
+      if i > 0 && lines[i-1].trim().starts_with("@tool(") { out = out.push(lines[i-1]) }
       let mut depth = 0
       let mut seen_brace = false
       while i < n {
@@ -111,6 +112,9 @@ pub fn splice_put(src: str, sym_name: str, new_code: str) -> str {
   let mut replaced = false
   let mut i = 0
   while i < n {
+    if !replaced && lines[i].trim().starts_with("@tool(") && i+1 < n && line_declares_symbol(lines[i+1], sym_name) && new_code.trim().starts_with("@tool(") {
+      i += 1
+    }
     if !replaced && line_declares_symbol(lines[i], sym_name) {
       let mut depth = 0
       let mut seen_brace = false
@@ -149,6 +153,9 @@ pub fn splice_rm(src: str, sym_name: str) -> str {
   let mut out: List<str> = []
   let mut i = 0
   while i < n {
+    if lines[i].trim().starts_with("@tool(") && i+1 < n && line_declares_symbol(lines[i+1], sym_name) {
+      i += 1
+    }
     if line_declares_symbol(lines[i], sym_name) {
       let mut depth = 0
       let mut seen_brace = false

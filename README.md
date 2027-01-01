@@ -8,6 +8,8 @@ Brainstorm compiles directly to native machine code via LLVM (Perceus ARC memory
 
 ## Highlights
 
+- **[Native MCP servers](docs/mcp.md)** — Run `brainstorm init demo --mcp`, edit typed `@tool` functions in `core/tools.bs`, then use `brainstorm mcp test` and `brainstorm build --release` in the project.
+
 - **100% Self-Hosted Native LLVM:** Written in Brainstorm, compiled by Brainstorm (`-O3` via Clang/LLD), with a compact C99 runtime (`runtime/bs_rt.c`). Zero Rust/WASM/VM dependencies.
 - **Pure-by-Default + Capability Sandbox:** All `core/` modules are statically enforced pure. Side effects (`Fs`, `Cli`, `Clock`, `Env`, `Http`, `Proc`, `Net`) are allowed only in `boundaries/` modules and explicitly whitelisted in `brainstorm.toml`.
 - **Graph-First CLI:** Plan entire architectures with `brainstorm map --apply`, batch-edit with auto-wired imports via `brainstorm apply --strict --run`, and search large repos with **0 bytes decompressed** via `brainstorm search`.

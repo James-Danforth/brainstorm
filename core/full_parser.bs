@@ -640,6 +640,8 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
   let n = toks.len()
   let mut is_pure = true
   let mut caps: List<str> = []
+  let mut tool_desc: Map<str, str> = Map.new()
+  let mut tool_errors: List<str> = []
   let mut imports: List<ImportDef> = []
   let mut types: List<TypeDef> = []
   let mut enums: List<EnumDef> = []
@@ -745,7 +747,26 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
     let mut derives: List<str> = []
     while i < n && toks[i].text == "@" {
       i = i + 1
-      if i < n && toks[i].text == "derive" {
+      if i < n && toks[i].text == "tool" {
+        let line = toks[i].line
+        let mut valid_tool = false
+        if i+3 < n && toks[i+1].text == "(" && toks[i+2].text.starts_with("\"") && toks[i+3].text == ")" {
+          let desc = unescape_str_lit(toks[i+2].text)
+          i = skip_nl(toks, i+4)
+          if i+2 < n && toks[i].text == "pub" && toks[i+1].text == "fn" && desc.trim() != "" {
+            let tool_name = toks[i+2].text
+            if !tool_desc.has(tool_name) {
+              tool_desc = tool_desc.set(tool_name, desc)
+              valid_tool = true
+            }
+          }
+        } else {
+          while i < n && toks[i].text != "\n" { i += 1 }
+        }
+        if !valid_tool {
+          tool_errors = tool_errors.push("E0400 {rel_path}:{line}: expected @tool(\"description\") followed by a unique pub fn")
+        }
+      } else if i < n && toks[i].text == "derive" {
         i = i + 1
         if i < n && toks[i].text == "(" {
           i = i + 1
@@ -984,7 +1005,7 @@ pub fn parse_module_ast(rel_path: str, src: str) -> ModuleAst {
     }
     i = i + 1
   }
-  ModuleAst { rel_path: rel_path, is_pure: is_pure, caps: caps, imports: imports, types: types, enums: enums, fns: fns, externs: externs, hash: Crypto.sha256(src) }
+  ModuleAst { tool_desc: tool_desc, tool_errors: tool_errors, rel_path: rel_path, is_pure: is_pure, caps: caps, imports: imports, types: types, enums: enums, fns: fns, externs: externs, hash: Crypto.sha256(src) }
 }
 
 pub fn count_parsed_fns(src: str) -> int {

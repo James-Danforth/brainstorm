@@ -97,3 +97,6 @@ jobs:
           done
           "$BIN" --project "runtime/ffi_smoke" run --release
           "$BIN" --project "runtime/tier1_smoke" run --release
+
+      - name: Exercise MCP CLI and live stdio
+        run: python tests/mcp.py dist/brainstorm.exe
