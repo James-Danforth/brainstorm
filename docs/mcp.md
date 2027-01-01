@@ -58,3 +58,25 @@ Pure tools get a read-only hint. Boundary tools omit the hint. During serving, `
 The SDK handles newline-delimited JSON-RPC 2.0 over stdio with a 1 MiB request limit. It supports the 2025-11-25 initialize flow and 2026-07-28 discovery with the per-request protocol version in `_meta`. Tool schemas use the default JSON Schema 2020-12 dialect. Each successful call returns text and a typed `structuredContent.value` matching the generated output schema.
 
 For repository contributors, `python tests/mcp.py dist/brainstorm.exe` runs the offline CLI and live-pipe tests against the local runtime and SDK.
+
+## End-to-end benchmark
+
+Run `python tests/bench_mcp.py dist/brainstorm.exe --tokens` from the repository root with a release compiler. Omit `--tokens` to run without the optional Python package `tiktoken`. The benchmark uses temporary projects and the repository's SDK and runtime.
+
+Windows 11 x64, release compiler built from 70c40d8, default one-tool project. All times are milliseconds. The p95 uses nearest rank, so the five-sample rows report the slowest run in that column.
+
+| Operation | Samples | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Initialize project | 5 | 40.28 | 49.22 |
+| First MCP test including compilation | 5 | 1466.20 | 1486.39 |
+| Release build after test | 5 | 525.83 | 580.59 |
+| Cached MCP test | 20 | 139.06 | 148.71 |
+| Cached CLI call | 20 | 75.58 | 86.44 |
+| Launch release server through first list reply | 20 | 11.27 | 117.27 |
+| First call after list | 20 | 0.123 | 0.227 |
+| Warm list over stdio | 1000 | 0.037 | 0.085 |
+| Warm add call over stdio | 1000 | 0.042 | 0.101 |
+
+Each fresh project starts without project artifacts. The machine's runtime object cache and OS caches remain available. The startup samples launch the same 230,912-byte executable in new processes. Warm measurements alternate list and add in one live session. Timings include pipe I/O through the newline and exclude client JSON decoding. The add tool performs no external I/O.
+
+The full 2026-07-28 JSON-RPC list reply measured 431 bytes (110 `o200k_base` tokens). The reply for adding 2 and 3 measured 146 bytes (43 tokens). Counts exclude the newline, request, gateway and client formatting. Keep the executable running for repeated calls to avoid paying CLI startup and build checks each time.
