@@ -1,0 +1,6 @@
+boundary allow { Cli }
+use core.metrics.{bench_delta, bench_median}
+pub fn main() -> int {
+  Cli.print(bench_delta(100, bench_median([80,90,100])))
+  0
+}

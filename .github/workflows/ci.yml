@@ -27,7 +27,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang lld
 
-      - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 17 Stdlibs (Windows)
+      - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 18 Stdlibs (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -57,8 +57,10 @@ jobs:
 
           .\dist\brainstorm.exe --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\dist\brainstorm.exe --project . test --strict
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
-          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls")) {
+          foreach ($pkg in @("bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls", "bench")) {
             .\dist\brainstorm.exe --project "stdlib\$pkg" test --strict
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
@@ -67,7 +69,7 @@ jobs:
           .\dist\brainstorm.exe --project "runtime\tier1_smoke" run --release
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 17 Stdlibs (Unix)
+      - name: Verify C99 Runtime, Stage-0->1->2 Self-Host & 18 Stdlibs (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -91,8 +93,9 @@ jobs:
           BIN=$(ls dist/brainstorm* | head -n 1)
           chmod +x "$BIN"
           "$BIN" --version
+          "$BIN" --project . test --strict
 
-          for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls; do
+          for pkg in bsc db web vec regex crypto cli yaml redis pg media tui csv toml time log tls bench; do
             "$BIN" --project "stdlib/$pkg" test --strict
           done
           "$BIN" --project "runtime/ffi_smoke" run --release
