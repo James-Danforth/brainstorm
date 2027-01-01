@@ -184,6 +184,16 @@ static inline int path_allowed(const char* path, const char* const* globs, int64
 
 // ---- Bridge accessors for runtime/bs/{io,os_*}.bs ----
 int64_t bs_rt_policy_cli(void) { return BS_POLICY_CLI; }
+
+// A stdio server reserves stdout for frames, including during CLI builds.
+static bool cli_diagnostics = false;
+void bs_rt_reserve_stdout(void) { cli_diagnostics = true; }
+void bs_rt_print_line(const char* text) {
+    FILE* stream = cli_diagnostics ? stderr : stdout;
+    fputs(text, stream);
+    fputc('\n', stream);
+    fflush(stream);
+}
 int64_t bs_rt_policy_clock(void) { return BS_POLICY_CLOCK; }
 int8_t bs_rt_policy_fs_read_ok(const char* p) { return (int8_t)path_allowed(p, BS_POLICY_FS_READ, BS_POLICY_FS_READ_LEN); }
 int8_t bs_rt_policy_fs_write_ok(const char* p) { return (int8_t)path_allowed(p, BS_POLICY_FS_WRITE, BS_POLICY_FS_WRITE_LEN); }
@@ -448,7 +458,7 @@ static void append_win_quoted(char** buf, size_t* len, size_t* cap, const char* 
 }
 #endif
 
-static int run_single_proc(const char* cmd, void* args_list, char** out_buf, size_t* out_len) {
+static int run_single_proc(const char* cmd, void* args_list, char** out_buf, size_t* out_len, bool inherit_stdio) {
     int64_t argc_extra = args_list ? (int64_t)((BsHeader*)args_list)->meta : 0;
     int64_t* items = args_list ? bs_list_data(args_list) : NULL;
     *out_buf = NULL;
@@ -480,8 +490,8 @@ static int run_single_proc(const char* cmd, void* args_list, char** out_buf, siz
     memset(&pi, 0, sizeof(pi));
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdOutput = hWrite;
-    si.hStdError = hWrite;
+    si.hStdOutput = inherit_stdio ? GetStdHandle(STD_OUTPUT_HANDLE) : hWrite;
+    si.hStdError = inherit_stdio ? GetStdHandle(STD_ERROR_HANDLE) : hWrite;
     si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     BOOL ok = CreateProcessA(NULL, cmdline, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
     CloseHandle(hWrite);
@@ -527,8 +537,10 @@ static int run_single_proc(const char* cmd, void* args_list, char** out_buf, siz
     }
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
-    posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDERR_FILENO);
+    if (!inherit_stdio) {
+        posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
+        posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDERR_FILENO);
+    }
     posix_spawn_file_actions_addclose(&actions, pipefd[0]);
     posix_spawn_file_actions_addclose(&actions, pipefd[1]);
     pid_t pid = 0;
@@ -556,6 +568,20 @@ static int run_single_proc(const char* cmd, void* args_list, char** out_buf, siz
 }
 
 void* bs_proc_exec_batch(void* cmd_s, void* arg_lists);
+
+// The server must see requests and flush replies while the parent is alive.
+int64_t bs_rt_serve_stdio(const char* cmd, void* args) {
+    if (!proc_allowed(cmd) || !BS_POLICY_CLI || g_dry_run) {
+        fprintf(stderr, "stdio process denied: %s\n", cmd);
+        return 1;
+    }
+    char* out = NULL;
+    size_t len = 0;
+    int ok = run_single_proc(cmd, args, &out, &len, true);
+    if (len) fwrite(out, 1, len, stderr);
+    free(out);
+    return ok ? 0 : 1;
+}
 
 void* bs_proc_exec(void* cmd_s, void* args_list) {
     const char* cmd = bs_str_cstr(cmd_s, NULL);
@@ -607,7 +633,7 @@ void* bs_proc_exec(void* cmd_s, void* args_list) {
     }
     char* out = NULL;
     size_t olen = 0;
-    int ok = run_single_proc(cmd, args_list, &out, &olen);
+    int ok = run_single_proc(cmd, args_list, &out, &olen, false);
     void* res_str = bs_str_new(out ? out : "", (int64_t)olen);
     free(out);
     return bs_enum_new(ok ? 1 : 0, (int64_t)(uintptr_t)res_str);
@@ -630,7 +656,7 @@ static DWORD WINAPI proc_batch_worker(LPVOID arg) {
         if (idx >= ctx->n_jobs) break;
         char* out = NULL;
         size_t olen = 0;
-        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen);
+        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen, false);
         if (!ok) {
             ctx->errors[idx] = out ? out : _strdup("process failed");
             ctx->err_lens[idx] = out ? olen : 14;
@@ -648,7 +674,7 @@ static void* proc_batch_worker(void* arg) {
         if (idx >= ctx->n_jobs) break;
         char* out = NULL;
         size_t olen = 0;
-        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen);
+        int ok = run_single_proc(ctx->cmd, (void*)(uintptr_t)ctx->job_lists[idx], &out, &olen, false);
         if (!ok) {
             if (out) {
                 ctx->errors[idx] = out;
@@ -686,7 +712,7 @@ void* bs_proc_exec_batch(void* cmd_s, void* arg_lists) {
     if (n_jobs == 1) {
         char* out = NULL;
         size_t olen = 0;
-        int ok = run_single_proc(cmd, (void*)(uintptr_t)job_lists[0], &out, &olen);
+        int ok = run_single_proc(cmd, (void*)(uintptr_t)job_lists[0], &out, &olen, false);
         void* res_str = bs_str_new(out ? out : "", (int64_t)olen);
         free(out);
         return bs_enum_new(ok ? 1 : 0, (int64_t)(uintptr_t)res_str);

@@ -18,6 +18,7 @@ extern "C" fn bs_rt_note_denial(op: RawPtr, arg: RawPtr)
 extern "C" fn bs_rt_ensure_parent_dirs(path: RawPtr)
 
 extern "C" fn puts(s: RawPtr) -> i32
+extern "C" fn bs_rt_print_line(text: RawPtr)
 extern "C" fn fflush(f: RawPtr) -> i32
 extern "C" fn fopen(path: RawPtr, mode: RawPtr) -> RawPtr
 extern "C" fn fseek(f: RawPtr, off: int, whence: i32) -> i32
@@ -59,11 +60,10 @@ export "C" fn bs_cli_print(msg: RawPtr) {
     return
   }
   if msg.is_null() {
-    let _ = puts(RawPtr.from_str(""))
+    bs_rt_print_line(RawPtr.from_str(""))
   } else {
-    let _ = puts(msg.offset(16))
+    bs_rt_print_line(msg.offset(16))
   }
-  let _ = fflush(RawPtr.null())
 }
 
 export "C" fn bs_cli_arg(idx: int) -> RawPtr {

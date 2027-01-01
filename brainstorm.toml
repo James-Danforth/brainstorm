@@ -5,6 +5,7 @@ entry = "boundaries/main.bs"
 
 [capabilities]
 cli = true
+ffi = true
 clock = true
 env = ["USERPROFILE", "HOME", "PATH", "BS_RUNTIME_DIR", "BS_STDLIB_DIR"]
 proc = ["**"]
