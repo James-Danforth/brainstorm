@@ -25,6 +25,6 @@ use std.bench.metrics.{bench_plan, bench_median, bench_delta}
 - bench_median(values) accepts nonnegative integer durations in a common unit. It rounds down for even counts and returns zero for an empty list.
 - bench_delta(previous, current) formats a signed percentage to tenths or returns "no baseline" for a nonpositive previous value.
 
-The library is pure. Wave handles timing, subprocesses and persistence. Its vendored core/metrics.bs mirrors [the library source](../stdlib/bench/core/metrics.bs) for compatibility with older compilers.
+The [library](../stdlib/bench/core/metrics.bs) is pure. Wave handles timing, subprocesses and persistence. Wave v0.1.1 bundled its own copy of the helpers for compatibility with older compilers. Brainstorm v0.1.11 and later support importing them directly.
 
 The [BSC benchmark](../stdlib/bsc/bench/README.md) remains available for multi-argument workloads and round-trip validation.
