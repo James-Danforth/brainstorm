@@ -1,5 +1,0 @@
-[package]
-name = "std_bench"
-entry = "boundaries/main.bs"
-[capabilities]
-cli = true

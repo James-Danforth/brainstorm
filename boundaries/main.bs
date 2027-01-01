@@ -427,7 +427,7 @@ fn load_asts(root: str) -> List<ModuleAst> {
   let manifest = parse_manifest(raw_toml)
   let mut generate_mcp = false
   let mut pkgs: List<str> = []
-  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls", "bench"]
+  let std_names: List<str> = ["bsc", "db", "web", "vec", "regex", "crypto", "cli", "yaml", "redis", "pg", "media", "tui", "csv", "toml", "time", "log", "tls"]
   for f in files {
     let src = Fs.read_text(join_path(root, f)) ?? ""
     if f == manifest.entry && src.trim() == "@mcp" {
