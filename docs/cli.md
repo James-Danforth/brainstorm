@@ -58,6 +58,15 @@ JSON output (`--apply --json`):
 
 ---
 
+### `brainstorm inspect [--json]`
+Runs type, purity, and capability checks (`E0301`–`E0304`) and emits the verified project contract: package metadata, `core` vs `boundary` modules, declared `[capabilities]` allowlists, AST-parsed public `entrypoints`, and any `diagnostics`. Exits non-zero if checks fail.
+
+```sh
+brainstorm --project my-app inspect --json
+```
+
+---
+
 ### `brainstorm brief [--json]`
 Combines `map` + `check` into a single compact report showing the full module/symbol graph alongside any current compiler diagnostics. Designed as the 1-call entry point when resuming work on an existing codebase.
 

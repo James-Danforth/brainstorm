@@ -1,4 +1,5 @@
-use core.ast.{ModuleSummary, SymSummary}
+use core.ast.{FnDef, ModuleAst, ModuleSummary, ParamDecl, SymSummary}
+use core.manifest.ManifestInfo
 
 pub fn render_module_map(m: ModuleSummary) -> str {
   let mut lines: List<str> = []
@@ -26,4 +27,214 @@ pub fn render_project_map(mods: List<ModuleSummary>) -> str {
     blocks = blocks.push(render_module_map(m))
   }
   blocks.join("\n")
+}
+
+fn json_str_list(xs: List<str>) -> str {
+  if xs.len() == 0 {
+    return "[]"
+  }
+  let buf = StrBuf.new()
+  buf.push("[")
+  let mut i = 0
+  while i < xs.len() {
+    if i > 0 {
+      buf.push(",")
+    }
+    buf.push("\"")
+    buf.push(Json.escape(xs[i]))
+    buf.push("\"")
+    i = i + 1
+  }
+  buf.push("]")
+  buf.to_str()
+}
+
+fn list_has(xs: List<str>, target: str) -> bool {
+  for x in xs {
+    if x == target {
+      return true
+    }
+  }
+  false
+}
+
+fn format_fn_sig(f: FnDef) -> str {
+  let mut ps: List<str> = []
+  for p in f.params {
+    ps = ps.push("{p.name}: {p.ty}")
+  }
+  let pstr = ps.join(", ")
+  if f.ret_ty == "" || f.ret_ty == "Unit" {
+    "{f.name}({pstr})"
+  } else {
+    "{f.name}({pstr}) -> {f.ret_ty}"
+  }
+}
+
+pub fn render_project_inspect_json(manifest: ManifestInfo, mods: List<ModuleAst>, project_files: List<str>, diags: List<str>) -> str {
+  let mut core_mods: List<str> = []
+  let mut boundary_mods: List<str> = []
+  let mut entrypoints: List<str> = []
+  for m in mods {
+    if !list_has(project_files, m.rel_path) {
+      continue
+    }
+    if m.is_pure {
+      core_mods = core_mods.push(m.rel_path)
+      for fd in m.fns {
+        if fd.is_pub {
+          entrypoints = entrypoints.push(format_fn_sig(fd))
+        }
+      }
+    } else {
+      boundary_mods = boundary_mods.push(m.rel_path)
+    }
+  }
+
+  let ok_s = if diags.len() == 0 { "true" } else { "false" }
+  let cli_s = if manifest.cli { "true" } else { "false" }
+  let clock_s = if manifest.clock { "true" } else { "false" }
+  let net_s = if manifest.net { "true" } else { "false" }
+  let ffi_s = if manifest.ffi { "true" } else { "false" }
+
+  let buf = StrBuf.new()
+  buf.push("{\"ok\":")
+  buf.push(ok_s)
+  buf.push(",\"schema_version\":\"1\"")
+  buf.push(",\"name\":\"")
+  buf.push(Json.escape(manifest.name))
+  buf.push("\",\"version\":\"")
+  buf.push(Json.escape(manifest.version))
+  buf.push("\",\"entry\":\"")
+  buf.push(Json.escape(manifest.entry))
+  buf.push("\",\"modules\":{\"core\":")
+  buf.push(json_str_list(core_mods))
+  buf.push(",\"boundary\":")
+  buf.push(json_str_list(boundary_mods))
+  buf.push("},\"capabilities\":{\"cli\":")
+  buf.push(cli_s)
+  buf.push(",\"clock\":")
+  buf.push(clock_s)
+  buf.push(",\"net\":")
+  buf.push(net_s)
+  buf.push(",\"ffi\":")
+  buf.push(ffi_s)
+  buf.push(",\"http\":")
+  buf.push(json_str_list(manifest.http_hosts))
+  buf.push(",\"env\":")
+  buf.push(json_str_list(manifest.env_vars))
+  buf.push(",\"proc\":")
+  buf.push(json_str_list(manifest.proc_cmds))
+  buf.push(",\"fs\":{\"read\":")
+  buf.push(json_str_list(manifest.fs_read))
+  buf.push(",\"write\":")
+  buf.push(json_str_list(manifest.fs_write))
+  buf.push("}},\"entrypoints\":")
+  buf.push(json_str_list(entrypoints))
+  buf.push(",\"diagnostics\":")
+  buf.push(json_str_list(diags))
+  buf.push("}")
+  buf.to_str()
+}
+
+pub fn render_project_inspect_text(manifest: ManifestInfo, mods: List<ModuleAst>, project_files: List<str>, diags: List<str>) -> str {
+  let mut core_n = 0
+  let mut boundary_n = 0
+  let mut entrypoints: List<str> = []
+  for m in mods {
+    if !list_has(project_files, m.rel_path) {
+      continue
+    }
+    if m.is_pure {
+      core_n = core_n + 1
+      for fd in m.fns {
+        if fd.is_pub {
+          entrypoints = entrypoints.push(format_fn_sig(fd))
+        }
+      }
+    } else {
+      boundary_n = boundary_n + 1
+    }
+  }
+  let mut caps: List<str> = []
+  if manifest.cli { caps = caps.push("cli") }
+  if manifest.clock { caps = caps.push("clock") }
+  if manifest.net { caps = caps.push("net") }
+  if manifest.ffi { caps = caps.push("ffi") }
+  if manifest.http_hosts.len() > 0 { caps = caps.push("http=" + manifest.http_hosts.join(",")) }
+  if manifest.env_vars.len() > 0 { caps = caps.push("env=" + manifest.env_vars.join(",")) }
+  if manifest.proc_cmds.len() > 0 { caps = caps.push("proc=" + manifest.proc_cmds.join(",")) }
+  if manifest.fs_read.len() > 0 { caps = caps.push("fs.read=" + manifest.fs_read.join(",")) }
+  if manifest.fs_write.len() > 0 { caps = caps.push("fs.write=" + manifest.fs_write.join(",")) }
+  let cap_s = if caps.len() == 0 { "none" } else { caps.join(" ") }
+  let status = if diags.len() == 0 { "ok" } else { "errors" }
+  let buf = StrBuf.new()
+  buf.push_line("package: {manifest.name} {manifest.version} ({status})")
+  buf.push_line("modules: {core_n} core, {boundary_n} boundary (entry: {manifest.entry})")
+  buf.push_line("capabilities: {cap_s}")
+  if entrypoints.len() > 0 {
+    let ep_s = entrypoints.join("; ")
+    buf.push("entrypoints: {ep_s}")
+  } else {
+    buf.push("entrypoints: none")
+  }
+  buf.to_str()
+}
+
+verify inspect_json_renders_valid_contract {
+  let m = ManifestInfo {
+    name: "pr-triage",
+    version: "0.1.0",
+    entry: "boundaries/main.bs",
+    cli: true,
+    clock: false,
+    net: false,
+    ffi: false,
+    fs_read: ["data/**"],
+    fs_write: [],
+    env_vars: ["GITHUB_TOKEN"],
+    http_hosts: ["https://api.github.com:443"],
+    proc_cmds: [],
+    deps: Map.new(),
+  }
+  let f = FnDef {
+    is_pub: true,
+    is_export: false,
+    name: "classify",
+    type_params: [],
+    params: [ParamDecl { name: "files", ty: "List<str>" }],
+    ret_ty: "List<str>",
+    body: [],
+  }
+  let cm = ModuleAst {
+    rel_path: "core/rules.bs",
+    is_pure: true,
+    caps: [],
+    imports: [],
+    types: [],
+    enums: [],
+    fns: [f],
+    externs: [],
+    hash: "abc",
+  }
+  let bm = ModuleAst {
+    rel_path: "boundaries/main.bs",
+    is_pure: false,
+    caps: ["Cli", "Http", "Env"],
+    imports: [],
+    types: [],
+    enums: [],
+    fns: [],
+    externs: [],
+    hash: "def",
+  }
+  let raw = render_project_inspect_json(m, [cm, bm], ["core/rules.bs", "boundaries/main.bs"], [])
+  assert(Json.is_valid(raw))
+  assert((Json.get_bool(raw, "ok") ?? false))
+  assert((Json.get_str(raw, "name") ?? "") == "pr-triage")
+  assert(raw.contains("classify(files: List<str>) -> List<str>"))
+  assert(raw.contains("https://api.github.com:443"))
+  let txt = render_project_inspect_text(m, [cm, bm], ["core/rules.bs", "boundaries/main.bs"], [])
+  assert(txt.contains("pr-triage"))
+  assert(txt.contains("1 core, 1 boundary"))
 }

@@ -5,7 +5,7 @@ use core.bsc_index.{build_index_bsc, generate_embed_bs, pack_project_bspkg, sear
 use core.check.{check_modules, check_modules_incremental}
 use core.editor.{ApplyOp, MapFileSpec, auto_imports_for, count_callers, format_bs_source, impact_symbol_report, materialize_map_file, parse_apply_ops, parse_map_sketch, rename_in_source, scaffold_core_bs, scaffold_main_bs, scaffold_toml, show_symbol_report, splice_put, splice_rm}
 use core.full_parser.parse_module_ast
-use core.graph.render_project_map
+use core.graph.{render_project_inspect_json, render_project_inspect_text, render_project_map}
 use core.lexer.tokenize
 use core.llvm_ir.{emit_module_ll, runtime_declarations, RuntimeDecls}
 use core.llvm_policy.{emit_policy_ll, safe_mod_name}
@@ -1239,6 +1239,7 @@ fn print_help() {
   Cli.print("  init <dir>             Scaffold a new Brainstorm project")
   Cli.print("  brief                  Compact map + [todo] + failing test traces")
   Cli.print("  map [--apply]          Print dependency map or apply a map sketch")
+  Cli.print("  inspect [--json]       Print verified modules, capabilities, and entrypoints")
   Cli.print("  show <sym>             Show symbol definition and callers")
   Cli.print("  impact <sym>           Show transitive dependents of a symbol")
   Cli.print("  search <query>         Zero-decode search across the project")
@@ -1503,6 +1504,34 @@ pub fn main() -> int {
     let raw = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
     let m = parse_manifest(raw)
     Cli.print("pkg={m.name} entry={m.entry} cli={m.cli}")
+    return 0
+  }
+
+  if cmd == "inspect" {
+    let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
+    if raw_toml == "" {
+      if as_json {
+        Cli.print("{\"ok\":false,\"diagnostics\":[\"brainstorm.toml not found\"]}")
+      } else {
+        Cli.print("error: brainstorm.toml not found in {root}")
+      }
+      return 1
+    }
+    let manifest = parse_manifest(raw_toml)
+    let project_files = sort_strs(discover_bs_files_in(root, ""))
+    let asts = load_asts(root)
+    let diags = check_modules(manifest, asts)
+    if as_json {
+      Cli.print(render_project_inspect_json(manifest, asts, project_files, diags))
+    } else {
+      Cli.print(render_project_inspect_text(manifest, asts, project_files, diags))
+      for d in diags {
+        Cli.print("ERROR: {d}")
+      }
+    }
+    if diags.len() > 0 {
+      return 1
+    }
     return 0
   }
 
