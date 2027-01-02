@@ -110,7 +110,7 @@ jobs:
           restore-keys: |
             wave-bench-${{ matrix.os }}-
 
-      - name: Run Wave benchmarks (Windows, advisory)
+      - name: Run Wave pipeline & benchmarks (Windows, advisory)
         if: runner.os == 'Windows'
         continue-on-error: true
         shell: pwsh
@@ -124,12 +124,29 @@ jobs:
           $env:PATH = "$PWD\dist;$waveDir;$env:PATH"
           wave --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          wave bench list
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          wave bench
+
+          wave plan
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Wave benchmarks (Unix, advisory)
+          if ("${{ github.event_name }}" -eq "pull_request") {
+            git rev-parse --verify HEAD^1 *> $null
+            if ($LASTEXITCODE -eq 0) {
+              $changed = (git diff --name-only HEAD^1 HEAD) -join ","
+              if ($changed) {
+                wave affected --changed $changed
+              }
+            }
+          }
+
+          wave run
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          wave bench list
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wave bench --advisory
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Wave pipeline & benchmarks (Unix, advisory)
         if: runner.os != 'Windows'
         continue-on-error: true
         shell: bash
@@ -155,5 +172,24 @@ jobs:
 
           export PATH="$HOME/.brainstorm/bin:$WAVE_DIR:$PATH"
           wave --version
+          wave plan
+
+          if [ "${{ github.event_name }}" = "pull_request" ] && git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            CHANGED=$(git diff --name-only HEAD^1 HEAD | paste -sd, -)
+            if [ -n "$CHANGED" ]; then
+              wave affected --changed "$CHANGED"
+            fi
+          fi
+
+          wave run
           wave bench list
-          wave bench
+          wave bench --advisory
+
+      - name: Upload Wave benchmark history (advisory)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: wave-bench-${{ matrix.os }}
+          path: .wave/benchmarks/history.jsonl
+          include-hidden-files: true
+          if-no-files-found: ignore

@@ -1,8 +1,0 @@
-benchmarks:
-  compiler-check:
-    command: brainstorm --project . check
-    preset: quick
-  lexer:
-    function: lexer.count_tokens
-    input: core/full_parser.bs
-    preset: quick
