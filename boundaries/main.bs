@@ -449,6 +449,7 @@ fn load_asts(root: str) -> List<ModuleAst> {
       }
     }
   }
+  let raw_toml = Fs.read_text(join_path(root, "brainstorm.toml")) ?? ""
   if raw_toml.contains("[dependencies]") {
     let lock_raw = Fs.read_text(join_path(root, "brainstorm.lock")) ?? ""
     let locked = if lock_raw != "" { parse_lockfile(lock_raw) } else { Map.new() }
