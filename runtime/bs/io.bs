@@ -31,6 +31,42 @@ extern "C" fn strlen(s: RawPtr) -> int
 extern "C" fn time(t: RawPtr) -> int
 extern "C" fn exit(code: i32)
 
+extern "C" fn bs_os_read_stdin(buf: RawPtr, size: int) -> int
+extern "C" fn malloc(n: int) -> RawPtr
+extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
+extern "C" fn free(p: RawPtr)
+
+export "C" fn bs_cli_read_stdin() -> RawPtr {
+  if bs_rt_policy_cli() == 0 {
+    bs_rt_note_denial(RawPtr.from_str("Cli.read_stdin"), RawPtr.null())
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  let mut cap = 4096
+  let mut len = 0
+  let mut buf = malloc(cap)
+  if buf.is_null() {
+    return bs_str_new(RawPtr.null(), 0)
+  }
+  while true {
+    let n = bs_os_read_stdin(buf.offset(len), cap - len)
+    if n <= 0 {
+      break
+    }
+    len = len + n
+    if len == cap {
+      cap = cap * 2
+      let nb = realloc(buf, cap)
+      if nb.is_null() {
+        break
+      }
+      buf = nb
+    }
+  }
+  let s = bs_str_new(buf, len)
+  free(buf)
+  s
+}
+
 fn make_err(msg: str) -> RawPtr {
   let e = bs_str_new(RawPtr.from_str(msg), msg.len())
   let box_p = bs_enum_new(0, 0)
@@ -181,13 +217,13 @@ export "C" fn bs_fs_read(path_s: RawPtr) -> RawPtr {
   make_ok_ptr(s)
 }
 
-export "C" fn bs_fs_write(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
+fn write_file(path_s: RawPtr, data_s: RawPtr, operation: RawPtr) -> RawPtr {
   if path_s.is_null() {
     return make_err("denied")
   }
   let p = path_s.offset(16)
   if bs_rt_policy_fs_write_ok(p) == 0 {
-    bs_rt_note_denial(RawPtr.from_str("Fs.write_text"), p)
+    bs_rt_note_denial(operation, p)
     return make_err("denied")
   }
   if bs_rt_is_dry_run() != 0 {
@@ -203,6 +239,10 @@ export "C" fn bs_fs_write(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
   let closed = fclose(f)
   if written != len || closed != 0 { return make_err("write failed") }
   bs_enum_new(1, 0)
+}
+
+export "C" fn bs_fs_write(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
+  write_file(path_s, data_s, RawPtr.from_str("Fs.write_text"))
 }
 
 export "C" fn bs_fs_append(path_s: RawPtr, data_s: RawPtr) -> RawPtr {
@@ -260,27 +300,7 @@ export "C" fn bs_fs_read_bytes(path_s: RawPtr) -> RawPtr {
 }
 
 export "C" fn bs_fs_write_bytes(path_s: RawPtr, bytes_ptr: RawPtr) -> RawPtr {
-  if path_s.is_null() {
-    return make_err("denied")
-  }
-  let p = path_s.offset(16)
-  if bs_rt_policy_fs_write_ok(p) == 0 {
-    bs_rt_note_denial(RawPtr.from_str("Fs.write_bytes"), p)
-    return make_err("denied")
-  }
-  if bs_rt_is_dry_run() != 0 {
-    return bs_enum_new(1, 0)
-  }
-  bs_rt_ensure_parent_dirs(p)
-  let f = fopen(p, RawPtr.from_str("wb"))
-  if f.is_null() {
-    return make_err("write failed")
-  }
-  let len = if bytes_ptr.is_null() { 0 } else { bytes_ptr.offset(12).read_i32() }
-  let written = if len > 0 { fwrite(bytes_ptr.offset(16), 1, len, f) } else { 0 }
-  let closed = fclose(f)
-  if written != len || closed != 0 { return make_err("write failed") }
-  bs_enum_new(1, 0)
+  write_file(path_s, bytes_ptr, RawPtr.from_str("Fs.write_bytes"))
 }
 
 export "C" fn bs_fs_exists(path_s: RawPtr) -> i8 {

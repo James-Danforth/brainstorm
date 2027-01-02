@@ -8,7 +8,7 @@ use core.editor.{ApplyOp, MapFileSpec, auto_imports_for, count_callers, format_b
 use core.full_parser.parse_module_ast
 use core.graph.render_project_map
 use core.lexer.tokenize
-use core.llvm_ir.emit_module_ll
+use core.llvm_ir.{emit_module_ll, runtime_declarations, RuntimeDecls}
 use core.llvm_policy.{emit_policy_ll, safe_mod_name}
 use core.mcp.{mcp_entry, mcp_example}
 use core.manifest.{ManifestInfo, parse_manifest}
@@ -507,18 +507,12 @@ fn load_sources_map(root: str) -> Map<str, str> {
   out
 }
 
-fn run_clang_obj(clang: str, src_path: str, obj_path: str, opt_flag: str, extra_def: str) -> str {
-  let mut args: List<str> = ["-c", opt_flag, "-Wno-override-module"]
-  if extra_def != "" {
-    args = args.push(extra_def)
-  }
-  args = args.push(src_path)
-  args = args.push("-o")
-  args = args.push(obj_path)
-  match Proc.exec(clang, args) {
-    Ok(_) => ""
-    Err(e) => e
-  }
+fn queue_object(args: List<str>, opt: str, src: str, obj: str, define: str) -> List<str> {
+  let mut batch = args
+  if batch.len() > 1 { batch = batch.push("--bs-next") }
+  batch = batch.push("-c").push(opt).push("-Wno-override-module")
+  if define != "" { batch = batch.push(define) }
+  batch.push(src).push("-o").push(obj)
 }
 
 fn compute_iface_hash(mods: List<ModuleAst>, entry_rel: str) -> str {
@@ -697,7 +691,6 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   }
   let rt_obj = "{rt_cache_dir}/bs_rt_{rt_hash}.o"
   let mut batch_args: List<str> = ["--bs-batch"]
-  let mut batch_jobs = 0
   if !Fs.exists(rt_obj) {
     let def_flag = if is_lib {
       "-DBS_BUILD_LIB"
@@ -706,16 +699,7 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
     } else {
       ""
     }
-    batch_args = batch_args.push("-c")
-    batch_args = batch_args.push(opt_flag)
-    batch_args = batch_args.push("-Wno-override-module")
-    if def_flag != "" {
-      batch_args = batch_args.push(def_flag)
-    }
-    batch_args = batch_args.push(rt_c_path)
-    batch_args = batch_args.push("-o")
-    batch_args = batch_args.push(rt_obj)
-    batch_jobs = batch_jobs + 1
+    batch_args = queue_object(batch_args, opt_flag, rt_c_path, rt_obj, def_flag)
   }
 
   let pol_ll = emit_policy_ll(manifest)
@@ -724,19 +708,11 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
   if !Fs.exists(pol_obj) {
     let pol_ll_path = "{ir_dir}/bs_policy.ll"
     let _ = Fs.write_text(pol_ll_path, pol_ll)
-    if batch_jobs > 0 {
-      batch_args = batch_args.push("--bs-next")
-    }
-    batch_args = batch_args.push("-c")
-    batch_args = batch_args.push(opt_flag)
-    batch_args = batch_args.push("-Wno-override-module")
-    batch_args = batch_args.push(pol_ll_path)
-    batch_args = batch_args.push("-o")
-    batch_args = batch_args.push(pol_obj)
-    batch_jobs = batch_jobs + 1
+    batch_args = queue_object(batch_args, opt_flag, pol_ll_path, pol_obj, "")
   }
 
   let iface_hash = compute_iface_hash(mods, entry_rel)
+  let mut shared = RuntimeDecls { text: "", symbols: Map.new() }
   let mut objs: List<str> = [rt_obj, pol_obj]
   let rt_bs_dir = find_rt_bs_dir(root)
   if rt_bs_dir != "" {
@@ -751,19 +727,11 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
           let rf_obj = "{rt_cache_dir}/bs_rt_bs_{rf_stem}_{rf_hash}.o"
           if !Fs.exists(rf_obj) {
             let rf_ast = parse_module_ast("runtime/bs/{rf}", rf_src)
-            let rf_ll = emit_module_ll(rf_ast, "", [rf_ast])
+            if shared.text == "" { shared = runtime_declarations(Map.new()) }
+            let rf_ll = emit_module_ll(rf_ast, "", [rf_ast], shared)
             let rf_ll_path = "{ir_dir}/bs_rt_bs_{rf_stem}.ll"
             let _ = Fs.write_text(rf_ll_path, rf_ll)
-            if batch_jobs > 0 {
-              batch_args = batch_args.push("--bs-next")
-            }
-            batch_args = batch_args.push("-c")
-            batch_args = batch_args.push(opt_flag)
-            batch_args = batch_args.push("-Wno-override-module")
-            batch_args = batch_args.push(rf_ll_path)
-            batch_args = batch_args.push("-o")
-            batch_args = batch_args.push(rf_obj)
-            batch_jobs = batch_jobs + 1
+            batch_args = queue_object(batch_args, opt_flag, rf_ll_path, rf_obj, "")
           }
           objs = objs.push(rf_obj)
         }
@@ -782,24 +750,16 @@ fn build_project_with_mods(root: str, manifest: ManifestInfo, base_mods: List<Mo
     if Fs.exists(obj_path) {
       cached = cached + 1
     } else {
-      let ll = emit_module_ll(m, entry_rel, mods)
+      if shared.text == "" { shared = runtime_declarations(Map.new()) }
+      let ll = emit_module_ll(m, entry_rel, mods, shared)
       let ll_path = "{ir_dir}/{sm}.ll"
       let _ = Fs.write_text(ll_path, ll)
-      if batch_jobs > 0 {
-        batch_args = batch_args.push("--bs-next")
-      }
-      batch_args = batch_args.push("-c")
-      batch_args = batch_args.push(opt_flag)
-      batch_args = batch_args.push("-Wno-override-module")
-      batch_args = batch_args.push(ll_path)
-      batch_args = batch_args.push("-o")
-      batch_args = batch_args.push(obj_path)
-      batch_jobs = batch_jobs + 1
+      batch_args = queue_object(batch_args, opt_flag, ll_path, obj_path, "")
       compiled = compiled + 1
     }
     objs = objs.push(obj_path)
   }
-  if batch_jobs > 0 {
+  if batch_args.len() > 1 {
     match Proc.exec(clang, batch_args) {
       Ok(_) => {}
       Err(e) => {

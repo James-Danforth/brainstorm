@@ -13,6 +13,23 @@ pub type VerifyBlock {
   body_lines: List<str>
 }
 
+fn test_line_depth(lt: str, initial: int) -> int {
+  let mut depth = initial
+  let mut ci = 0
+  let mut in_str = false
+  while ci < lt.len() {
+    let b = lt.byte_at(ci)
+    if b == 34 && (ci == 0 || lt.byte_at(ci - 1) != 92) {
+      in_str = !in_str
+    } else if !in_str {
+      if b == 123 { depth = depth + 1 }
+      if b == 125 { depth = depth - 1 }
+    }
+    ci = ci + 1
+  }
+  depth
+}
+
 pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
   let lines = src.lines()
   let n = lines.len()
@@ -41,18 +58,7 @@ pub fn extract_examples(rel_path: str, src: str) -> List<ExampleCase> {
         if lt != "" && !lt.starts_with("//") {
           cur_parts = cur_parts.push(lt)
         }
-        let mut ci = 0
-        let mut in_str = false
-        while ci < lt.len() {
-          let b = lt.byte_at(ci)
-          if b == 34 && (ci == 0 || lt.byte_at(ci - 1) != 92) {
-            in_str = !in_str
-          } else if !in_str {
-            if b == 123 { depth = depth + 1 }
-            if b == 125 { depth = depth - 1 }
-          }
-          ci = ci + 1
-        }
+        depth = test_line_depth(lt, depth)
         i = i + 1
       }
       if cur_parts.len() > 0 {
@@ -133,18 +139,7 @@ pub fn extract_verifies(rel_path: str, src: str) -> List<VerifyBlock> {
           i = i + 1
           break
         }
-        let mut ci = 0
-        let mut in_str = false
-        while ci < lt.len() {
-          let b = lt.byte_at(ci)
-          if b == 34 && (ci == 0 || lt.byte_at(ci - 1) != 92) {
-            in_str = !in_str
-          } else if !in_str {
-            if b == 123 { depth = depth + 1 }
-            if b == 125 { depth = depth - 1 }
-          }
-          ci = ci + 1
-        }
+        depth = test_line_depth(lt, depth)
         if depth > 0 {
           body = body.push(lines[i])
         }

@@ -37,13 +37,13 @@ fn pad4(n: int) -> str {
   }
 }
 
-fn parse_uint_digits(s: str) -> Option<int> {
-  if s.len() == 0 {
+pub fn parse_uint_digits(s: str, start: int, end: int) -> Option<int> {
+  if start < 0 || end > s.len() || start >= end {
     return Option.None
   }
-  let mut i = 0
+  let mut i = start
   let mut acc = 0
-  while i < s.len() {
+  while i < end {
     let b = s.byte_at(i)
     if b < 48 || b > 57 {
       return Option.None
@@ -192,12 +192,12 @@ pub fn parse_iso8601(s: str) -> Option<int> {
     return Option.None
   }
 
-  let year = parse_uint_digits(t.slice(0, 4))?
-  let month = parse_uint_digits(t.slice(5, 7))?
-  let day = parse_uint_digits(t.slice(8, 10))?
-  let hour = parse_uint_digits(t.slice(11, 13))?
-  let minute = parse_uint_digits(t.slice(14, 16))?
-  let second = parse_uint_digits(t.slice(17, 19))?
+  let year = parse_uint_digits(t, 0, 4)?
+  let month = parse_uint_digits(t, 5, 7)?
+  let day = parse_uint_digits(t, 8, 10)?
+  let hour = parse_uint_digits(t, 11, 13)?
+  let minute = parse_uint_digits(t, 14, 16)?
+  let second = parse_uint_digits(t, 17, 19)?
 
   if month < 1 || month > 12 {
     return Option.None

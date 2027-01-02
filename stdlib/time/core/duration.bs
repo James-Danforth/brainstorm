@@ -1,91 +1,43 @@
-use core.datetime.{unix_to_utc, day_of_week}
-fn parse_nonneg_int(s: str) -> Option<int> {
-  if s.len() == 0 {
-    return Option.None
-  }
-  let mut i = 0
-  let mut acc = 0
-  while i < s.len() {
-    let b = s.byte_at(i)
-    if b < 48 || b > 57 {
-      return Option.None
-    }
-    acc = acc * 10 + (b - 48)
-    i += 1
-  }
-  Option.Some(acc)
-}
+use core.datetime.{unix_to_utc, day_of_week, parse_uint_digits}
 
 fn cron_part_matches(raw_part: str, val: int) -> bool {
   let p = raw_part.trim()
   if p.len() == 0 {
     return false
   }
-  let slash_idx = p.index_of("/")
-  if slash_idx >= 0 {
-    let base = p.slice(0, slash_idx)
-    let step_str = p.slice(slash_idx + 1, p.len())
-    if step_str.contains("/") {
-      return false
-    }
-    let step = match parse_nonneg_int(step_str) {
+  if p == "*" { return true }
+  let slash = p.index_of("/")
+  let mut step = 1
+
+  if slash >= 0 {
+    step = match parse_uint_digits(p, slash + 1, p.len()) {
       Option.Some(v) => v,
       Option.None => return false,
     }
-    if step <= 0 {
-      return false
-    }
-    if base == "*" {
-      return val >= 0 && val % step == 0
-    }
-    let dash_idx = base.index_of("-")
-    if dash_idx >= 0 {
-      let lo_str = base.slice(0, dash_idx)
-      let hi_str = base.slice(dash_idx + 1, base.len())
-      let lo = match parse_nonneg_int(lo_str) {
-        Option.Some(v) => v,
-        Option.None => return false,
-      }
-      let hi = match parse_nonneg_int(hi_str) {
-        Option.Some(v) => v,
-        Option.None => return false,
-      }
-      if lo > hi {
-        return false
-      }
-      return val >= lo && val <= hi && (val - lo) % step == 0
-    }
-    let start = match parse_nonneg_int(base) {
-      Option.Some(v) => v,
-      Option.None => return false,
-    }
-    return val >= start && (val - start) % step == 0
+    if step <= 0 { return false }
+
+    if slash == 1 && p.byte_at(0) == 42 { return val >= 0 && val % step == 0 }
   }
 
-  if p == "*" {
-    return true
-  }
-  let dash_idx = p.index_of("-")
-  if dash_idx >= 0 {
-    let lo_str = p.slice(0, dash_idx)
-    let hi_str = p.slice(dash_idx + 1, p.len())
-    let lo = match parse_nonneg_int(lo_str) {
+  let base = if slash < 0 { p } else { p.slice(0, slash) }
+  let dash = base.index_of("-")
+  if dash >= 0 {
+    let lo = match parse_uint_digits(base, 0, dash) {
       Option.Some(v) => v,
       Option.None => return false,
     }
-    let hi = match parse_nonneg_int(hi_str) {
+    let hi = match parse_uint_digits(base, dash + 1, base.len()) {
       Option.Some(v) => v,
       Option.None => return false,
     }
-    if lo > hi {
-      return false
-    }
-    return val >= lo && val <= hi
+    return val >= lo && val <= hi && (step == 1 || (val - lo) % step == 0)
   }
-  match parse_nonneg_int(p) {
-    Option.Some(v) => val == v,
-    Option.None => false,
+  let start = match parse_uint_digits(base, 0, base.len()) {
+    Option.Some(v) => v,
+    Option.None => return false,
   }
+  if slash < 0 { return val == start }
+  val >= start && (val - start) % step == 0
 }
 
 pub fn format_duration_ms(ms: int) -> str {
@@ -139,19 +91,19 @@ pub fn parse_duration_ms(s: str) -> Option<int> {
     return Option.None
   }
   if t.ends_with("ms") {
-    let v = parse_nonneg_int(t.slice(0, n - 2))?
+    let v = parse_uint_digits(t, 0, n - 2)?
     Option.Some(v)
   } else if t.ends_with("s") {
-    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    let v = parse_uint_digits(t, 0, n - 1)?
     Option.Some(v * 1000)
   } else if t.ends_with("m") {
-    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    let v = parse_uint_digits(t, 0, n - 1)?
     Option.Some(v * 60000)
   } else if t.ends_with("h") {
-    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    let v = parse_uint_digits(t, 0, n - 1)?
     Option.Some(v * 3600000)
   } else if t.ends_with("d") {
-    let v = parse_nonneg_int(t.slice(0, n - 1))?
+    let v = parse_uint_digits(t, 0, n - 1)?
     Option.Some(v * 86400000)
   } else {
     Option.None

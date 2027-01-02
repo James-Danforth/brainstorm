@@ -1,3 +1,4 @@
+use core.wav.{push_u16_le, read_u16_le}
 // Pure Brainstorm RFC 2083 PNG RGB/RGBA image encoder & decoder (zlib + RFC 1951 inflate).
 
 pub fn adler32(data: Bytes) -> int {
@@ -43,20 +44,11 @@ example png_crc32 {
   given Bytes.from_str("xx123456789yy"), 2, 9 -> 3421780262
 }
 
-fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
-  buf.push(v & 255)
-  buf.push((v >> 8) & 255)
-}
-
 fn push_u32_be(buf: ByteBuf, v: int) -> Unit {
   buf.push((v >> 24) & 255)
   buf.push((v >> 16) & 255)
   buf.push((v >> 8) & 255)
   buf.push(v & 255)
-}
-
-fn read_u16_le(b: Bytes, pos: int) -> int {
-  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
 }
 
 fn read_u32_be(b: Bytes, pos: int) -> int {

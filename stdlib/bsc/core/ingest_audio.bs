@@ -80,42 +80,8 @@ fn a_cabac_enc(enc: ArithEnc, base: int, err: int) -> ArithEnc {
   if err == 0 {
     return arith_enc_bit(enc, base, 0)
   }
-  let mut e = arith_enc_bit(enc, base, 1)
-  let sign = if err < 0 { 1 } else { 0 }
-  e = arith_enc_bit(e, base + 1, sign)
-  let mag = (if err < 0 { 0 - err } else { err }) - 1
-  if mag < 6 {
-    let mut k = 0
-    while k < mag {
-      e = arith_enc_bit(e, base + 2 + k, 1)
-      k += 1
-    }
-    return arith_enc_bit(e, base + 2 + mag, 0)
-  }
-  let mut k = 0
-  while k < 6 {
-    e = arith_enc_bit(e, base + 2 + k, 1)
-    k += 1
-  }
-  let rem = mag - 6
-  let mut msb = 0
-  let mut tmp = rem + 1
-  while tmp > 1 {
-    tmp = tmp >> 1
-    msb += 1
-  }
-  let mut m = 0
-  while m < msb {
-    e = arith_enc_bit(e, base + 8 + m, 1)
-    m += 1
-  }
-  e = arith_enc_bit(e, base + 8 + msb, 0)
-  let mut bi = msb - 1
-  while bi >= 0 {
-    e = arith_enc_bit(e, base + 24 + bi, ((rem + 1) >> bi) & 1)
-    bi -= 1
-  }
-  e
+  // Nonzero coding starts at the sign context after the significance bit.
+  a_cabac_enc_nz(arith_enc_bit(enc, base, 1), base + 1, err)
 }
 
 type ADecErr {
@@ -128,38 +94,7 @@ fn a_cabac_dec(dec: ArithDec, base: int) -> ADecErr {
   if r0.bit == 0 {
     return ADecErr { dec: r0.dec, err: 0 }
   }
-  let rs = arith_dec_bit(r0.dec, base + 1)
-  let mut d = rs.dec
-  let sign = rs.bit
-  let mut mag = 0
-  while mag < 6 {
-    let rk = arith_dec_bit(d, base + 2 + mag)
-    d = rk.dec
-    if rk.bit == 0 {
-      let val = mag + 1
-      return ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
-    }
-    mag += 1
-  }
-  let mut msb = 0
-  while msb < 15 {
-    let rm = arith_dec_bit(d, base + 8 + msb)
-    d = rm.dec
-    if rm.bit == 0 {
-      break
-    }
-    msb += 1
-  }
-  let mut v = 1
-  let mut bi = msb - 1
-  while bi >= 0 {
-    let rb = arith_dec_bit(d, base + 24 + bi)
-    d = rb.dec
-    v = (v << 1) | rb.bit
-    bi -= 1
-  }
-  let val = (v - 1) + 6 + 1
-  ADecErr { dec: d, err: if sign == 1 { 0 - val } else { val } }
+  a_cabac_dec_nz(r0.dec, base + 1)
 }
 
 // Sparse significance-map CABAC: encodes nonzero value when significance bit was already sent

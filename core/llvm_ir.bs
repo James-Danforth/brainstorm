@@ -510,6 +510,22 @@ fn collect_expr_idents(e: Expr, bound: Map<str, str>, out: List<str>) -> List<st
   }
 }
 
+// Hoist stack allocations into the entry block for closures and named functions.
+fn ordered_body(code: List<str>) -> str {
+  let mut allocas: List<str> = []
+  let mut rest: List<str> = []
+  for line in code {
+    if line.contains(" = alloca ") {
+      allocas = allocas.push(line)
+    } else {
+      rest = rest.push(line)
+    }
+  }
+  if allocas.len() == 0 { return rest.join("\n") }
+  for line in rest { allocas = allocas.push(line) }
+  allocas.join("\n")
+}
+
 fn emit_closure_val(ctx: IrCtx, pnames: List<str>, body: Expr) -> ExprEmit {
   let mut c = ctx
   let mut bound = Map.new()
@@ -587,19 +603,7 @@ fn emit_closure_val(ctx: IrCtx, pnames: List<str>, body: Expr) -> ExprEmit {
     let cr = coerce(fctx, be.reg, be.ll, "i64")
     fctx = push_line(cr.ctx, "  ret i64 {cr.reg}")
   }
-  let mut allocas: List<str> = []
-  let mut rest_code: List<str> = []
-  for ln in fctx.code {
-    if ln.contains(" = alloca ") {
-      allocas = allocas.push(ln)
-    } else {
-      rest_code = rest_code.push(ln)
-    }
-  }
-  let mut ordered: List<str> = []
-  for a in allocas { ordered = ordered.push(a) }
-  for r in rest_code { ordered = ordered.push(r) }
-  let body_txt = ordered.join("\n")
+  let body_txt = ordered_body(fctx.code)
   let pstr = psig.join(", ")
   let fn_ir = "define internal i64 @{cl_sym}({pstr}) {\nentry:\n{body_txt}\n}"
   c = c with { globals: fctx.globals, str_cache: fctx.str_cache, str_n: fctx.str_n, extra_fns: fctx.extra_fns.push(fn_ir), closure_n: fctx.closure_n }
@@ -2177,7 +2181,8 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_arena_persist_bytes(ptr {p0.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "Bytes" }
           }
-          if ns == "IntBuf" && field == "alloc" {
+          if (ns == "IntBuf" || ns == "FloatBuf") && field == "alloc" {
+            let kind = if ns == "IntBuf" { 3 } else { 4 }
             let a0 = emit_expr(c, args[0])
             let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
             let r1 = ci.ctx.reg_n + 1
@@ -2186,8 +2191,8 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = ci.ctx with { reg_n: r3 }
             c = push_line(c, "  %r{r1} = trunc i64 {ci.reg} to i32")
             c = push_line(c, "  %r{r2} = mul i64 {ci.reg}, 8")
-            c = push_line(c, "  %r{r3} = call ptr @bs_alloc(i32 3, i32 %r{r1}, i64 %r{r2})")
-            return ExprEmit { ctx: c, reg: "%r{r3}", ll: "ptr", bsty: "IntBuf" }
+            c = push_line(c, "  %r{r3} = call ptr @bs_alloc(i32 {kind}, i32 %r{r1}, i64 %r{r2})")
+            return ExprEmit { ctx: c, reg: "%r{r3}", ll: "ptr", bsty: ns }
           }
           if ns == "IntBuf" && field == "from" {
             let a0 = emit_expr(c, args[0])
@@ -2195,18 +2200,6 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             let rn = p0.ctx.reg_n + 1
             c = push_line(p0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_intbuf_from_list(ptr {p0.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "IntBuf" }
-          }
-          if ns == "FloatBuf" && field == "alloc" {
-            let a0 = emit_expr(c, args[0])
-            let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
-            let r1 = ci.ctx.reg_n + 1
-            let r2 = ci.ctx.reg_n + 2
-            let r3 = ci.ctx.reg_n + 3
-            c = ci.ctx with { reg_n: r3 }
-            c = push_line(c, "  %r{r1} = trunc i64 {ci.reg} to i32")
-            c = push_line(c, "  %r{r2} = mul i64 {ci.reg}, 8")
-            c = push_line(c, "  %r{r3} = call ptr @bs_alloc(i32 4, i32 %r{r1}, i64 %r{r2})")
-            return ExprEmit { ctx: c, reg: "%r{r3}", ll: "ptr", bsty: "FloatBuf" }
           }
           if ns == "FloatBuf" && field == "from" {
             match args[0] {
@@ -2349,7 +2342,7 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             c = push_line(d0.ctx with { reg_n: rn }, "  %r{rn} = call double @{intr}(double {d0.reg})")
             return ExprEmit { ctx: c, reg: "%r{rn}", ll: "double", bsty: "float" }
           }
-          if ns == "Simd" && (field == "dot_f64" || field == "l2_f64") {
+          if ns == "Simd" && (field == "dot_f64" || field == "l2_f64" || field == "dot_i64" || field == "sad_u8" || field == "dot_i8") {
             let a0 = emit_expr(c, args[0])
             let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
             let a1 = emit_expr(p0.ctx, args[1])
@@ -2360,26 +2353,11 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
             let i3 = coerce(a3.ctx, a3.reg, a3.ll, "i64")
             let a4 = emit_expr(i3.ctx, args[4])
             let i4 = coerce(a4.ctx, a4.reg, a4.ll, "i64")
-            let cfn = if field == "dot_f64" { "bs_simd_dot_f64" } else { "bs_simd_l2_f64" }
+            let floating = field == "dot_f64" || field == "l2_f64"
+            let scalar = if floating { "double" } else { "i64" }
             let rn = i4.ctx.reg_n + 1
-            c = push_line(i4.ctx with { reg_n: rn }, "  %r{rn} = call double @{cfn}(ptr {p0.reg}, ptr {p1.reg}, i64 {i2.reg}, i64 {i3.reg}, i64 {i4.reg})")
-            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "double", bsty: "float" }
-          }
-          if ns == "Simd" && (field == "dot_i64" || field == "sad_u8" || field == "dot_i8") {
-            let a0 = emit_expr(c, args[0])
-            let p0 = coerce(a0.ctx, a0.reg, a0.ll, "ptr")
-            let a1 = emit_expr(p0.ctx, args[1])
-            let p1 = coerce(a1.ctx, a1.reg, a1.ll, "ptr")
-            let a2 = emit_expr(p1.ctx, args[2])
-            let i2 = coerce(a2.ctx, a2.reg, a2.ll, "i64")
-            let a3 = emit_expr(i2.ctx, args[3])
-            let i3 = coerce(a3.ctx, a3.reg, a3.ll, "i64")
-            let a4 = emit_expr(i3.ctx, args[4])
-            let i4 = coerce(a4.ctx, a4.reg, a4.ll, "i64")
-            let cfn = if field == "dot_i64" { "bs_simd_dot_i64" } else if field == "dot_i8" { "bs_simd_dot_i8" } else { "bs_simd_sad_u8" }
-            let rn = i4.ctx.reg_n + 1
-            c = push_line(i4.ctx with { reg_n: rn }, "  %r{rn} = call i64 @{cfn}(ptr {p0.reg}, ptr {p1.reg}, i64 {i2.reg}, i64 {i3.reg}, i64 {i4.reg})")
-            return ExprEmit { ctx: c, reg: "%r{rn}", ll: "i64", bsty: "int" }
+            c = push_line(i4.ctx with { reg_n: rn }, "  %r{rn} = call {scalar} @bs_simd_{field}(ptr {p0.reg}, ptr {p1.reg}, i64 {i2.reg}, i64 {i3.reg}, i64 {i4.reg})")
+            return ExprEmit { ctx: c, reg: "%r{rn}", ll: scalar, bsty: if floating { "float" } else { "int" } }
           }
           if ns == "Simd" && field == "add_i64" {
             let a0 = emit_expr(c, args[0])
@@ -2487,7 +2465,8 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_intmap_keys(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "List<int>" }
       }
-      if field == "get" && te.bsty == "IntBuf" {
+      if field == "get" && (te.bsty == "IntBuf" || te.bsty == "FloatBuf") {
+        let scalar = if te.bsty == "FloatBuf" { "double" } else { "i64" }
         let a0 = emit_expr(c, args[0])
         let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
         let r1 = ci.ctx.reg_n + 1
@@ -2498,14 +2477,15 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(c, "  %r{r1} = mul i64 {ci.reg}, 8")
         c = push_line(c, "  %r{r2} = add i64 %r{r1}, 16")
         c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {tp.reg}, i64 %r{r2}")
-        c = push_line(c, "  %r{r4} = load i64, ptr %r{r3}")
-        return ExprEmit { ctx: c, reg: "%r{r4}", ll: "i64", bsty: "int" }
+        c = push_line(c, "  %r{r4} = load {scalar}, ptr %r{r3}")
+        return ExprEmit { ctx: c, reg: "%r{r4}", ll: scalar, bsty: if te.bsty == "FloatBuf" { "float" } else { "int" } }
       }
-      if field == "set" && te.bsty == "IntBuf" {
+      if field == "set" && (te.bsty == "IntBuf" || te.bsty == "FloatBuf") {
+        let scalar = if te.bsty == "FloatBuf" { "double" } else { "i64" }
         let a0 = emit_expr(c, args[0])
         let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
         let a1 = emit_expr(ci.ctx, args[1])
-        let cv = coerce(a1.ctx, a1.reg, a1.ll, "i64")
+        let cv = coerce(a1.ctx, a1.reg, a1.ll, scalar)
         let r1 = cv.ctx.reg_n + 1
         let r2 = cv.ctx.reg_n + 2
         let r3 = cv.ctx.reg_n + 3
@@ -2513,36 +2493,7 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(c, "  %r{r1} = mul i64 {ci.reg}, 8")
         c = push_line(c, "  %r{r2} = add i64 %r{r1}, 16")
         c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {tp.reg}, i64 %r{r2}")
-        c = push_line(c, "  store i64 {cv.reg}, ptr %r{r3}")
-        return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
-      }
-      if field == "get" && te.bsty == "FloatBuf" {
-        let a0 = emit_expr(c, args[0])
-        let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
-        let r1 = ci.ctx.reg_n + 1
-        let r2 = ci.ctx.reg_n + 2
-        let r3 = ci.ctx.reg_n + 3
-        let r4 = ci.ctx.reg_n + 4
-        c = ci.ctx with { reg_n: r4 }
-        c = push_line(c, "  %r{r1} = mul i64 {ci.reg}, 8")
-        c = push_line(c, "  %r{r2} = add i64 %r{r1}, 16")
-        c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {tp.reg}, i64 %r{r2}")
-        c = push_line(c, "  %r{r4} = load double, ptr %r{r3}")
-        return ExprEmit { ctx: c, reg: "%r{r4}", ll: "double", bsty: "float" }
-      }
-      if field == "set" && te.bsty == "FloatBuf" {
-        let a0 = emit_expr(c, args[0])
-        let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
-        let a1 = emit_expr(ci.ctx, args[1])
-        let cv = coerce(a1.ctx, a1.reg, a1.ll, "double")
-        let r1 = cv.ctx.reg_n + 1
-        let r2 = cv.ctx.reg_n + 2
-        let r3 = cv.ctx.reg_n + 3
-        c = cv.ctx with { reg_n: r3 }
-        c = push_line(c, "  %r{r1} = mul i64 {ci.reg}, 8")
-        c = push_line(c, "  %r{r2} = add i64 %r{r1}, 16")
-        c = push_line(c, "  %r{r3} = getelementptr inbounds i8, ptr {tp.reg}, i64 %r{r2}")
-        c = push_line(c, "  store double {cv.reg}, ptr %r{r3}")
+        c = push_line(c, "  store {scalar} {cv.reg}, ptr %r{r3}")
         return ExprEmit { ctx: c, reg: "0", ll: "i64", bsty: "Unit" }
       }
       if field == "slice" && te.bsty == "Bytes" {
@@ -2830,7 +2781,7 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         c = push_line(i0.ctx with { reg_n: rn }, "  %r{rn} = call ptr @bs_str_new(ptr {tp.reg}, i64 {i0.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
       }
-      if field == "get" && te.bsty == "Bytes" {
+      if field == "byte_at" || (field == "get" && te.bsty == "Bytes") {
         let a0 = emit_expr(c, args[0])
         let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
         let r1 = ci.ctx.reg_n + 1
@@ -2877,20 +2828,6 @@ fn emit_call(ctx: IrCtx, callee: Expr, args: List<Expr>) -> ExprEmit {
         let rn = c.reg_n + 1
         c = push_line(c with { reg_n: rn }, "  %r{rn} = call ptr @bs_bytes_to_hex(ptr {tp.reg})")
         return ExprEmit { ctx: c, reg: "%r{rn}", ll: "ptr", bsty: "str" }
-      }
-      if field == "byte_at" {
-        let a0 = emit_expr(c, args[0])
-        let ci = coerce(a0.ctx, a0.reg, a0.ll, "i64")
-        let r1 = ci.ctx.reg_n + 1
-        let r2 = ci.ctx.reg_n + 2
-        let r3 = ci.ctx.reg_n + 3
-        let r4 = ci.ctx.reg_n + 4
-        c = ci.ctx with { reg_n: r4 }
-        c = push_line(c, "  %r{r1} = add i64 {ci.reg}, 16")
-        c = push_line(c, "  %r{r2} = getelementptr inbounds i8, ptr {tp.reg}, i64 %r{r1}")
-        c = push_line(c, "  %r{r3} = load i8, ptr %r{r2}")
-        c = push_line(c, "  %r{r4} = zext i8 %r{r3} to i64")
-        return ExprEmit { ctx: c, reg: "%r{r4}", ll: "i64", bsty: "int" }
       }
       if field == "trim" || field == "to_upper" || field == "to_lower" || field == "lines" || field == "to_int" || field == "keys" {
         let cfn = match field {
@@ -4149,7 +4086,34 @@ fn emit_block(ctx: IrCtx, stmts: List<Stmt>) -> ExprEmit {
   ExprEmit { ctx: c, reg: last_reg, ll: last_ll, bsty: last_ty }
 }
 
-pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -> str {
+pub type RuntimeDecls {
+  text: str
+  symbols: Map<str, str>
+}
+
+// Build once per batch. Modules that implement runtime symbols must omit
+// those declarations to avoid declaring and defining the same symbol.
+pub fn runtime_declarations(local_syms: Map<str, str>) -> RuntimeDecls {
+  let raw_rt_decls = emit_runtime_decls()
+  let mut rt_lines: List<str> = []
+  let mut rt_syms = Map.new()
+  for rline in raw_rt_decls.lines() {
+    let at_i = rline.index_of("@")
+    let lp_i = rline.index_of("(")
+    if at_i >= 0 && lp_i > at_i {
+      let rsym = rline.slice(at_i + 1, lp_i)
+      if !local_syms.has(rsym) {
+        rt_lines = rt_lines.push(rline)
+        rt_syms = rt_syms.set(rsym, "1")
+      }
+    } else {
+      rt_lines = rt_lines.push(rline)
+    }
+  }
+  RuntimeDecls { text: rt_lines.join("\n"), symbols: rt_syms }
+}
+
+pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>, shared: RuntimeDecls) -> str {
   let mut all_types: List<TypeDef> = []
   let mut all_enums: List<EnumDef> = []
   let mut var_tags: Map<str, int> = Map.new().set("None", 0).set("Some", 1).set("Err", 0).set("Ok", 1).set("Option.None", 0).set("Option.Some", 1).set("Result.Err", 0).set("Result.Ok", 1)
@@ -4217,7 +4181,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       "bs_fn_{my_sm}_{fd.name}"
     }
     local_names = local_names.set(fd.name, "1")
-    local_syms = local_syms.set(sym, "1")
+    if shared.symbols.has(sym) { local_syms = local_syms.set(sym, "1") }
     fn_syms = fn_syms.set(fd.name, sym)
     fn_rets = fn_rets.set(fd.name, fd.ret_ty)
     fn_params = fn_params.set(fd.name, fd.params)
@@ -4228,27 +4192,12 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       fn_tparams = fn_tparams.set(fd.name, fd.type_params)
     }
   }
-  let raw_rt_decls = emit_runtime_decls()
-  let mut rt_lines: List<str> = []
-  let mut rt_syms = Map.new()
-  for rline in raw_rt_decls.lines() {
-    let at_i = rline.index_of("@")
-    let lp_i = rline.index_of("(")
-    if at_i >= 0 && lp_i > at_i {
-      let rsym = rline.slice(at_i + 1, lp_i)
-      if !local_syms.has(rsym) {
-        rt_lines = rt_lines.push(rline)
-        rt_syms = rt_syms.set(rsym, "1")
-      }
-    } else {
-      rt_lines = rt_lines.push(rline)
-    }
-  }
-  let mut decls: List<str> = [rt_lines.join("\n")]
+  let runtime = if local_syms.len() > 0 { runtime_declarations(local_syms) } else { shared }
+  let mut decls: List<str> = [runtime.text]
   for k in fn_syms.keys() {
     if !local_names.has(k) {
       let sym = fn_syms.get(k) ?? ""
-      if !rt_syms.has(sym) {
+      if !runtime.symbols.has(sym) {
         let rll = if extern_void.has(k) { "void" } else { ty_to_ll(fn_rets.get(k) ?? "int") }
         let ps: List<ParamDecl> = fn_params.get(k) ?? []
         let mut plls: List<str> = []
@@ -4322,19 +4271,7 @@ pub fn emit_module_ll(m: ModuleAst, entry_rel: str, all_mods: List<ModuleAst>) -
       bodies = bodies.push(ef)
     }
     let pstr = psig.join(", ")
-    let mut allocas: List<str> = []
-    let mut rest_code: List<str> = []
-    for ln in ctx.code {
-      if ln.contains(" = alloca ") {
-        allocas = allocas.push(ln)
-      } else {
-        rest_code = rest_code.push(ln)
-      }
-    }
-    let mut ordered: List<str> = []
-    for a in allocas { ordered = ordered.push(a) }
-    for r in rest_code { ordered = ordered.push(r) }
-    let body_txt = ordered.join("\n")
+    let body_txt = ordered_body(ctx.code)
     let linkage = if !fd.is_pub && !fd.is_export && sym != "bs_main" { "internal " } else { "" }
     bodies = bodies.push("define {linkage}{rll} @{sym}({pstr}) {\nentry:\n{body_txt}\n}")
   }

@@ -1,18 +1,5 @@
 // Pure Brainstorm RFC 8439 ChaCha20 stream cipher & hex codec.
 
-fn hex_nibble(c: int) -> int {
-  if c >= 48 && c <= 57 { return c - 48 }
-  if c >= 97 && c <= 102 { return c - 87 }
-  if c >= 65 && c <= 70 { return c - 55 }
-  0
-}
-
-fn nibble_to_ascii(v: int) -> int {
-  let n = v & 15
-  if n < 10 { return 48 + n }
-  87 + n
-}
-
 pub fn hex_to_bytes(hex: str) -> Bytes {
   Bytes.from_hex(hex)
 }

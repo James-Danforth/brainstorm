@@ -23,72 +23,28 @@ fn push_unique(xs: List<str>, item: str) -> List<str> {
   }
 }
 
-fn strip_comment(line: str) -> str {
-  let mut in_double = false
-  let mut in_single = false
-  let mut escaped = false
-  let mut i = 0
-  let n = line.len()
-  while i < n {
-    let b = line.byte_at(i)
-    if in_double {
-      if escaped {
-        escaped = false
-      } else if b == 92 {
-        escaped = true
-      } else if b == 34 {
-        in_double = false
-      }
-    } else if in_single {
-      if b == 39 {
-        in_single = false
-      }
-    } else {
-      if b == 34 {
-        in_double = true
-      } else if b == 39 {
-        in_single = true
-      } else if b == 35 {
-        return line.slice(0, i)
-      }
-    }
-    i += 1
-  }
-  line
-}
-
-fn find_eq_outside_quotes(s: str) -> int {
-  let mut in_double = false
-  let mut in_single = false
-  let mut escaped = false
-  let mut i = 0
-  let n = s.len()
-  while i < n {
+// Skip escaped bytes only inside double-quoted strings.
+fn find_unquoted(s: str, start: int, delimiter: int) -> int {
+  let mut quote = 0
+  let mut i = start
+  while i < s.len() {
     let b = s.byte_at(i)
-    if in_double {
-      if escaped {
-        escaped = false
-      } else if b == 92 {
-        escaped = true
-      } else if b == 34 {
-        in_double = false
-      }
-    } else if in_single {
-      if b == 39 {
-        in_single = false
-      }
-    } else {
-      if b == 34 {
-        in_double = true
-      } else if b == 39 {
-        in_single = true
-      } else if b == 61 {
-        return i
-      }
+    if quote == 0 {
+      if b == delimiter { return i }
+      if b == 34 || b == 39 { quote = b }
+    } else if b == quote {
+      quote = 0
+    } else if quote == 34 && b == 92 {
+      i += 1
     }
     i += 1
   }
   -1
+}
+
+fn strip_comment(line: str) -> str {
+  let i = find_unquoted(line, 0, 35)
+  if i < 0 { line } else { line.slice(0, i) }
 }
 
 fn unescape_double(raw: str) -> str {
@@ -273,44 +229,13 @@ fn parse_array(raw: str) -> List<str> {
     return []
   }
   let mut items: List<str> = []
-  let mut in_double = false
-  let mut in_single = false
-  let mut escaped = false
   let mut start = 0
-  let mut i = 0
-  let n = inner.len()
-  while i < n {
-    let b = inner.byte_at(i)
-    if in_double {
-      if escaped {
-        escaped = false
-      } else if b == 92 {
-        escaped = true
-      } else if b == 34 {
-        in_double = false
-      }
-    } else if in_single {
-      if b == 39 {
-        in_single = false
-      }
-    } else {
-      if b == 34 {
-        in_double = true
-      } else if b == 39 {
-        in_single = true
-      } else if b == 44 {
-        let seg = inner.slice(start, i).trim()
-        if seg != "" {
-          items = items.push(parse_scalar(seg))
-        }
-        start = i + 1
-      }
-    }
-    i += 1
-  }
-  let tail = inner.slice(start, n).trim()
-  if tail != "" {
-    items = items.push(parse_scalar(tail))
+  while start < inner.len() {
+    let comma = find_unquoted(inner, start, 44)
+    let end = if comma < 0 { inner.len() } else { comma }
+    let seg = inner.slice(start, end).trim()
+    if seg != "" { items = items.push(parse_scalar(seg)) }
+    start = end + 1
   }
   items
 }
@@ -406,7 +331,7 @@ pub fn toml_parse(text: str) -> TomlDoc {
       current_section = sec
       sections = push_unique(sections, sec)
     } else {
-      let eq = find_eq_outside_quotes(cleaned)
+      let eq = find_unquoted(cleaned, 0, 61)
       if eq > 0 {
         let raw_key = normalize_dotted_key(cleaned.slice(0, eq))
         let raw_val = cleaned.slice(eq + 1, cleaned.len()).trim()
@@ -617,3 +542,9 @@ example toml_verify_case {
 
 
 
+
+verify toml_quoted_separators {
+  let doc = toml_parse("key = \"a=b#c\" # outside\nvalues = ['a,b', \"x#y\", 'z']\n")
+  assert((toml_get_str(doc, "key") ?? "") == "a=b#c")
+  assert((toml_get_list(doc, "values") ?? []).join("|") == "a,b|x#y|z")
+}

@@ -1,32 +1,10 @@
+use core.wav.{push_u16_le, push_u32_le, read_u16_le, read_u32_le}
 // Pure Brainstorm 24-bit uncompressed RGB BMP image encoder & decoder.
 
 pub type RgbImage {
   width: int,
   height: int,
   pixels: Bytes,
-}
-
-fn push_u16_le(buf: ByteBuf, v: int) -> Unit {
-  buf.push(v & 255)
-  buf.push((v >> 8) & 255)
-}
-
-fn push_u32_le(buf: ByteBuf, v: int) -> Unit {
-  buf.push(v & 255)
-  buf.push((v >> 8) & 255)
-  buf.push((v >> 16) & 255)
-  buf.push((v >> 24) & 255)
-}
-
-fn read_u16_le(b: Bytes, pos: int) -> int {
-  (b.get(pos) & 255) | ((b.get(pos + 1) & 255) << 8)
-}
-
-fn read_u32_le(b: Bytes, pos: int) -> int {
-  (b.get(pos) & 255) |
-    ((b.get(pos + 1) & 255) << 8) |
-    ((b.get(pos + 2) & 255) << 16) |
-    ((b.get(pos + 3) & 255) << 24)
 }
 
 fn read_i32_le(b: Bytes, pos: int) -> int {
