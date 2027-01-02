@@ -103,3 +103,60 @@ jobs:
 
       - name: Exercise MCP CLI and live stdio
         run: python tests/mcp.py dist/brainstorm.exe
+
+      - name: Restore Wave benchmark history
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: .wave/benchmarks/history.jsonl
+          key: wave-bench-${{ matrix.os }}-${{ github.sha }}
+          restore-keys: |
+            wave-bench-${{ matrix.os }}-
+
+      - name: Run Wave benchmarks (Windows, advisory)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $waveDir = Join-Path $env:RUNNER_TEMP "wave"
+          New-Item -ItemType Directory -Force $waveDir | Out-Null
+          $zipPath = Join-Path $env:RUNNER_TEMP "wave-windows-x86_64.zip"
+          Invoke-WebRequest -Uri "https://github.com/James-Danforth/wave/releases/latest/download/wave-windows-x86_64.zip" -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $waveDir -Force
+
+          $env:PATH = "$PWD\dist;$waveDir;$env:PATH"
+          wave --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wave bench list
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wave bench
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Wave benchmarks (Unix, advisory)
+        if: runner.os != 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          OS="$(uname -s)"
+          ARCH="$(uname -m)"
+          case "$OS:$ARCH" in
+            Linux:x86_64|Linux:amd64) ASSET="wave-linux-x86_64.tar.gz" ;;
+            Linux:aarch64|Linux:arm64) ASSET="wave-linux-arm64.tar.gz" ;;
+            Darwin:arm64|Darwin:aarch64) ASSET="wave-macos-arm64.tar.gz" ;;
+            *) echo "Unsupported Wave target: $OS ($ARCH)" >&2; exit 1 ;;
+          esac
+
+          WAVE_DIR="$RUNNER_TEMP/wave"
+          mkdir -p "$WAVE_DIR" "$HOME/.brainstorm/bin"
+          curl -fsSL "https://github.com/James-Danforth/wave/releases/latest/download/$ASSET" | tar -xz -C "$WAVE_DIR"
+          chmod +x "$WAVE_DIR/wave"
+
+          BIN=$(ls dist/brainstorm* | head -n 1)
+          cp "$BIN" "$HOME/.brainstorm/bin/brainstorm"
+          chmod +x "$HOME/.brainstorm/bin/brainstorm"
+
+          export PATH="$HOME/.brainstorm/bin:$WAVE_DIR:$PATH"
+          wave --version
+          wave bench list
+          wave bench
