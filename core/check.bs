@@ -1,4 +1,3 @@
-use core.mcp.mcp_scalar
 use core.ast.{EnumDef, Expr, FieldDecl, FnDef, ModuleAst, ParamDecl, Stmt, TypeDef}
 use core.manifest.{ManifestInfo, manifest_allows}
 
@@ -616,29 +615,6 @@ pub fn check_modules(manifest: ManifestInfo, mods: List<ModuleAst>) -> List<str>
 pub fn check_modules_incremental(manifest: ManifestInfo, mods: List<ModuleAst>, skip_paths: Map<str, str>) -> List<str> {
   let mut diags: List<str> = []
   let mut boundary_mods: Map<str, str> = Map.new()
-  let mut registered: Map<str, str> = Map.new()
-  for m in mods {
-    for err in m.tool_errors { diags = diags.push(err) }
-    for fd in m.fns {
-      if m.tool_desc.has(fd.name) {
-        let loc = "{m.rel_path}::{fd.name}"
-        if registered.has(fd.name) || fd.name == "main" || fd.name.starts_with("mcp_") {
-          diags = diags.push("E0401 {loc}: duplicate or reserved MCP tool name")
-        }
-        registered = registered.set(fd.name, loc)
-        if fd.type_params.len() > 0 || !mcp_scalar(fd.ret_ty) {
-          diags = diags.push("E0402 {loc}: expected a non-generic tool returning int, str or bool")
-        }
-        let mut seen_args: Map<str, str> = Map.new()
-        for arg in fd.params {
-          if !mcp_scalar(arg.ty) || seen_args.has(arg.name) {
-            diags = diags.push("E0403 {loc}: expected unique int, str or bool argument: {arg.name}")
-          }
-          seen_args = seen_args.set(arg.name, arg.ty)
-        }
-      }
-    }
-  }
   let mut all_types: Map<str, List<FieldDecl>> = Map.new()
   let mut all_variants: Map<str, str> = Map.new().set("Some", "Option<Any>").set("None", "Option<Any>").set("Ok", "Result<Any, Any>").set("Err", "Result<Any, Any>").set("Option.Some", "Option<Any>").set("Option.None", "Option<Any>").set("Result.Ok", "Result<Any, Any>").set("Result.Err", "Result<Any, Any>")
   let mut all_enum_variants: Map<str, List<str>> = Map.new()

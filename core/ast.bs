@@ -99,8 +99,6 @@ pub type ModuleAst {
   rel_path: str
   is_pure: bool
   caps: List<str>
-  tool_desc: Map<str, str>
-  tool_errors: List<str>
   imports: List<ImportDef>
   types: List<TypeDef>
   enums: List<EnumDef>
