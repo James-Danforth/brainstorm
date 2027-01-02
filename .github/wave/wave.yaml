@@ -1,0 +1,143 @@
+name: brainstorm
+steps:
+  compiler-check:
+    cmd: brainstorm --project . check
+    inputs: [brainstorm.toml, core, boundaries]
+    weight: 2
+
+  compiler-test:
+    cmd: brainstorm --project . test --strict
+    deps: [compiler-check]
+    inputs: [brainstorm.toml, core, boundaries, runtime/bs_rt.c, runtime/bs]
+    weight: 6
+
+  runtime-ffi-smoke:
+    cmd: brainstorm --project runtime/ffi_smoke run --release
+    deps: [compiler-check]
+    inputs: [runtime/bs_rt.c, runtime/bs, runtime/ffi_smoke]
+    weight: 3
+
+  runtime-tier1-smoke:
+    cmd: brainstorm --project runtime/tier1_smoke run --release
+    deps: [compiler-check]
+    inputs: [runtime/bs_rt.c, runtime/bs, runtime/tier1_smoke]
+    weight: 3
+
+  stdlib-bsc:
+    cmd: brainstorm --project stdlib/bsc test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/bsc, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-db:
+    cmd: brainstorm --project stdlib/db test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/db, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-web:
+    cmd: brainstorm --project stdlib/web test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/web, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-vec:
+    cmd: brainstorm --project stdlib/vec test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/vec, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-regex:
+    cmd: brainstorm --project stdlib/regex test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/regex, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-crypto:
+    cmd: brainstorm --project stdlib/crypto test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/crypto, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-cli:
+    cmd: brainstorm --project stdlib/cli test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/cli, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-yaml:
+    cmd: brainstorm --project stdlib/yaml test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/yaml, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-redis:
+    cmd: brainstorm --project stdlib/redis test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/redis, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-pg:
+    cmd: brainstorm --project stdlib/pg test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/pg, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-media:
+    cmd: brainstorm --project stdlib/media test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/media, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+  stdlib-tui:
+    cmd: brainstorm --project stdlib/tui test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/tui, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-csv:
+    cmd: brainstorm --project stdlib/csv test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/csv, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-toml:
+    cmd: brainstorm --project stdlib/toml test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/toml, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-time:
+    cmd: brainstorm --project stdlib/time test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/time, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-log:
+    cmd: brainstorm --project stdlib/log test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/log, runtime/bs_rt.c, runtime/bs]
+    weight: 2
+
+  stdlib-tls:
+    cmd: brainstorm --project stdlib/tls test --strict
+    deps: [compiler-check]
+    inputs: [stdlib/tls, runtime/bs_rt.c, runtime/bs]
+    weight: 3
+
+benchmarks:
+  compiler-check:
+    command: brainstorm --project . check
+    preset: quick
+  compiler-check-cold:
+    setup: python -c "import os; [os.remove(p) for p in ('.brainstorm/check.cache', '.brainstorm/check.fp') if os.path.exists(p)]"
+    command: brainstorm --project . check
+    preset: expensive
+  lexer:
+    function: lexer.count_tokens
+    input: core/full_parser.bs
+    preset: standard
+  parser:
+    function: full_parser.count_parsed_fns
+    input: core/full_parser.bs
+    preset: quick
