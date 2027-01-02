@@ -579,8 +579,7 @@ fn compile_nfa(pattern: str) -> Nfa {
   }
 }
 
-fn state_matches_byte(nfa: Nfa, s: int, ch: int) -> bool {
-  let op = nfa.op.get(s)
+fn state_matches_byte(nfa: Nfa, s: int, op: int, ch: int) -> bool {
   if op == 1 { return ch == nfa.arg.get(s) } // CHAR
   if op == 2 { return ch != 10 }             // ANY (not '\n')
   if op == 3 { return cls_test_byte(nfa.cls_bits, nfa.arg.get(s), ch) } // CLASS
@@ -654,24 +653,16 @@ fn add_epsilon(
   out_len
 }
 
-fn nfa_find_from(nfa: Nfa, text: str, start_pos: int) -> RegexMatch {
+// The epsilon stack is scratch space until the scan finishes. Reuse its
+// first slot for the end offset to avoid allocating intermediate matches.
+fn nfa_scan(nfa: Nfa, text: str, start_pos: int, stack: IntBuf) -> int {
   let n_states = nfa.n_states
   let text_len = text.len()
-  if start_pos > text_len {
-    return RegexMatch { matched: false, start: -1, end: -1, text: "" }
-  }
   let mut curr_st = IntBuf.alloc(n_states + 1)
   let mut curr_sp = IntBuf.alloc(n_states + 1)
   let mut next_st = IntBuf.alloc(n_states + 1)
   let mut next_sp = IntBuf.alloc(n_states + 1)
   let visited = IntBuf.alloc(n_states + 1)
-  let stack = IntBuf.alloc(n_states * 2 + 4)
-
-  let mut zi = 0
-  while zi <= n_states {
-    visited.set(zi, 0)
-    zi += 1
-  }
 
   let mut gen = 1
   let mut best_start = -1
@@ -680,41 +671,22 @@ fn nfa_find_from(nfa: Nfa, text: str, start_pos: int) -> RegexMatch {
 
   let mut pos = start_pos
   while pos <= text_len {
-    let mut j = 0
-    while j < curr_len {
-      let s = curr_st.get(j)
-      let sp = curr_sp.get(j)
-      if best_start != -1 && sp > best_start {
-        break
-      }
-      if nfa.op.get(s) == 0 { // OP_MATCH
-        if best_start == -1 || sp < best_start {
-          best_start = sp
-          best_end = pos
-        } else if sp == best_start && pos > best_end {
-          best_end = pos
-        }
-      }
-      j += 1
-    }
-
-    if pos == text_len {
-      break
-    }
-
-    let ch = text.byte_at(pos)
+    let ch = if pos < text_len { text.byte_at(pos) } else { 0 }
     let next_pos = pos + 1
     gen += 1
     let mut next_len = 0
-
+    // States are in start order. Record accepting states and advance the
+    // remaining candidates in a single pass, including the final EOF check.
     let mut k = 0
     while k < curr_len {
       let s = curr_st.get(k)
       let sp = curr_sp.get(k)
-      if best_start != -1 && sp > best_start {
-        break
-      }
-      if state_matches_byte(nfa, s, ch) {
+      if best_start != -1 && sp > best_start { break }
+      let op = nfa.op.get(s)
+      if op == 0 {
+        best_start = sp
+        best_end = pos
+      } else if pos < text_len && state_matches_byte(nfa, s, op, ch) {
         let o1 = nfa.out1.get(s)
         if o1 >= 0 {
           next_len = add_epsilon(nfa, o1, sp, next_pos, text_len, visited, gen, next_st, next_sp, next_len, stack)
@@ -722,6 +694,7 @@ fn nfa_find_from(nfa: Nfa, text: str, start_pos: int) -> RegexMatch {
       }
       k += 1
     }
+    if pos == text_len { break }
 
     if best_start == -1 {
       next_len = add_epsilon(nfa, nfa.start, next_pos, next_pos, text_len, visited, gen, next_st, next_sp, next_len, stack)
@@ -741,44 +714,35 @@ fn nfa_find_from(nfa: Nfa, text: str, start_pos: int) -> RegexMatch {
     pos = next_pos
   }
 
-  if best_start == -1 {
-    RegexMatch { matched: false, start: -1, end: -1, text: "" }
-  } else {
-    RegexMatch { matched: true, start: best_start, end: best_end, text: text.slice(best_start, best_end) }
-  }
+  stack.set(0, best_end)
+  best_start
 }
 
 fn nfa_is_match(nfa: Nfa, text: str) -> bool {
   let n_states = nfa.n_states
+  // Public Nfa values may come from callers with a different state layout.
+  if n_states == 0 { return false }
+  if nfa.op.get(0) != 0 {
+    let scratch = IntBuf.alloc(n_states * 2 + 4)
+    return nfa_scan(nfa, text, 0, scratch) >= 0
+  }
   let text_len = text.len()
   let mut curr_st = IntBuf.alloc(n_states + 1)
-  let mut curr_sp = IntBuf.alloc(n_states + 1)
+  // Existence checks do not track origins. Both frontiers share scratch.
+  let starts = IntBuf.alloc(n_states + 1)
   let mut next_st = IntBuf.alloc(n_states + 1)
-  let mut next_sp = IntBuf.alloc(n_states + 1)
   let visited = IntBuf.alloc(n_states + 1)
   let stack = IntBuf.alloc(n_states * 2 + 4)
 
-  let mut zi = 0
-  while zi <= n_states {
-    visited.set(zi, 0)
-    zi += 1
-  }
-
   let mut gen = 1
-  let mut curr_len = add_epsilon(nfa, nfa.start, 0, 0, text_len, visited, gen, curr_st, curr_sp, 0, stack)
+  let mut curr_len = add_epsilon(nfa, nfa.start, 0, 0, text_len, visited, gen, curr_st, starts, 0, stack)
 
   let mut pos = 0
   while pos <= text_len {
-    let mut j = 0
-    while j < curr_len {
-      if nfa.op.get(curr_st.get(j)) == 0 {
-        return true
-      }
-      j += 1
-    }
-    if pos == text_len {
-      break
-    }
+    // compile_nfa reserves state zero for OP_MATCH. Its generation tells
+    // us whether the accepting state is in the current frontier.
+    if visited.get(0) == gen { return true }
+    if pos == text_len { break }
     let ch = text.byte_at(pos)
     let next_pos = pos + 1
     gen += 1
@@ -786,25 +750,36 @@ fn nfa_is_match(nfa: Nfa, text: str) -> bool {
     let mut k = 0
     while k < curr_len {
       let s = curr_st.get(k)
-      if state_matches_byte(nfa, s, ch) {
+      if state_matches_byte(nfa, s, nfa.op.get(s), ch) {
         let o1 = nfa.out1.get(s)
         if o1 >= 0 {
-          next_len = add_epsilon(nfa, o1, 0, next_pos, text_len, visited, gen, next_st, next_sp, next_len, stack)
+          next_len = add_epsilon(nfa, o1, 0, next_pos, text_len, visited, gen, next_st, starts, next_len, stack)
         }
       }
       k += 1
     }
-    next_len = add_epsilon(nfa, nfa.start, next_pos, next_pos, text_len, visited, gen, next_st, next_sp, next_len, stack)
+    next_len = add_epsilon(nfa, nfa.start, next_pos, next_pos, text_len, visited, gen, next_st, starts, next_len, stack)
     let tmp_st = curr_st
-    let tmp_sp = curr_sp
     curr_st = next_st
-    curr_sp = next_sp
     next_st = tmp_st
-    next_sp = tmp_sp
     curr_len = next_len
     pos = next_pos
   }
   false
+}
+
+fn nfa_find_from(nfa: Nfa, text: str, start_pos: int) -> RegexMatch {
+  if start_pos > text.len() {
+    return RegexMatch { matched: false, start: -1, end: -1, text: "" }
+  }
+  let stack = IntBuf.alloc(nfa.n_states * 2 + 4)
+  let best_start = nfa_scan(nfa, text, start_pos, stack)
+  if best_start == -1 {
+    RegexMatch { matched: false, start: -1, end: -1, text: "" }
+  } else {
+    let best_end = stack.get(0)
+    RegexMatch { matched: true, start: best_start, end: best_end, text: text.slice(best_start, best_end) }
+  }
 }
 
 // ============================================================================
@@ -826,17 +801,19 @@ pub fn regex_exec_find(nfa: Nfa, text: str) -> RegexMatch {
 pub fn regex_exec_find_all(nfa: Nfa, text: str) -> List<str> {
   let text_len = text.len()
   let mut out: List<str> = []
+  let stack = IntBuf.alloc(nfa.n_states * 2 + 4)
   let mut pos = 0
   while pos <= text_len {
-    let m = nfa_find_from(nfa, text, pos)
-    if !m.matched {
+    let start = nfa_scan(nfa, text, pos, stack)
+    if start < 0 {
       break
     }
-    out = out.push(m.text)
-    if m.end > m.start {
-      pos = m.end
+    let end = stack.get(0)
+    out = out.push(text.slice(start, end))
+    if end > start {
+      pos = end
     } else {
-      pos = m.end + 1
+      pos = end + 1
     }
   }
   out
@@ -845,26 +822,28 @@ pub fn regex_exec_find_all(nfa: Nfa, text: str) -> List<str> {
 pub fn regex_exec_replace_all(nfa: Nfa, text: str, repl: str) -> str {
   let text_len = text.len()
   let sb = StrBuf.new()
+  let stack = IntBuf.alloc(nfa.n_states * 2 + 4)
   let mut pos = 0
   while pos <= text_len {
-    let m = nfa_find_from(nfa, text, pos)
-    if !m.matched {
+    let start = nfa_scan(nfa, text, pos, stack)
+    if start < 0 {
       if pos < text_len {
         sb.push(text.slice(pos, text_len))
       }
       break
     }
-    if m.start > pos {
-      sb.push(text.slice(pos, m.start))
+    let end = stack.get(0)
+    if start > pos {
+      sb.push(text.slice(pos, start))
     }
     sb.push(repl)
-    if m.end > m.start {
-      pos = m.end
+    if end > start {
+      pos = end
     } else {
-      if m.end < text_len {
-        sb.push_byte(text.byte_at(m.end))
+      if end < text_len {
+        sb.push_byte(text.byte_at(end))
       }
-      pos = m.end + 1
+      pos = end + 1
     }
   }
   sb.to_str()
@@ -919,6 +898,8 @@ example regex_is_match {
 }
 
 example regex_replace_all {
+  given "a*", "bb", "-" -> "-b-b-"
+  given "a|aa", "aa", "!" -> "!"
   given "[0-9]+", "a12b345c6", "#" -> "a#b#c#"
   given "\\s+", "  hello   world  ", " " -> " hello world "
   given "cat|dog", "cat and dog", "pet" -> "pet and pet"

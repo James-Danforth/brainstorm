@@ -84,7 +84,7 @@ export "C" fn bs_str_trim(a: RawPtr) -> RawPtr {
   bs_str_new(s.offset(start), end - start)
 }
 
-export "C" fn bs_str_upper(a: RawPtr) -> RawPtr {
+fn ascii_case(a: RawPtr, first: int, delta: int) -> RawPtr {
   let la = str_len_raw(a)
   let p = bs_alloc(1, la, la + 1)
   let dst = p.offset(16)
@@ -93,8 +93,8 @@ export "C" fn bs_str_upper(a: RawPtr) -> RawPtr {
     let mut i = 0
     while i < la {
       let b = s.offset(i).read_u8()
-      if b >= 97 && b <= 122 {
-        dst.offset(i).write_u8(b - 32)
+      if b >= first && b <= first + 25 {
+        dst.offset(i).write_u8(b + delta)
       } else {
         dst.offset(i).write_u8(b)
       }
@@ -105,25 +105,12 @@ export "C" fn bs_str_upper(a: RawPtr) -> RawPtr {
   p
 }
 
+export "C" fn bs_str_upper(a: RawPtr) -> RawPtr {
+  ascii_case(a, 97, -32)
+}
+
 export "C" fn bs_str_lower(a: RawPtr) -> RawPtr {
-  let la = str_len_raw(a)
-  let p = bs_alloc(1, la, la + 1)
-  let dst = p.offset(16)
-  if la > 0 {
-    let s = a.offset(16)
-    let mut i = 0
-    while i < la {
-      let b = s.offset(i).read_u8()
-      if b >= 65 && b <= 90 {
-        dst.offset(i).write_u8(b + 32)
-      } else {
-        dst.offset(i).write_u8(b)
-      }
-      i = i + 1
-    }
-  }
-  dst.offset(la).write_u8(0)
-  p
+  ascii_case(a, 65, 32)
 }
 
 export "C" fn bs_str_index_of_from(s_ptr: RawPtr, sub_ptr: RawPtr, start_in: int) -> int {

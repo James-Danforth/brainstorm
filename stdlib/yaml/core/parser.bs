@@ -84,92 +84,41 @@ fn count_indent(line: str) -> int {
   i
 }
 
-fn strip_comment(s: str) -> str {
-  let mut in_single = false
-  let mut in_double = false
-  let mut escaped = false
+// YAML comments need preceding whitespace, mapping separators need
+// following whitespace. A doubled apostrophe stays inside a scalar.
+fn find_separator(s: str, delimiter: int) -> int {
+  let mut quote = 0
   let mut i = 0
   let n = s.len()
   while i < n {
     let b = s.byte_at(i)
-    if in_double {
-      if escaped {
-        escaped = false
-      } else if b == 92 {
-        escaped = true
-      } else if b == 34 {
-        in_double = false
+    if quote == 0 {
+      if b == delimiter {
+        let neighbor = if b == 35 { i - 1 } else { i + 1 }
+        if neighbor < 0 || neighbor == n { return i }
+        let c = s.byte_at(neighbor)
+        if c == 32 || c == 9 { return i }
+      } else if b == 34 || b == 39 {
+        quote = b
       }
-    } else if in_single {
-      if b == 39 {
-        if i + 1 < n && s.byte_at(i + 1) == 39 {
-          i += 1
-        } else {
-          in_single = false
-        }
+    } else if b == quote {
+      if b == 39 && i + 1 < n && s.byte_at(i + 1) == 39 {
+        i += 1
+      } else {
+        quote = 0
       }
-    } else {
-      if b == 34 {
-        in_double = true
-      } else if b == 39 {
-        in_single = true
-      } else if b == 35 {
-        if i == 0 {
-          return ""
-        }
-        let prev = s.byte_at(i - 1)
-        if prev == 32 || prev == 9 {
-          return s.slice(0, i).trim()
-        }
-      }
-    }
-    i += 1
-  }
-  s.trim()
-}
-
-fn find_colon(s: str) -> int {
-  let mut in_single = false
-  let mut in_double = false
-  let mut escaped = false
-  let mut i = 0
-  let n = s.len()
-  while i < n {
-    let b = s.byte_at(i)
-    if in_double {
-      if escaped {
-        escaped = false
-      } else if b == 92 {
-        escaped = true
-      } else if b == 34 {
-        in_double = false
-      }
-    } else if in_single {
-      if b == 39 {
-        if i + 1 < n && s.byte_at(i + 1) == 39 {
-          i += 1
-        } else {
-          in_single = false
-        }
-      }
-    } else {
-      if b == 34 {
-        in_double = true
-      } else if b == 39 {
-        in_single = true
-      } else if b == 58 {
-        if i + 1 == n {
-          return i
-        }
-        let next = s.byte_at(i + 1)
-        if next == 32 || next == 9 {
-          return i
-        }
-      }
+    } else if quote == 34 && b == 92 {
+      i += 1
     }
     i += 1
   }
   -1
+}
+
+fn strip_comment(s: str) -> str {
+  let i = find_separator(s, 35)
+  if i >= 0 { return s.slice(0, i).trim() }
+  s.trim()
 }
 
 fn unquote_scalar(raw: str, line_no: int) -> Result<str, str> {
@@ -293,7 +242,7 @@ pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
       return Result.Err("tabs are not allowed for indentation at line {line_no}")
     }
 
-    let trimmed = strip_comment(line.slice(indent, line.len()))
+    let trimmed = strip_comment(line)
     if trimmed == "" || trimmed == "---" || trimmed == "..." {
       continue
     }
@@ -325,7 +274,7 @@ pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
         stack_keys = stack_keys.push(idx_str)
         stack_is_seq = stack_is_seq.push(true)
       } else {
-        let colon = find_colon(after_dash)
+        let colon = find_separator(after_dash, 58)
         if colon >= 0 {
           let raw_k = after_dash.slice(0, colon).trim()
           let k = unquote_scalar(raw_k, line_no)?
@@ -373,7 +322,7 @@ pub fn yaml_parse(src: str) -> Result<YamlDoc, str> {
         }
       }
 
-      let colon = find_colon(trimmed)
+      let colon = find_separator(trimmed, 58)
       if colon < 0 {
         return Result.Err("expected 'key: value' at line {line_no}")
       }
@@ -700,4 +649,13 @@ example yaml_verify {
   given 1 -> true
   given 2 -> true
   given 3 -> true
+}
+
+verify yaml_quoted_separators {
+  let parsed = yaml_parse("msg: 'it''s # ok' # outside\nurl: https://example.org/#section")
+  let value = match parsed {
+    Result.Ok(doc) => (yaml_get_str(doc, "msg") ?? "") + "|" + (yaml_get_str(doc, "url") ?? "")
+    Result.Err(_) => ""
+  }
+  assert(value == "it's # ok|https://example.org/#section")
 }

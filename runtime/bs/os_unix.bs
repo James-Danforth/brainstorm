@@ -2,13 +2,11 @@ boundary allow { Ffi }
 
 extern "C" fn bs_str_new(data: RawPtr, len: int) -> RawPtr
 extern "C" fn bs_enum_new(tag: int, payload: int) -> RawPtr
-extern "C" fn bs_rt_policy_cli() -> int
 extern "C" fn bs_rt_policy_clock() -> int
 extern "C" fn bs_rt_policy_fs_write_ok(path: RawPtr) -> i8
 extern "C" fn bs_rt_is_dry_run() -> i8
 extern "C" fn bs_rt_note_denial(op: RawPtr, arg: RawPtr)
 extern "C" fn malloc(n: int) -> RawPtr
-extern "C" fn realloc(p: RawPtr, n: int) -> RawPtr
 extern "C" fn free(p: RawPtr)
 extern "C" fn exit(code: i32)
 extern "C" fn remove(p: RawPtr) -> i32
@@ -71,35 +69,9 @@ export "C" fn bs_mmap_unmap(ptr: RawPtr) {
   }
 }
 
-export "C" fn bs_cli_read_stdin() -> RawPtr {
-  if bs_rt_policy_cli() == 0 {
-    bs_rt_note_denial(RawPtr.from_str("Cli.read_stdin"), RawPtr.null())
-    return bs_str_new(RawPtr.null(), 0)
-  }
-  let mut cap = 4096
-  let mut len = 0
-  let mut buf = malloc(cap)
-  if buf.is_null() {
-    return bs_str_new(RawPtr.null(), 0)
-  }
-  while true {
-    let n = read(0, buf.offset(len), cap - len)
-    if n <= 0 {
-      break
-    }
-    len = len + n
-    if len == cap {
-      cap = cap * 2
-      let nb = realloc(buf, cap)
-      if nb.is_null() {
-        break
-      }
-      buf = nb
-    }
-  }
-  let s = bs_str_new(buf, len)
-  free(buf)
-  s
+export "C" fn bs_os_read_stdin(buf: RawPtr, size: int) -> int {
+  let n: int = read(0, buf, size)
+  n
 }
 
 fn hex_nib(n: int) -> int {

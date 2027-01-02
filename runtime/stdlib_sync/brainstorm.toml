@@ -1,0 +1,11 @@
+[package]
+name = "stdlib_sync"
+version = "0.1.0"
+entry = "boundaries/main.bs"
+
+[capabilities]
+cli = true
+
+[capabilities.fs]
+read = ["stdlib/**"]
+write = ["stdlib/tls/core/record.bs", "stdlib/bsc/core/gzip.bs"]
