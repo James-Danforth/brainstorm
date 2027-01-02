@@ -1264,6 +1264,7 @@ fn print_help() {
   Cli.print("MAINTENANCE:")
   Cli.print("  deps [--frozen|--update] Resolve/verify transitive [dependencies] & brainstorm.lock")
   Cli.print("  upgrade                Upgrade brainstorm, runtime, and stdlib to latest release")
+  Cli.print("  <plugin> [args...]     Dispatch to installed brainstorm-<plugin> binary on PATH")
   Cli.print("  -V, --version          Print version information")
   Cli.print("  -h, --help             Print this help message")
 }
@@ -1352,8 +1353,100 @@ fn cmd_upgrade() -> int {
   }
 }
 
+fn is_valid_plugin_name(name: str) -> bool {
+  let n = name.len()
+  if n == 0 {
+    return false
+  }
+  let mut i = 0
+  while i < n {
+    let b = name.byte_at(i)
+    let ok = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 95
+    if !ok {
+      return false
+    }
+    if i == 0 && !(b >= 97 && b <= 122) {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+fn is_builtin_cmd(cmd: str) -> bool {
+  cmd == "init" || cmd == "brief" || cmd == "map" || cmd == "inspect" || cmd == "show" ||
+  cmd == "impact" || cmd == "search" || cmd == "apply" || cmd == "put" || cmd == "rename" ||
+  cmd == "rm" || cmd == "fmt" || cmd == "pack" || cmd == "unpack" || cmd == "embed" ||
+  cmd == "check" || cmd == "test" || cmd == "build" || cmd == "run" || cmd == "deps" ||
+  cmd == "upgrade" || cmd == "lsp" || cmd == "info" || cmd == "lex" || cmd == "parse" ||
+  cmd == "ir"
+}
+
+fn find_plugin_exe(name: str) -> str {
+  let up = Env.get("USERPROFILE") ?? ""
+  let is_win = up != ""
+  let bin_name = if is_win { "brainstorm-{name}.exe" } else { "brainstorm-{name}" }
+  if is_win {
+    let p = up.replace("\\", "/") + "/.brainstorm/bin/{bin_name}"
+    if Fs.exists(p) {
+      return p
+    }
+  } else {
+    let home = Env.get("HOME") ?? ""
+    if home != "" {
+      let p = home + "/.brainstorm/bin/{bin_name}"
+      if Fs.exists(p) {
+        return p
+      }
+    }
+  }
+  let path_env = Env.get("PATH") ?? ""
+  let sep = if is_win { ";" } else { ":" }
+  for dir in path_env.split(sep) {
+    let clean = dir.trim().replace("\\", "/")
+    if clean == "" || clean.contains("..") {
+      continue
+    }
+    let cand = if clean.ends_with("/") { "{clean}{bin_name}" } else { "{clean}/{bin_name}" }
+    if Fs.exists(cand) {
+      return cand
+    }
+  }
+  ""
+}
+
 pub fn main() -> int {
   let raw_args = Cli.args()
+  if raw_args.len() > 0 {
+    let first = raw_args[0]
+    if !first.starts_with("-") && !is_builtin_cmd(first) && is_valid_plugin_name(first) {
+      let plugin = find_plugin_exe(first)
+      if plugin != "" {
+        let mut pargs: List<str> = []
+        let mut pi = 1
+        while pi < raw_args.len() {
+          pargs = pargs.push(raw_args[pi])
+          pi = pi + 1
+        }
+        match Proc.exec(plugin, pargs) {
+          Ok(out) => {
+            let t = out.trim()
+            if t != "" {
+              Cli.print(t)
+            }
+            return 0
+          }
+          Err(e) => {
+            let t = e.trim()
+            if t != "" {
+              Cli.print(t)
+            }
+            return 1
+          }
+        }
+      }
+    }
+  }
   let mut root = "."
   let mut as_json = false
   let mut release = false

@@ -67,6 +67,11 @@ brainstorm --project my-app inspect --json
 
 ---
 
+### `brainstorm <plugin> [args...]`
+Any external CLI binary named `brainstorm-<plugin>` installed in `~/.brainstorm/bin` (or on `PATH`) is automatically dispatched when `<plugin>` is not a built-in compiler command, forwarding all remaining arguments verbatim (e.g., `brainstorm cell build ...` invokes `brainstorm-cell build ...`).
+
+---
+
 ### `brainstorm brief [--json]`
 Combines `map` + `check` into a single compact report showing the full module/symbol graph alongside any current compiler diagnostics. Designed as the 1-call entry point when resuming work on an existing codebase.
 
